@@ -1,0 +1,692 @@
+.drought-page {
+  --bg-page: #EAF2FB;
+  --bg-card: #FFFFFF;
+  --bg-filter-card: #F6FAFF;
+  --bg-card-muted: #EEF4FA;
+  --surface-hover: #E5F1FC;
+  --surface-overlay: rgb(255 255 255 / 94%);
+  --border: #D5E2F0;
+  --border-strong: #B8CDE2;
+  --text-primary: #102B4A;
+  --text-secondary: #49627D;
+  --primary: #2585DC;
+  --primary-dark: #155C9D;
+  --accent-water: #0B6E8A;
+  --accent-blue: #1875C9;
+  --accent-blue-bg: #E1F0FF;
+  --neutral-chip-bg: #E5EDF6;
+  --on-primary: #FFFFFF;
+  --risk-p1-dot: #D92D20;
+  --risk-p1-text: #B42318;
+  --risk-p1-bg: #FFF8F7;
+  --risk-p1-border: #F0C6C1;
+  --risk-p2-dot: #E8761A;
+  --risk-p2-text: #7A3E06;
+  --risk-p2-bg: #FFE2B8;
+  --risk-p2-border: #EABF8A;
+  --risk-p3-dot: #D4A017;
+  --risk-p3-text: #8A6200;
+  --risk-p3-bg: #FFF7DB;
+  --risk-p3-border: #E9D698;
+  --risk-p4-dot: #2E9E5F;
+  --risk-p4-text: #0B5A2E;
+  --risk-p4-bg: #E7F4EC;
+  --risk-p4-border: #B9DEC8;
+  --warning-bg: #FFF4E5;
+  --warning-border: #F0C98C;
+  --warning-text: #7A3E06;
+  --info-border: #B8CDE2;
+  --status-ready: #15803D;
+  --status-reserved: #C2410C;
+  --status-moving: #1D4ED8;
+  --status-working: #6D28D9;
+  --status-maintenance: #64748B;
+  --status-unconfirmed: #8A6200;
+  --priority-p1: #B91C1C;
+  --map-shadow: rgb(16 43 74 / 22%);
+  --shadow-soft: rgb(16 43 74 / 8%);
+  --radius-card: 16px;
+  --radius-control: 11px;
+  --font-heading: "Kanit", sans-serif;
+  --font-body: "Kanit", sans-serif;
+  --drought-ink: var(--text-primary);
+  --drought-muted: var(--text-secondary);
+  --drought-line: var(--border);
+  --drought-surface: var(--bg-card);
+  --drought-canvas: var(--bg-page);
+  --drought-teal: var(--primary);
+  --drought-teal-dark: var(--primary-dark);
+  --drought-high: var(--risk-p1-dot);
+  --drought-medium: var(--risk-p2-dot);
+  --drought-watch: var(--risk-p3-dot);
+  --drought-safe: var(--risk-p4-dot);
+  @apply grid min-w-0 gap-5 bg-transparent p-0 font-kanit text-[#102B4A];
+}
+
+.drought-page-header {
+  @apply flex flex-wrap items-start justify-between gap-4;
+}
+
+.drought-eyebrow { @apply mb-2 text-xs font-bold tracking-[0.14em] text-[#2585DC]; }
+.drought-page:not(.water-situation-page) h1 { @apply m-0 text-[clamp(32px,3vw,34px)] font-bold leading-[1.5] tracking-[-0.035em] text-[#102B4A]; }
+.water-situation-title, .resources-page-title { @apply border-l-[5px] border-[#0B6E8A] pl-4; }
+.resources-page .resources-page-title h1 { @apply text-[clamp(34px,3.2vw,38px)] leading-[1.35]; }
+.resources-page .drought-eyebrow { color: var(--accent-water); }
+.drought-page-description { @apply mt-2 text-sm text-slate-500; }
+.drought-snapshot { @apply flex flex-wrap items-center gap-2 rounded-full border border-[#B8CDE2] bg-[#E1F0FF] px-3 py-2 text-xs text-[#155C9D]; }
+.drought-snapshot small { color: var(--text-secondary); }
+.drought-live-dot { @apply h-2 w-2 rounded-full bg-[#2585DC]; }
+.resources-page .drought-page-header .drought-snapshot { @apply gap-1.5 px-2.5 py-1.5 text-[11px]; }
+.resources-page .drought-page-header .drought-snapshot .data-freshness { font-size: 10px; padding: 3px 6px; }
+
+.drought-metric-grid { @apply grid grid-cols-4 gap-3.5; }
+.drought-metric-card { @apply relative grid min-h-[125px] gap-2 rounded-[14px] border border-[#D5E2F0] bg-white p-4 shadow-sm; }
+.drought-metric-card::before { background: currentColor; border-radius: 4px; content: ''; height: 32px; left: 0; opacity: .8; position: absolute; top: 17px; width: 4px; }
+.drought-metric-card strong { @apply text-[29px] leading-none tracking-[-0.04em] text-[#102B4A]; }
+.drought-metric-label { @apply text-sm font-bold text-slate-600; }
+.drought-metric-card small { @apply text-xs text-slate-600; }
+.risk-high { color: var(--risk-p1-text); }
+.risk-medium { color: var(--risk-p2-text); }
+.risk-watch { color: var(--risk-p3-text); }
+.risk-none { color: var(--risk-p4-text); }
+
+.drought-panel { @apply min-w-0 rounded-2xl border border-[#D5E2F0] bg-white p-5 shadow-sm; }
+.drought-panel-heading { @apply mb-4 flex items-start justify-between gap-3; }
+.drought-panel h2 { @apply m-0 text-xl font-bold tracking-tight text-[#102B4A]; }
+.drought-panel-heading p { @apply mt-1 text-xs text-slate-600; }
+.drought-count-pill { @apply whitespace-nowrap rounded-full bg-[#E1F0FF] px-3 py-1.5 text-xs font-bold text-[#155C9D]; }
+
+.drought-overview-grid { @apply grid grid-cols-2 items-stretch gap-4; }
+.drought-risk-ranking { @apply pb-3.5; }
+.drought-heading-with-icon { @apply flex items-center gap-2.5; }
+.drought-section-icon { @apply inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[9px]; }
+.drought-section-icon svg { @apply h-[18px] w-[18px]; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.drought-section-icon-risk { background: var(--risk-p2-bg); color: var(--risk-p2-text); }
+.drought-section-icon-water { background: var(--accent-blue-bg); color: var(--primary); }
+.drought-risk-ranking-list { @apply grid gap-1.5; }
+.drought-risk-ranking-row { align-items: center; background: transparent; border: 1px solid transparent; border-radius: 9px; color: var(--drought-ink); cursor: pointer; display: grid; font: inherit; gap: 11px; grid-template-columns: 30px 10px minmax(130px, .8fr) minmax(100px, 1.4fr) 60px 52px; min-height: 43px; padding: 5px 10px; text-align: left; width: 100%; }
+.drought-risk-ranking-row:hover, .drought-risk-ranking-row.is-selected { background: var(--surface-hover); border-color: var(--border); }
+.drought-risk-rank { @apply text-xs; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.drought-risk-swatch { @apply h-[9px] w-[9px] rounded-full; background: currentColor; }
+.drought-risk-ranking-label { @apply text-xs font-bold; color: var(--drought-ink); }
+.drought-risk-track { @apply h-[9px] overflow-hidden rounded-full; background: var(--neutral-chip-bg); }
+.drought-risk-track i { @apply block h-full min-w-0; background: currentColor; border-radius: inherit; }
+.drought-risk-ranking-row strong { @apply text-sm text-right; color: var(--drought-ink); font-variant-numeric: tabular-nums; }
+.drought-risk-ranking-row small { @apply text-xs text-right; color: var(--drought-muted); }
+.drought-risk-ranking-hint { @apply mt-[9px] mx-0.5 text-xs; color: var(--drought-muted); }
+.drought-risk-ranking-row.risk-high .drought-risk-swatch, .drought-risk-ranking-row.risk-high .drought-risk-track i { background: var(--drought-high); }
+.drought-risk-ranking-row.risk-medium .drought-risk-swatch, .drought-risk-ranking-row.risk-medium .drought-risk-track i { background: var(--drought-medium); }
+.drought-risk-ranking-row.risk-watch .drought-risk-swatch, .drought-risk-ranking-row.risk-watch .drought-risk-track i { background: var(--drought-watch); }
+.drought-risk-ranking-row.risk-none .drought-risk-swatch, .drought-risk-ranking-row.risk-none .drought-risk-track i { background: var(--drought-safe); }
+.drought-low-water-list { @apply grid; }
+.drought-low-water-row { @apply grid items-center gap-2 border-t px-0.5 py-[11px]; border-color: var(--neutral-chip-bg); grid-template-columns: minmax(0, 1fr) auto; }
+.drought-low-water-table-wrap { @apply max-w-full overflow-x-auto; }
+.drought-low-water-table { @apply w-full min-w-[640px] table-fixed border-collapse text-xs; }
+.drought-low-water-table th { @apply bg-[#EEF4FA] px-2.5 py-3 text-left text-[13px] font-semibold text-slate-600; }
+.drought-low-water-table th:nth-child(1) { width: 38%; }
+.drought-low-water-table th:nth-child(2) { width: 15%; }
+.drought-low-water-table th:nth-child(3) { width: 17%; }
+.drought-low-water-table th:nth-child(4) { width: 30%; }
+.drought-low-water-table td { @apply border-b border-[#D5E2F0] p-2.5 align-middle text-[#102B4A]; }
+.drought-low-water-table tr:last-child td { border-bottom: 0; }
+.drought-low-water-table td:first-child > strong { @apply block text-[13px] leading-[1.45]; color: var(--text-primary); }
+.drought-low-water-table td:first-child > small { @apply mt-[3px] block text-[11px]; color: var(--text-secondary); }
+.drought-low-water-table .drought-days-remaining { justify-content: flex-start; }
+.drought-low-water-table .drought-days-remaining strong { font-size: 19px; }
+.drought-low-water-table .drought-days-remaining small { font-size: 11px; }
+.drought-low-water-volume-value { @apply whitespace-nowrap text-[13px]; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.drought-low-water-volume-value small { @apply text-[11px] font-medium; color: var(--text-secondary); }
+.drought-low-water-table .drought-water-verification { font-size: 11px; min-height: 26px; padding: 3px 7px; }
+.drought-low-water-table .drought-low-water-measured { @apply mt-[3px] block text-[11px]; color: var(--text-secondary); }
+.drought-low-water-name { min-width: 0; }
+.drought-low-water-name strong { @apply block text-xs leading-[1.45]; color: var(--drought-ink); }
+.drought-low-water-name small { @apply mt-[3px] block text-xs; color: var(--drought-muted); }
+.drought-days-remaining { @apply flex items-baseline justify-end gap-1 whitespace-nowrap; }
+.drought-days-remaining strong { @apply text-[22px]; font-variant-numeric: tabular-nums; }
+.drought-days-remaining small { @apply text-xs; }
+.drought-days-remaining.is-lowest { color: var(--risk-p1-text); }
+.drought-days-remaining.is-normal { color: var(--drought-teal-dark); }
+.drought-low-water-volume { @apply col-span-full text-xs; color: var(--drought-muted); }
+.drought-low-water-volume b { @apply text-xs; color: var(--drought-ink); font-variant-numeric: tabular-nums; }
+.drought-low-water-empty { @apply flex min-h-[135px] items-center justify-center rounded-[9px] border border-dashed p-4 text-center text-xs; background: var(--bg-card-muted); border-color: var(--border); color: var(--drought-muted); }
+.drought-low-water-note { @apply mt-1 rounded-[7px] px-[9px] py-2 text-xs leading-normal; background: var(--bg-card-muted); color: var(--drought-muted); }
+
+.drought-risk-controls { @apply mb-4 flex flex-wrap gap-3; }
+.drought-field { @apply grid min-w-[min(260px,100%)] gap-1.5 text-sm font-semibold text-slate-600; }
+.drought-field input, .drought-field select { @apply min-h-10 w-full rounded-lg border border-[#B8CDE2] bg-white px-3 py-2 text-sm text-[#102B4A] outline-none; }
+.drought-field input:focus, .drought-field select:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px var(--accent-blue)24; }
+.drought-map-layout { @apply grid items-stretch gap-4; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .85fr); }
+.drought-map-frame { @apply flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#D5E2F0] bg-[#F6FAFF] p-2; align-self: stretch; min-height: 0; }
+.drought-map-canvas { @apply relative h-[500px] w-full overflow-hidden rounded-lg; }
+.drought-map-caption { @apply m-0 flex-1 text-xs; color: var(--text-secondary); }
+.drought-village-detail { background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-card); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: clamp(460px, 58vh, 620px); max-height: 620px; min-width: 0; overflow: hidden; padding: 0; }
+.drought-map-detail-hero { align-items: center; display: flex; gap: 9px; justify-content: space-between; min-height: 82px; padding: 8px 13px; }
+.drought-map-detail-hero.risk-high { background: linear-gradient(110deg, var(--risk-p1-bg), var(--risk-p1-border)); }
+.drought-map-detail-hero.risk-medium { background: linear-gradient(110deg, var(--risk-p2-bg), var(--risk-p2-border)); }
+.drought-map-detail-hero.risk-watch { background: linear-gradient(110deg, var(--risk-p3-bg), var(--risk-p3-border)); }
+.drought-map-detail-hero.risk-none { background: linear-gradient(110deg, var(--risk-p4-bg), var(--risk-p4-border)); }
+.drought-map-detail-title { flex: 1; min-width: 0; }
+.drought-map-detail-title h3 { color: var(--text-primary); font-size: 20px; line-height: 1.3; margin: 0; }
+.drought-map-detail-title p { color: var(--text-primary); font-size: 11px; line-height: 1.35; margin: 2px 0 0; }
+.drought-map-risk-gauge { align-items: center; display: flex; flex: 0 0 96px; flex-direction: column; justify-content: center; line-height: 1.15; text-align: center; }
+.drought-map-risk-gauge.risk-high { color: var(--risk-p1-text); }
+.drought-map-risk-gauge.risk-medium { color: var(--risk-p2-text); }
+.drought-map-risk-gauge.risk-watch { color: var(--risk-p3-text); }
+.drought-map-risk-gauge.risk-none { color: var(--risk-p4-text); }
+.drought-map-risk-gauge-dial { display: block; height: 34px; margin-bottom: 1px; overflow: visible; width: 64px; }
+.drought-map-risk-gauge-track, .drought-map-risk-gauge-arc { fill: none; stroke-linecap: round; stroke-width: 5; }
+.drought-map-risk-gauge-track { stroke: rgb(255 255 255 / 58%); }
+.drought-map-risk-gauge-arc { stroke: currentColor; }
+.drought-map-risk-gauge-needle { stroke: var(--text-primary); stroke-linecap: round; stroke-width: 1.8; }
+.drought-map-risk-gauge-pivot { fill: var(--text-primary); }
+.drought-map-risk-gauge strong { font-size: 10px; line-height: 1.2; }
+.drought-map-risk-gauge small { color: var(--text-primary); font-size: 9px; line-height: 1.15; }
+.drought-map-detail-close { background: rgb(255 255 255 / 50%); border: 1px solid rgb(255 255 255 / 60%); border-radius: 11px; color: var(--text-primary); cursor: pointer; flex: 0 0 42px; font: inherit; font-size: 24px; height: 44px; line-height: 1; }
+.drought-map-detail-close:hover { background: var(--bg-card); }
+.drought-map-detail-content { display: grid; gap: 12px; min-height: 0; overflow-y: auto; padding: 13px 14px; }
+.drought-area-status-heading { align-items: center; display: flex; gap: 9px; margin-bottom: 8px; }
+.drought-area-status-heading strong { color: var(--text-primary); font-size: 16px; }
+.drought-area-status-metrics { border-bottom: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-bottom: 9px; }
+.drought-area-status-metrics article { display: grid; gap: 2px; min-width: 0; padding: 0 9px; }
+.drought-area-status-metrics article:first-child { padding-left: 0; }
+.drought-area-status-metrics article + article { border-left: 1px solid var(--border); }
+.drought-area-status-metrics article > span { color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+.drought-area-status-metrics article > strong { color: var(--text-primary); font-family: var(--font-heading); font-size: 19px; font-variant-numeric: tabular-nums; line-height: 1.35; white-space: nowrap; }
+.drought-area-status-metrics article > strong small { font-family: var(--font-body); font-size: 11px; font-weight: 500; }
+.drought-area-resource-summary { margin-top: 8px; }
+.drought-area-resource-heading { align-items: center; display: flex; justify-content: space-between; min-height: 34px; }
+.drought-area-resource-heading strong, .drought-area-resource-heading b { color: var(--text-primary); font-size: 13px; }
+.drought-area-resource-row { border-top: 1px solid var(--border); color: var(--text-secondary); display: flex; font-size: 12px; justify-content: space-between; padding: 5px 10px; }
+.drought-area-demo-note { color: var(--text-secondary); font-size: 11px; margin: 5px 0 0; }
+.drought-map-detail-footer { background: var(--bg-card); border-top: 1px solid var(--border); display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 14px; }
+.drought-map-detail-footer button { background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--primary-dark); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 44px; padding: 8px; }
+.drought-map-detail-footer button.is-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.drought-map-detail-footer button:hover { filter: brightness(.97); }
+.drought-map-detail-empty { align-items: center; color: var(--text-secondary); display: flex; font-size: 13px; justify-content: center; padding: 18px; text-align: center; }
+.drought-map-side { align-content: start; display: grid; gap: 8px; min-width: 0; }
+.drought-village-detail h3 { color: var(--drought-ink); font-size: 20px; margin: 14px 0 3px; }
+.drought-village-detail>p { color: var(--drought-muted); font-size: 14px; margin: 0; }
+.drought-village-detail dl { display: grid; gap: 12px; margin: 20px 0 0; }
+.drought-village-detail dl div { border-top: 1px solid var(--drought-line); display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; padding-top: 10px; }
+.drought-village-detail dt { color: var(--drought-muted); font-size: 12px; }
+.drought-village-detail dd { color: var(--drought-ink); font-size: 12px; font-weight: 700; margin: 0; text-align: right; }
+.drought-map-detail-heading { align-items: flex-start; display: flex; gap: 10px; justify-content: space-between; }
+.drought-detail-kicker { color: var(--primary); display: block; font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+.drought-map-detail-heading h3 { color: var(--text-primary); font-size: 20px; line-height: 1.4; margin: 0; }
+.drought-map-detail-heading p, .drought-village-detail > .drought-map-selected-village { color: var(--text-secondary); font-size: 14px; margin: 3px 0 0; }
+.drought-map-detail-heading .drought-risk-badge { flex: 0 0 auto; }
+.drought-map-selected-village { border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.drought-map-selected-village strong { color: var(--text-primary); }
+.drought-area-stat-grid { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.drought-area-stat-grid article { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; display: grid; gap: 3px; min-width: 0; padding: 10px; }
+.drought-area-stat-grid article > span { color: var(--text-secondary); font-size: 12px; }
+.drought-area-stat-grid article > strong { color: var(--text-primary); font-family: var(--font-heading); font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.4; overflow-wrap: anywhere; }
+.drought-area-stat-grid article > strong small, .drought-area-stat-grid article > small { color: var(--text-secondary); font-family: var(--font-body); font-size: 12px; font-weight: 500; }
+.drought-area-risk-breakdown { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.drought-area-risk-breakdown > strong { color: var(--text-primary); display: block; font-size: 12px; margin-bottom: 6px; }
+.drought-area-risk-row { align-items: center; display: grid; font-size: 12px; gap: 7px; grid-template-columns: minmax(0, 1fr) minmax(34px, .75fr) 30px; min-height: 27px; }
+.drought-area-risk-row > span { color: var(--text-primary); }
+.drought-area-risk-row > i { background: var(--neutral-chip-bg); border-radius: 999px; height: 7px; overflow: hidden; }
+.drought-area-risk-row > i b { background: var(--primary); border-radius: inherit; display: block; height: 100%; }
+.drought-area-risk-row.risk-high > i b { background: var(--risk-p1-dot); }
+.drought-area-risk-row.risk-medium > i b { background: var(--risk-p2-dot); }
+.drought-area-risk-row.risk-watch > i b { background: var(--risk-p3-dot); }
+.drought-area-risk-row.risk-none > i b { background: var(--risk-p4-dot); }
+.drought-area-risk-row > strong { color: var(--text-primary); font-variant-numeric: tabular-nums; text-align: right; }
+.drought-map-water-sources { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.drought-map-water-heading { align-items: center; display: flex; gap: 8px; justify-content: space-between; }
+.drought-map-water-heading > div { align-items: center; display: flex; gap: 8px; min-width: 0; }
+.drought-map-water-heading strong { color: var(--text-primary); font-size: 14px; }
+.drought-map-water-heading span { background: var(--accent-blue-bg); border-radius: 999px; color: var(--primary-dark); font-size: 12px; padding: 4px 8px; white-space: nowrap; }
+.drought-map-water-warning { color: var(--warning-text); font-size: 11px; font-weight: 600; margin: 6px 0; }
+.drought-map-water-table-head { border-bottom: 1px solid var(--border); color: var(--text-secondary); display: grid; font-size: 10px; gap: 6px; grid-template-columns: minmax(0, 1fr) 62px 72px; margin-top: 7px; padding: 0 0 5px; text-align: right; }
+.drought-map-water-table-head > span:first-child { text-align: left; }
+.drought-map-water-list { display: grid; }
+.drought-map-water-row { align-items: center; border-top: 1px solid var(--neutral-chip-bg); display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) 62px 72px; padding: 8px 0; }
+.drought-map-water-row > div { min-width: 0; }
+.drought-map-water-row > div strong { color: var(--text-primary); display: block; font-size: 14px; }
+.drought-map-water-row > div small, .drought-map-water-date { color: var(--text-secondary); display: block; font-size: 12px; margin-top: 2px; }
+.drought-map-water-row .drought-map-water-value, .drought-map-water-row .drought-map-water-share { color: var(--text-primary); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.drought-map-water-row .drought-map-water-share { color: var(--primary); }
+.drought-map-water-empty { color: var(--text-secondary); font-size: 12px; line-height: 1.5; margin: 8px 0 0; }
+.drought-map-detail-note { color: var(--text-secondary); font-size: 12px; line-height: 1.5; margin: 0; }
+.drought-risk-badge, .drought-status-pill { border-radius: 999px; display: inline-flex; font-size: 12px; font-weight: 700; padding: 6px 9px; white-space: nowrap; }
+.drought-risk-badge.risk-high, .drought-status-pill.status-unconfirmed { background: var(--risk-p1-bg); border: 1px solid var(--risk-p1-border); color: var(--risk-p1-text); }
+.drought-risk-badge.risk-medium { background: var(--risk-p2-bg); color: var(--risk-p2-text); }
+.drought-risk-badge.risk-watch { background: var(--risk-p3-bg); color: var(--risk-p3-text); }
+.drought-risk-badge.risk-none { background: var(--risk-p4-bg); color: var(--risk-p4-text); }
+.drought-risk-legend { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 14px; }
+.drought-risk-legend span { align-items: center; color: var(--text-secondary); display: inline-flex; font-size: 12px; gap: 6px; }
+.drought-risk-legend i { border-radius: 50%; height: 9px; width: 9px; }
+.drought-risk-legend i.risk-high { background: var(--drought-high); }
+.drought-risk-legend i.risk-medium { background: var(--drought-medium); }
+.drought-risk-legend i.risk-watch { background: var(--drought-watch); }
+.drought-risk-legend i.risk-none { background: var(--drought-safe); }
+.drought-data-note { @apply mt-3.5 text-xs leading-relaxed; color: var(--text-secondary); }
+.drought-data-grid { @apply grid gap-[18px]; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.drought-table-wrap { @apply max-w-full overflow-auto; }
+.drought-table { @apply w-full min-w-[560px] border-collapse text-xs; }
+.drought-table th { @apply sticky top-0 whitespace-nowrap text-left text-xs font-bold; background: var(--neutral-chip-bg); color: var(--text-secondary); }
+.drought-table th, .drought-table td { @apply border-b px-[11px] py-2.5 align-top; border-color: var(--border); }
+.drought-table td { color: var(--text-secondary); }
+.drought-table td strong { @apply font-bold; color: var(--drought-ink); }
+.drought-table td small { @apply mt-[3px] block text-xs; color: var(--text-secondary); }
+.drought-empty-state { @apply p-7 text-center; color: var(--drought-muted) !important; }
+.drought-trend-controls { @apply flex gap-1 rounded-[9px] border p-1; background: var(--bg-page); border-color: var(--neutral-chip-bg); }
+.drought-trend-controls button { @apply rounded-md px-3 py-2 text-xs font-bold; background: transparent; border: 0; color: var(--drought-muted); cursor: pointer; font-family: inherit; }
+.drought-trend-controls button.is-active { @apply bg-white; box-shadow: 0 1px 3px var(--shadow-soft); color: var(--drought-teal-dark); }
+.drought-trend-toolbar { @apply flex flex-wrap items-end justify-start gap-6; }
+.drought-trend-toolbar .drought-field { max-width: 380px; }
+.drought-trend-current { @apply flex items-end gap-2.5 pb-[3px]; }
+.drought-trend-current small { @apply text-xs; color: var(--drought-muted); }
+.drought-trend-current strong { @apply text-[21px]; color: var(--drought-teal-dark); font-variant-numeric: tabular-nums; }
+.drought-trend-current strong span { @apply text-xs font-medium; color: var(--drought-muted); }
+.drought-trend-chart { background: var(--bg-card); border: 1px solid var(--neutral-chip-bg); border-radius: 11px; min-height: 190px; overflow: hidden; padding: 8px 12px 4px; }
+.drought-trend-chart svg { display: block; height: 178px; width: 100%; }
+.drought-trend-gridline { stroke: var(--border); stroke-dasharray: 3 4; stroke-width: 1; }
+.drought-trend-tick, .drought-trend-date { fill: var(--text-secondary); font-family: inherit; font-size: 12px; }
+.drought-trend-line { fill: none; stroke: var(--primary); stroke-linecap: round; stroke-linejoin: round; stroke-width: 3; }
+.drought-trend-line.rain { stroke: var(--accent-blue); }
+.drought-trend-point { fill: var(--bg-card); stroke: var(--primary); stroke-width: 3; }
+.drought-trend-point.rain { stroke: var(--accent-blue); }
+.drought-trend-empty { @apply flex min-h-[140px] items-center justify-center rounded-[10px] border border-dashed p-[18px] text-center text-xs; background: var(--bg-card-muted); border-color: var(--border); color: var(--drought-muted); }
+.drought-history-table-heading { @apply flex items-center justify-between gap-2.5 border-b px-0.5 pt-1 pb-2.5; border-color: var(--drought-line); }
+.drought-history-table-heading strong { @apply text-sm; color: var(--drought-ink); }
+.drought-history-table-heading span { @apply text-xs; color: var(--drought-muted); }
+
+.status-ready { color: var(--risk-p4-text); }
+.status-busy { color: var(--warning-text); }
+.status-review { color: var(--risk-p1-text); }
+.status-unknown { color: var(--text-secondary); }
+.drought-metric-card.status-ready::before { color: var(--drought-safe); }
+.drought-metric-card.status-busy::before { color: var(--drought-watch); }
+.drought-metric-card.status-review::before { color: var(--drought-high); }
+.drought-metric-card.status-unknown::before { color: var(--text-secondary); }
+.drought-status-pill.status-ready { background: var(--risk-p4-bg); }
+.drought-status-pill.status-busy { background: var(--warning-bg); }
+.drought-status-pill.status-unknown { background: var(--neutral-chip-bg); }
+.resource-followup-grid { @apply grid items-stretch gap-4; grid-template-columns: minmax(0, 1.3fr) minmax(320px, .85fr); }
+.resource-requests-panel, .resource-capacity-panel { @apply m-0 flex min-w-0 flex-col; }
+.resource-followup-grid .drought-panel { @apply rounded-[14px] border border-[#D5E2F0] bg-white p-3.5 shadow-none; }
+.resource-capacity-panel { min-height: 100%; }
+.resource-requests-panel .drought-panel-heading { @apply mb-3 flex-wrap items-center; }
+.resource-request-filters { @apply flex flex-wrap items-center gap-[7px]; }
+.resource-request-filters button, .resource-request-district-wrap select { @apply min-h-11 rounded-full border px-3.5 text-xs font-semibold; background: var(--bg-card); border-color: var(--border); color: var(--text-secondary); cursor: pointer; font-family: inherit; }
+.resource-request-filters button.is-active, .resource-request-district-wrap select.is-active { @apply border-[#0B2E53] bg-[#0B2E53] text-white; }
+.resource-request-district-wrap { @apply inline-flex; }
+.resource-request-district-wrap select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 13px) 18px, calc(100% - 9px) 18px; background-repeat: no-repeat; background-size: 4px 4px, 4px 4px; padding-right: 24px; }
+.visually-hidden { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
+.resource-request-list { @apply grid gap-2.5; }
+.resource-request-card { @apply grid items-center gap-3 rounded-[13px] border border-[#DCE5EC] bg-slate-50 px-3.5 py-3; grid-template-columns: 62px minmax(0, 1fr) minmax(150px, auto); }
+.resource-request-card.request-p1 { background: #FFF5F4; border-color: #F2C7C4; }
+.resource-request-card.request-p2 { background: #FFF8F0; border-color: #F4D8B7; }
+.resource-request-card.request-p3, .resource-request-card.request-p4 { background: #F7F9FC; border-color: #DCE5EC; }
+.resource-request-priority { @apply flex flex-col items-start gap-[5px] text-[11px]; color: var(--drought-muted); justify-items: start; }
+.resource-request-priority .priority-chip { @apply inline-flex h-[42px] min-w-[58px] items-center justify-center rounded-lg px-2.5 py-1.5 text-[15px]; }
+.resource-request-status-text { @apply hidden; }
+.priority-chip { @apply rounded-[7px] px-2.5 py-1.5 text-xs font-bold; }
+.priority-p1 { background: var(--risk-p1-bg); color: var(--risk-p1-text); }
+.priority-p2 { background: var(--risk-p2-bg); color: var(--risk-p2-text); }
+.priority-p3 { background: var(--risk-p3-bg); color: var(--risk-p3-text); }
+.priority-p4 { background: var(--accent-blue-bg); color: var(--primary-dark); }
+.resource-request-main h3 { @apply m-0 text-[15px]; color: var(--drought-ink); }
+.resource-request-main h3 small { @apply text-xs font-medium; color: var(--drought-muted); }
+.resource-request-main>p { @apply mx-0 mt-1 mb-[9px] text-xs; color: var(--drought-muted); }
+.resource-request-expanded { @apply mt-2 border-t border-[#DCE5EC] pt-1.5; }
+.resource-request-expanded p { @apply my-1 text-xs leading-normal; color: var(--text-secondary); }
+.resource-request-actions { @apply flex items-center justify-end gap-2.5; }
+.resource-request-age { @apply whitespace-nowrap text-xs; color: var(--text-secondary); }
+.resource-request-age.is-urgent { @apply font-bold; color: #B91C1C; }
+.resource-request-actions button { @apply min-h-11 whitespace-nowrap rounded-[10px] border px-3.5 text-[13px] font-semibold; background: var(--bg-card); border-color: #CBD8E7; color: var(--text-primary); cursor: pointer; font-family: inherit; }
+.resource-request-card.request-p1 .resource-request-actions button { @apply border-[#B91C1C] bg-[#B91C1C] text-white; }
+.resource-request-actions button:hover { filter: brightness(.97); }
+.resource-request-facts { @apply flex flex-wrap gap-1.5 text-xs; color: var(--text-secondary); }
+.resource-request-facts span { @apply rounded-full px-2 py-1; background: var(--accent-blue-bg); }
+.resource-request-main .resource-request-reason { @apply mt-[9px] mb-0 rounded-md px-[9px] py-[7px] leading-normal; background: var(--warning-bg); color: var(--warning-text); }
+.resource-request-date { @apply text-right text-xs; color: var(--text-secondary); }
+.resource-request-date small { @apply mt-[5px] block; color: var(--text-secondary); }
+.resource-capacity-grid { display: grid; gap: 0; grid-template-columns: minmax(0, 1fr); }
+.resource-capacity-grid article { background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; padding: 12px 0; }
+.resource-capacity-line { @apply flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-[5px]; }
+.resource-capacity-line>strong { @apply text-[13px]; color: var(--text-primary); }
+.resource-capacity-line>span { @apply text-right text-xs; color: var(--text-secondary); }
+.resource-capacity-line>span b { @apply text-sm; color: var(--primary-dark); font-variant-numeric: tabular-nums; }
+.resource-capacity-track { @apply mt-2 h-2.5 overflow-hidden rounded-full; background: #E2E8F0; }
+.resource-capacity-track>span { @apply block h-full min-w-0; background: #0E7891; border-radius: inherit; }
+.resource-capacity-grid article:last-child { border-bottom: 0; }
+.resource-capacity-panel .resource-capacity-grid { flex: 1; }
+.resource-register-panel { @apply rounded-2xl border border-[#D5E2F0] bg-white px-5 py-5 shadow-none; }
+.resource-register-heading h2 { @apply mb-3 mt-0 text-xl; color: var(--text-primary); }
+.resource-register-tabs { @apply mb-3.5 flex gap-2 border-b; border-color: var(--border); }
+.resource-register-tabs button { @apply min-h-[46px] border-0 border-b-[3px] border-b-transparent px-5 text-sm font-semibold; background: transparent; color: var(--text-secondary); cursor: pointer; font-family: inherit; }
+.resource-register-tabs button.is-active { border-bottom-color: var(--primary); color: var(--primary-dark); }
+.resource-register-filters { @apply mb-3 grid gap-3.5; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.resource-register-filters label { @apply grid min-w-0 gap-1.5; }
+.resource-register-filters label > span { @apply text-[13px] font-semibold; color: var(--text-secondary); }
+.resource-register-filters input, .resource-register-filters select { @apply min-h-12 min-w-0 w-full rounded-[11px] border px-3.5 text-sm; background: var(--bg-card); border-color: #BFD1E2; color: var(--text-primary); font-family: inherit; }
+.resource-register-filters input::placeholder { color: #71869A; }
+.resource-register-filters input:focus, .resource-register-filters select:focus { border-color: var(--primary); outline: 3px solid var(--accent-blue-bg); outline-offset: 1px; }
+.resource-register-statuses { @apply flex gap-2 overflow-x-auto px-0 py-0.5; }
+.resource-register-statuses button { @apply min-h-11 flex-none whitespace-nowrap rounded-full border px-[15px] text-[13px] font-medium; background: var(--bg-card); border-color: #CBD8E7; color: var(--text-primary); cursor: pointer; font-family: inherit; }
+.resource-register-statuses button.is-active { @apply border-[#0B2E53] bg-[#0B2E53] text-white; }
+.resource-register-count { @apply mt-2 mb-[10px] text-[13px]; color: var(--text-secondary); }
+.resource-register-list { @apply border-t; border-color: var(--border); }
+.resource-register-row { @apply flex min-h-[74px] items-center justify-between gap-4 border-b py-3; border-color: var(--border); }
+.resource-register-row > div { @apply grid min-w-0 gap-1; }
+.resource-register-row > div strong { @apply text-sm; color: var(--text-primary); }
+.resource-register-row > div span { @apply text-xs; color: var(--text-secondary); }
+.resource-register-row .drought-status-pill { @apply flex-none; }
+.resource-register-verification { @apply flex-none rounded-full px-3 py-1.5 text-xs font-semibold; background: var(--neutral-chip-bg); color: var(--text-secondary); }
+.resource-register-verification.is-verified { @apply bg-[#E8F5EC] text-[#0B5A2E]; }
+.resource-register-verification.is-pending { @apply bg-[#FFF4E5] text-[#7A3E06]; }
+.resource-register-show-all { @apply mt-2.5 min-h-10 p-0 text-left text-[13px]; background: transparent; border: 0; color: var(--primary-dark); cursor: pointer; font-family: inherit; }
+.resource-register-show-all:hover { text-decoration: underline; }
+.resource-list-heading { @apply flex-wrap items-end; }
+.resource-filter-row { @apply flex flex-1 flex-wrap items-end justify-end gap-2.5; flex-basis: 540px; }
+.compact-field { flex: 1 1 145px; min-width: 135px; }
+.resource-table { min-width: 790px; }
+.resource-table td:nth-child(1) { min-width: 165px; }
+.resource-table td:nth-child(3) { white-space: nowrap; }
+.water-source-panel { @apply mt-0; }
+
+/* Shared water situation details, overlays, and compact resource summary. */
+.data-freshness { color: var(--text-secondary); display: inline-block; font-size: 12px; font-weight: 500; }
+.data-freshness.is-stale, .data-freshness.is-unknown { background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: 8px; color: var(--warning-text); padding: 5px 8px; }
+.data-freshness.is-fresh { color: var(--text-secondary); }
+.drought-snapshot.is-demo { background: var(--accent-blue-bg); border-color: var(--border-strong); }
+.drought-section-icon-flood { background: var(--warning-bg); color: var(--warning-text); }
+.drought-section-icon-rain { background: var(--accent-blue-bg); color: var(--primary-dark); }
+.drought-rain-level-badge { align-items: center; background: var(--accent-blue-bg); border-radius: 999px; color: var(--primary-dark); display: inline-flex; flex: 0 0 auto; font-size: 12px; font-weight: 700; gap: 5px; padding: 6px 9px; }
+.drought-rain-level-badge { align-self: flex-start; }
+.drought-risk-summary-heading { align-items: center; display: flex; gap: 12px; min-width: 0; }
+.drought-risk-summary-heading > div { flex: 1; min-width: 0; }
+.drought-risk-summary-heading strong { @apply text-slate-600; display: block; font-size: 16px; }
+.drought-risk-summary-heading small { color: var(--text-secondary); display: block; font-size: 12px; margin-top: 3px; }
+.drought-risk-summary-badge { background: var(--risk-p1-bg); border-radius: 999px; color: var(--risk-p1-text); flex: 0 0 auto; font-size: 12px; font-weight: 700; padding: 7px 11px; }
+.drought-risk-summary-bar { border-radius: 999px; display: flex; gap: 3px; height: 9px; margin: 4px 0 2px; overflow: hidden; }
+.drought-risk-summary-segment { border: 0; cursor: pointer; flex-basis: 0; padding: 0; }
+.drought-risk-summary-segment:hover, .drought-risk-summary-segment[aria-pressed="true"] { filter: brightness(.88); outline: 2px solid var(--text-primary); outline-offset: -2px; }
+.drought-risk-summary-segment.risk-high { background: var(--risk-p1-dot); }
+.drought-risk-summary-segment.risk-medium { background: var(--risk-p2-dot); }
+.drought-risk-summary-segment.risk-watch { background: var(--risk-p3-dot); }
+.drought-risk-summary-segment.risk-none { background: var(--risk-p4-dot); }
+.drought-risk-summary-legend { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.drought-risk-summary-item { background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--text-primary); cursor: pointer; display: grid; gap: 1px; min-height: 34px; padding: 1px 5px; text-align: left; }
+.drought-risk-summary-item:hover, .drought-risk-summary-item[aria-pressed="true"] { background: var(--surface-hover); border-color: var(--border); }
+.drought-risk-summary-item > span { align-items: center; display: flex; font-size: 12px; font-weight: 600; gap: 6px; white-space: nowrap; }
+.drought-risk-summary-item i { background: currentColor; border-radius: 50%; flex: 0 0 9px; height: 9px; }
+.drought-risk-summary-item strong { color: var(--text-primary); font-size: 16px; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.drought-risk-summary-item small { color: var(--text-secondary); font-size: 12px; }
+.drought-overview-grid > .drought-low-water-panel { grid-column: 1 / -1; }
+.drought-overview-grid { align-items: stretch; }
+.drought-risk-ranking, .drought-low-water-panel { height: 100%; }
+.drought-risk-ranking-row { min-height: 48px; }
+.drought-low-water-row { align-items: center; grid-template-columns: minmax(0, 1fr) auto auto; min-height: 72px; }
+.drought-days-remaining.is-critical { color: var(--risk-p1-text); }
+.drought-days-remaining.is-warning { color: var(--risk-p3-text); }
+.drought-days-remaining.is-safe { color: var(--risk-p4-text); }
+.drought-water-verification { align-items: center; border-radius: 7px; display: inline-flex; font-size: 12px; font-weight: 600; gap: 5px; min-height: 30px; padding: 4px 7px; white-space: nowrap; }
+.drought-water-verification.is-verified { background: var(--risk-p4-bg); color: var(--risk-p4-text); }
+.drought-water-verification.is-unverified { background: var(--warning-bg); color: var(--warning-text); }
+.drought-low-water-volume { grid-column: 1 / 2; }
+.drought-low-water-measured { color: var(--text-secondary); font-size: 12px; grid-column: 2 / 4; text-align: right; }
+.drought-low-water-all, .drought-dialog-more { background: transparent; border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--primary-dark); cursor: pointer; font: inherit; font-weight: 600; margin-top: 8px; min-height: 44px; padding: 8px 12px; }
+.drought-low-water-all:hover, .drought-dialog-more:hover { background: var(--accent-blue-bg); }
+.drought-priority-badge { align-items: center; border-radius: 8px; display: inline-flex; font-size: 12px; font-weight: 700; gap: 5px; min-height: 32px; padding: 5px 8px; white-space: nowrap; }
+.drought-priority-badge.p1 { background: var(--risk-p1-bg); border: 1px solid var(--risk-p1-border); color: var(--risk-p1-text); }
+.drought-priority-badge.p2 { background: var(--risk-p2-bg); border: 1px solid var(--risk-p2-border); color: var(--risk-p2-text); }
+.drought-priority-badge.p3 { background: var(--risk-p3-bg); border: 1px solid var(--risk-p3-border); color: var(--risk-p3-text); }
+.drought-priority-badge.p4 { background: var(--risk-p4-bg); border: 1px solid var(--risk-p4-border); color: var(--risk-p4-text); }
+.drought-village-risk-row { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-control); display: grid; gap: 8px 12px; grid-template-columns: minmax(0, 1fr) auto; padding: 12px; }
+.drought-village-list { display: grid; gap: 10px; max-height: min(58vh, 680px); overflow: auto; padding: 2px; }
+.drought-village-risk-title { align-items: flex-start; display: flex; flex-wrap: wrap; gap: 4px 9px; min-width: 0; }
+.drought-village-risk-title strong { color: var(--text-primary); font-size: 15px; }
+.drought-village-risk-title > span:not(.drought-priority-badge) { align-self: center; color: var(--text-secondary); font-size: 12px; }
+.drought-village-risk-row p { color: var(--text-secondary); font-size: 14px; grid-column: 1 / -1; margin: 0; }
+.drought-village-risk-row p b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.drought-village-risk-actions { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+.drought-village-risk-actions button, .drought-no-case button { background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--primary-dark); cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; padding: 8px 12px; }
+.drought-village-risk-actions button.is-primary, .drought-no-case button.is-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.drought-village-risk-actions button.is-primary:hover, .drought-no-case button.is-primary:hover { background: var(--primary-dark); }
+.drought-demo-data-note { background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: 8px; color: var(--warning-text); font-size: 12px; line-height: 1.5; margin: 12px 0 0; padding: 8px 10px; }
+.drought-detail-dialog { @apply overflow-auto rounded-2xl border border-[#D5E2F0] bg-[#EAF2FB] p-0 text-[#102B4A] shadow-xl; max-height: min(88vh, 900px); max-width: min(900px, calc(100vw - 28px)); width: min(900px, calc(100vw - 28px)); }
+.drought-detail-dialog::backdrop { background: var(--map-shadow); }
+.drought-dialog-content { @apply p-5; }
+.drought-dialog-header { @apply mb-4 flex items-start justify-between gap-3; }
+.drought-dialog-header h2 { @apply m-0 text-[22px] font-semibold text-[#102B4A]; }
+.drought-dialog-header p { color: var(--text-secondary); font-size: 14px; margin: 4px 0 0; }
+.drought-dialog-header .drought-eyebrow { color: var(--primary); font-size: 12px; font-weight: 600; }
+.drought-dialog-close { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-control); color: var(--text-primary); cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; padding: 8px 12px; }
+.drought-dialog-search { margin-bottom: 12px; }
+.drought-dialog-records { @apply grid gap-2.5; }
+.drought-dialog-records article { @apply flex min-h-[70px] flex-wrap items-center gap-2.5 rounded-[11px] border border-[#D5E2F0] bg-white p-3; }
+.drought-dialog-records article > div { flex: 1 1 260px; }
+.drought-dialog-records article strong { color: var(--text-primary); display: block; font-size: 14px; }
+.drought-dialog-records article small { color: var(--text-secondary); display: block; font-size: 12px; margin-top: 4px; }
+.drought-verification-label { align-items: center; border-radius: 7px; display: inline-flex; font-size: 12px; font-weight: 600; gap: 5px; min-height: 32px; padding: 5px 8px; }
+.drought-verification-label.is-verified { background: var(--risk-p4-bg); color: var(--risk-p4-text); }
+.drought-verification-label.is-unverified { background: var(--warning-bg); color: var(--warning-text); }
+.drought-no-case { @apply rounded-[11px] border border-[#D5E2F0] bg-white p-4; }
+.drought-no-case strong { font-size: 15px; }
+.drought-no-case p { color: var(--text-secondary); font-size: 14px; }
+.drought-report-form { @apply grid gap-3; }
+.drought-report-paper { @apply rounded-xl border border-[#D5E2F0] bg-white p-6 text-[#102B4A]; }
+.drought-report-heading { border-bottom: 1px solid var(--border); padding-bottom: 14px; text-align: center; }
+.drought-report-heading > span { color: var(--primary-dark); font-size: 14px; font-weight: 700; }
+.drought-report-heading h3 { color: var(--text-primary); font-size: 22px; margin: 5px 0; }
+.drought-report-heading small { background: var(--warning-bg); border-radius: 999px; color: var(--warning-text); display: inline-block; font-size: 12px; font-weight: 600; padding: 4px 9px; }
+.drought-report-reference { color: var(--text-secondary); display: flex; flex-wrap: wrap; font-size: 12px; gap: 8px 16px; justify-content: space-between; padding: 12px 0; }
+.drought-report-reference b { color: var(--risk-p1-text); }
+.drought-report-subject, .drought-report-recipient, .drought-report-intro { color: var(--text-primary); font-size: 14px; line-height: 1.7; margin: 7px 0; }
+.drought-report-location { background: var(--accent-blue-bg); border: 1px solid var(--info-border); border-radius: 10px; display: grid; gap: 3px; margin: 12px 0; padding: 12px; }
+.drought-report-location span, .drought-report-location small { color: var(--text-secondary); font-size: 12px; }
+.drought-report-location strong { color: var(--primary-dark); font-size: 15px; }
+.drought-report-fields { @apply mt-3.5 grid grid-cols-2 gap-3; }
+.drought-report-field { @apply grid min-w-0 gap-1.5 text-sm font-semibold text-slate-600; }
+.drought-report-field > span b { color: var(--risk-p1-text); }
+.drought-report-field input, .drought-report-field select, .drought-report-field textarea { @apply min-h-11 w-full rounded-lg border border-[#B8CDE2] bg-white px-3 py-2 text-sm text-[#102B4A]; }
+.drought-report-field textarea { min-height: 84px; resize: vertical; }
+.drought-report-field.is-wide { grid-column: 1 / -1; }
+.drought-report-warning { background: var(--warning-bg); border: 1px solid var(--warning-border); border-radius: 9px; color: var(--warning-text); font-size: 12px; line-height: 1.6; margin: 14px 0 0; padding: 10px 12px; }
+.drought-report-signature { border-top: 1px dashed var(--border-strong); color: var(--text-secondary); display: flex; flex-wrap: wrap; font-size: 14px; gap: 12px 30px; justify-content: flex-end; margin-top: 20px; padding-top: 14px; }
+.drought-report-signature strong { color: var(--text-primary); font-weight: 500; }
+.drought-report-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.drought-report-actions .is-primary { background: var(--primary); border: 1px solid var(--primary); border-radius: var(--radius-control); color: var(--on-primary); cursor: pointer; font: inherit; font-weight: 700; min-height: 44px; padding: 8px 16px; }
+.drought-report-actions .is-primary:hover { background: var(--primary-dark); }
+.drought-report-print { background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: var(--radius-control); color: var(--primary-dark); cursor: pointer; font: inherit; font-weight: 600; min-height: 44px; padding: 8px 14px; }
+.drought-report-print:hover { background: var(--accent-blue-bg); }
+.drought-report-form > .drought-demo-data-note { margin: 0; text-align: right; }
+.drought-map-toolbar { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin: 7px 2px 0; }
+.drought-map-resource-toggle { align-items: center; color: var(--text-secondary); cursor: pointer; display: flex; flex-wrap: wrap; gap: 7px; min-height: 36px; }
+.drought-map-resource-toggle input { accent-color: var(--primary); height: 18px; width: 18px; }
+.drought-map-resource-toggle span { font-size: 12px; font-weight: 500; }
+.drought-map-resource-toggle small { color: var(--text-secondary); font-size: 12px; }
+.drought-resource-map-marker { align-items: center; background: var(--risk-p4-bg); border: 2px solid var(--risk-p4-dot); border-radius: 50%; box-shadow: 0 1px 5px var(--map-shadow); display: flex; height: 38px; justify-content: center; width: 38px; }
+.drought-resource-map-marker.is-truck { border-radius: 10px; }
+.drought-resource-map-marker svg { fill: none; height: 24px; stroke: var(--risk-p4-text); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.6; width: 24px; }
+@media (max-width: 520px) { .drought-map-toolbar { align-items: flex-start; flex-wrap: wrap; justify-content: flex-start; } .drought-map-resource-toggle { align-items: flex-start; } .drought-map-resource-toggle small { flex-basis: 100%; margin-left: 26px; } }
+.resource-status-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.resource-status-grid .drought-metric-card { box-shadow: none; gap: 4px; min-height: 100px; padding: 12px 14px; }
+.resource-status-grid .drought-metric-card::before { height: 24px; left: 0; opacity: .55; top: 13px; }
+.resource-status-grid .drought-metric-label { align-items: center; display: flex; font-size: 12px; gap: 3px; line-height: 1.35; min-height: 30px; }
+.resource-status-grid .drought-metric-card strong { font-size: 25px; margin-top: 2px; }
+.resource-status-grid .drought-metric-card small { font-size: 11px; }
+.resource-status-overview { @apply grid items-stretch gap-3; grid-template-columns: minmax(250px, .75fr) minmax(0, 1.25fr); }
+.resource-ready-feature { @apply grid items-stretch gap-x-3 gap-y-2.5 rounded-[14px] border-2 border-[#172B3A] bg-white p-3.5 text-left text-[#102B4A]; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); min-height: 220px; }
+.resource-ready-feature.is-status-ready { border-color: #172B3A; box-shadow: 0 0 0 2px var(--status-ready); }
+.resource-ready-feature.is-status-reserved { border-color: #172B3A; box-shadow: 0 0 0 2px var(--status-reserved); }
+.resource-ready-feature.is-status-moving { border-color: #172B3A; box-shadow: 0 0 0 2px var(--status-moving); }
+.resource-ready-feature.is-status-working { border-color: #172B3A; box-shadow: 0 0 0 2px var(--status-working); }
+.resource-ready-feature.is-status-maintenance { border-color: #172B3A; box-shadow: 0 0 0 2px var(--status-maintenance); }
+.resource-ready-feature.is-status-unconfirmed { border-color: #172B3A; box-shadow: 0 0 0 2px var(--status-unconfirmed); }
+.resource-ready-feature.is-stale { background: var(--bg-card); border-color: #172B3A; }
+.resource-ready-feature.is-stale .resource-ready-main strong { color: var(--text-secondary); }
+.resource-ready-feature.is-stale .resource-status-ring { opacity: .64; }
+.resource-ready-feature.is-stale .resource-ready-heading small { background: #FFF5E6; }
+.resource-ready-card-heading { grid-column: 1 / -1; margin-bottom: 0; }
+.resource-ready-chart { align-items: center; display: flex; justify-content: center; min-width: 0; }
+.resource-ready-details { display: flex; flex-direction: column; gap: 11px; justify-content: space-between; min-width: 0; padding: 5px 0; }
+.resource-ready-heading { align-items: center; display: flex; flex-wrap: wrap; font-size: 14px; font-weight: 700; gap: 7px; }
+.resource-ready-heading b { align-items: center; background: #DDF4E5; border-radius: 50%; color: var(--status-ready); display: inline-flex; height: 21px; justify-content: center; width: 21px; }
+.resource-ready-heading small { background: #FFF5E6; border-radius: 999px; color: #8A4B08; font-size: 10px; margin-left: 0; padding: 3px 7px; }
+.resource-ready-main { align-items: center; display: flex; flex: 1; gap: 12px; }
+.resource-ready-main > span { display: grid; gap: 2px; }
+.resource-ready-main strong { color: var(--text-primary); font-size: clamp(36px, 3.4vw, 46px); font-variant-numeric: tabular-nums; line-height: 1.05; }
+.resource-ready-main small { color: var(--text-secondary); font-size: 12px; }
+.resource-status-ring { flex: 0 1 154px; height: auto; max-width: 154px; overflow: visible; width: 100%; }
+.resource-status-ring-track { stroke: #CAD6E2; }
+.resource-status-ring-segment { cursor: pointer; stroke-linecap: butt; }
+.resource-status-ring-segment:hover { filter: brightness(1.18) drop-shadow(0 0 2px currentColor); stroke-width: 7px; }
+.resource-status-ring-segment:focus { outline: none; stroke-width: 7px; }
+.resource-status-ring-segment.status-ready { stroke: var(--status-ready); }
+.resource-status-ring-segment.status-reserved { stroke: var(--status-reserved); }
+.resource-status-ring-segment.status-moving { stroke: var(--status-moving); }
+.resource-status-ring-segment.status-working { stroke: var(--status-working); }
+.resource-status-ring-segment.status-maintenance { stroke: var(--status-maintenance); }
+.resource-status-ring-segment.status-unconfirmed { stroke: var(--status-unconfirmed); }
+.resource-status-ring-segment.is-muted { opacity: .24; }
+.resource-status-ring-segment.is-active { filter: drop-shadow(0 0 1px currentColor); opacity: 1; }
+.resource-ready-footer { align-items: flex-start; display: flex; flex-direction: column; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+.resource-ready-footer .data-freshness { font-size: 10px; }
+.resource-ready-feature.is-stale .data-freshness.is-stale, .resource-ready-feature.is-stale .data-freshness.is-unknown { background: #FFF5E6; border-color: #D5A46B; color: #7A3E06; }
+.resource-status-action { color: var(--primary-dark); font-size: 11px; font-weight: 600; }
+.resource-status-groups { @apply grid min-h-[220px] gap-3 rounded-[14px] border border-[#D5E2F0] bg-white px-3.5 py-3; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); }
+.resource-status-groups-header { @apply col-span-full mb-0 flex items-center justify-between border-b border-[#D5E2F0] pb-2; }
+.resource-status-groups-header h2 { @apply m-0 text-[15px] text-[#102B4A]; }
+.resource-status-groups-header > span { background: var(--accent-blue-bg); border-radius: 999px; color: var(--primary-dark); font-size: 11px; padding: 5px 9px; }
+.resource-status-group { @apply flex min-w-0 flex-col justify-evenly gap-1; }
+.resource-status-group h2 { display: none; }
+.resource-status-row { @apply mb-1 grid w-full cursor-pointer grid-cols-1 gap-1 rounded-[10px] border border-transparent bg-transparent px-2 py-1 text-left text-[#102B4A] transition-colors; align-items: stretch; }
+.resource-status-row:hover, .resource-status-row.is-selected { background: var(--status-card-bg); border-color: var(--status-card-border); }
+.resource-status-row.status-ready { --status-card-bg: #EAF5ED; --status-card-border: #C2E1CB; --status-ink: #116B33; }
+.resource-status-row.status-reserved { --status-card-bg: #FFF1E8; --status-card-border: #F2D0BE; --status-ink: #A5360D; }
+.resource-status-row.status-moving { --status-card-bg: #EAF1FF; --status-card-border: #C8D8F8; --status-ink: #1D4ED8; }
+.resource-status-row.status-working { --status-card-bg: #F1ECFF; --status-card-border: #D7CCFA; --status-ink: #6D28D9; }
+.resource-status-row.status-maintenance { --status-card-bg: #EEF2F6; --status-card-border: #D6DEE7; --status-ink: #526274; }
+.resource-status-row.status-unconfirmed { --status-card-bg: #FFF7DB; --status-card-border: #E9D28E; --status-ink: #8A6200; }
+.resource-status-row-main { align-items: center; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr) auto; }
+.resource-status-row-label { align-items: center; color: var(--text-primary); display: flex; font-size: 13px; gap: 7px; min-width: 0; }
+.resource-status-row-label i { background: var(--status-ink); border-radius: 50%; flex: 0 0 9px; height: 9px; }
+.resource-status-row-values { align-items: baseline; display: flex; gap: 8px; white-space: nowrap; }
+.resource-status-row-values strong { color: var(--text-primary); font-size: 15px; font-variant-numeric: tabular-nums; }
+.resource-status-row-values small { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.resource-status-track { background: #E8EEF3; border-radius: 999px; display: block; height: 8px; overflow: hidden; width: 100%; }
+.resource-status-track > span { background: var(--status-ink); border-radius: inherit; display: block; height: 100%; min-width: 4px; }
+.resource-clear-filters { background: var(--bg-card); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--primary-dark); cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; margin-top: 7px; min-height: 34px; padding: 5px 10px; }
+.resource-clear-filters:hover { background: var(--accent-blue-bg); }
+.drought-status-icon { align-items: center; border: 1px solid currentColor; border-radius: 6px; display: inline-flex; font-size: 12px; height: 24px; justify-content: center; margin-right: 7px; width: 24px; }
+.status-ready { color: var(--status-ready); }
+.status-reserved { color: var(--status-reserved); }
+.status-moving { color: var(--status-moving); }
+.status-working { color: var(--status-working); }
+.status-maintenance { color: var(--status-maintenance); }
+.status-unconfirmed { color: var(--status-unconfirmed); }
+.drought-metric-card.status-ready::before { background: var(--status-ready); }
+.drought-status-icon.status-ready { background: #E8F5EC; color: var(--status-ready); }
+.drought-metric-card.status-reserved::before { background: var(--status-reserved); }
+.drought-status-icon.status-reserved { background: #FFF1E9; color: var(--status-reserved); }
+.drought-metric-card.status-moving::before { background: var(--status-moving); }
+.drought-status-icon.status-moving { background: #EAF0FF; color: var(--status-moving); }
+.drought-metric-card.status-working::before { background: var(--status-working); }
+.drought-status-icon.status-working { background: #F1EBFF; color: var(--status-working); }
+.drought-metric-card.status-maintenance::before { background: var(--status-maintenance); }
+.drought-status-icon.status-maintenance { background: #F1F4F8; color: var(--status-maintenance); }
+.drought-metric-card.status-unconfirmed::before { background: var(--status-unconfirmed); }
+.drought-status-icon.status-unconfirmed { background: #FFF7DB; border-style: dashed; color: var(--status-unconfirmed); }
+.drought-status-pill { align-items: center; border: 1px solid transparent; gap: 5px; }
+.drought-status-pill.status-ready { background: #E8F5EC; border-color: #B8DEC3; color: var(--status-ready); }
+.drought-status-pill.status-reserved { background: #FFF1E9; border-color: #F0C6B2; color: var(--status-reserved); }
+.drought-status-pill.status-moving { background: #EAF0FF; border-color: #C6D4FF; color: var(--status-moving); }
+.drought-status-pill.status-working { background: #F1EBFF; border-color: #D8C9FF; color: var(--status-working); }
+.drought-status-pill.status-maintenance { background: #F1F4F8; border-color: #D5DDE7; color: var(--status-maintenance); }
+.drought-status-pill.status-unconfirmed { background: #FFF7DB; border: 1px dashed #D5B956; color: var(--status-unconfirmed); }
+.priority-p1 { background: var(--risk-p1-bg); color: var(--priority-p1); }
+.priority-p2 { background: var(--risk-p2-bg); color: var(--risk-p2-text); }
+.priority-p3 { background: var(--risk-p3-bg); color: var(--risk-p3-text); }
+.priority-p4 { background: var(--risk-p4-bg); color: var(--risk-p4-text); }
+
+@media (max-width: 980px) {
+  .drought-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resource-status-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .resource-status-overview { grid-template-columns: minmax(230px, .75fr) minmax(0, 1.25fr); }
+  .resource-followup-grid { grid-template-columns: 1fr; }
+  .drought-data-grid { grid-template-columns: 1fr; }
+  .drought-overview-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 680px) {
+  .drought-page { gap: 16px; padding: 16px; }
+  .drought-snapshot { border-radius: 12px; }
+  .drought-metric-grid { gap: 10px; }
+  .drought-metric-card { min-height: 105px; padding: 14px; }
+  .drought-metric-card strong { font-size: 14px; }
+  .drought-panel { border-radius: 13px; padding: 15px; }
+  .drought-map-layout, .resource-capacity-grid { grid-template-columns: 1fr; }
+  .drought-village-detail { height: auto; max-height: none; min-height: 0; }
+  .drought-map-detail-content { overflow: visible; }
+  .drought-map-water-table-head, .drought-map-water-row { grid-template-columns: minmax(0, 1fr) 52px 58px; }
+  .drought-map-water-row .drought-map-water-value, .drought-map-water-row .drought-map-water-share { font-size: 12px; }
+  .drought-map-frame { min-height: 0; }
+  .drought-map-canvas { @apply h-[360px]; }
+  .drought-risk-summary-legend { gap: 3px; }
+  .drought-risk-summary-item > span { font-size: 11px; white-space: normal; }
+  .resource-status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resource-status-overview { grid-template-columns: 1fr; }
+  .resource-ready-feature { min-height: 190px; }
+  .resource-status-ring { flex-basis: 142px; max-width: 142px; }
+  .resource-status-groups { grid-template-columns: 1fr; }
+  .drought-detail-dialog { max-height: 92vh; max-width: calc(100vw - 12px); width: calc(100vw - 12px); }
+  .drought-dialog-content { padding: 14px; }
+  .drought-low-water-measured { grid-column: 1 / -1; text-align: left; }
+  .drought-low-water-table-wrap { overflow: visible; }
+  .drought-low-water-table { display: block; min-width: 0; }
+  .drought-low-water-table thead { display: none; }
+  .drought-low-water-table tbody { display: grid; gap: 9px; }
+  .drought-low-water-table tbody tr { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; display: grid; gap: 4px 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 9px; }
+  .drought-low-water-table tbody td { border: 0; display: grid; gap: 3px; min-width: 0; padding: 4px; }
+  .drought-low-water-table tbody td::before { color: var(--text-secondary); content: attr(data-label); font-size: 12px; }
+  .drought-low-water-table tbody td:first-child { grid-column: 1 / -1; }
+  .drought-low-water-table tbody td:last-child { align-items: center; display: flex; flex-wrap: wrap; grid-column: 1 / -1; justify-content: space-between; }
+  .drought-low-water-table tbody td:last-child::before { flex: 1 0 100%; }
+  .drought-low-water-table .drought-low-water-measured { margin: 0; }
+  .drought-overview-grid { grid-template-columns: 1fr; }
+  .drought-risk-ranking-row { gap: 7px; grid-template-columns: 22px 9px minmax(90px, 1fr) minmax(45px, 1fr) 36px 38px; padding: 5px 6px; }
+  .drought-risk-ranking-label { font-size: 12px; }
+  .drought-trend-controls { width: 100%; }
+  .drought-trend-controls button { flex: 1; }
+  .drought-trend-toolbar .drought-field { max-width: none; }
+  .drought-trend-chart { min-height: 190px; padding: 5px; }
+  .drought-risk-map { min-height: 210px; }
+  .resource-request-card { align-items: start; grid-template-columns: 50px minmax(0, 1fr); gap: 8px 10px; }
+  .resource-request-priority { align-items: flex-start; display: flex; }
+  .resource-request-actions { flex-wrap: wrap; grid-column: 1 / -1; justify-content: space-between; }
+  .resource-register-panel { padding: 16px; }
+  .resource-register-tabs button { padding: 0 12px; }
+  .resource-register-filters { grid-template-columns: 1fr 1fr; }
+  .resource-register-filters label:first-child { grid-column: 1 / -1; }
+  .resource-register-statuses { margin-right: -4px; }
+  .resource-register-row { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .drought-village-detail dl div { justify-content: flex-start; }
+  .drought-village-detail dd { text-align: left; }
+  .drought-report-fields { grid-template-columns: 1fr; }
+  .drought-report-field.is-wide { grid-column: auto; }
+  .drought-report-heading h3 { font-size: 20px; }
+  .drought-report-reference { display: grid; gap: 4px; }
+  .resource-filter-row { justify-content: stretch; }
+  .compact-field { flex: 1 1 100%; }
+}
+
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  html, body, #root { background: var(--bg-card) !important; min-height: 0 !important; overflow: visible !important; }
+  body * { visibility: hidden !important; }
+  .drought-detail-dialog { background: var(--bg-card) !important; border: 0 !important; box-shadow: none !important; display: block !important; height: auto !important; left: 0 !important; margin: 0 !important; max-height: none !important; max-width: none !important; overflow: visible !important; padding: 0 !important; position: absolute !important; top: 0 !important; transform: none !important; width: 100% !important; }
+  .drought-dialog-content, .drought-report-paper { background: var(--bg-card) !important; border: 0 !important; box-shadow: none !important; max-height: none !important; overflow: visible !important; padding: 0 !important; width: 100% !important; }
+  .drought-report-paper, .drought-report-paper * { visibility: visible !important; }
+  .drought-report-paper { position: relative !important; }
+  .drought-report-paper input, .drought-report-paper select, .drought-report-paper textarea { background: transparent !important; border-color: var(--border-strong) !important; box-shadow: none !important; color: var(--text-primary) !important; min-height: 26px !important; padding: 3px 5px !important; }
+  .drought-report-paper textarea { min-height: 52px !important; resize: none !important; }
+  .drought-report-heading, .drought-report-reference, .drought-report-location, .drought-report-field, .drought-report-warning, .drought-report-signature { break-inside: avoid; }
+  .drought-report-actions, .drought-report-form > .drought-demo-data-note, .drought-dialog-header, .drought-detail-dialog::backdrop { display: none !important; }
+}
+
