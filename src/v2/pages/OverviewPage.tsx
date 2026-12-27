@@ -175,22 +175,20 @@ export function OverviewPage() {
               <button
                 type="button"
                 onClick={() => setScope("my_area")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  scope === "my_area"
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${scope === "my_area"
                     ? "bg-[#0F2942] text-white"
                     : "text-slate-600 hover:text-slate-900"
-                }`}
+                  }`}
               >
                 เขตของฉัน
               </button>
               <button
                 type="button"
                 onClick={() => setScope("all")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  scope === "all"
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${scope === "all"
                     ? "bg-[#0F2942] text-white"
                     : "text-slate-600 hover:text-slate-900"
-                }`}
+                  }`}
               >
                 ทั้งจังหวัด
               </button>
@@ -311,7 +309,7 @@ export function OverviewPage() {
       {/* Main Command Workspace: Pixel-Equal Height Map + Docked Right Inspector (zero page scroll) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-[calc(100vh-190px)] lg:min-h-[520px]">
         {/* Left: Expansive Map (fills exact grid height) */}
-        <div className="lg:col-span-8 lg:h-full">
+        <div className="h-[440px] lg:col-span-8 lg:h-full">
           <DroughtMap
             issues={mapIssues}
             resources={resources}
@@ -767,11 +765,10 @@ export function OverviewPage() {
                                 : `${iss.subdistrict_name} อ.${iss.district_name}`}
                             </span>
                             <span
-                              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
-                                iss.status === "in_progress"
+                              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${iss.status === "in_progress"
                                   ? "bg-white/90 text-amber-800 ring-1 ring-amber-200"
                                   : "bg-white/90 text-red-700 ring-1 ring-red-200"
-                              }`}
+                                }`}
                             >
                               {iss.status === "in_progress"
                                 ? "กำลังช่วย"
