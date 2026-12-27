@@ -29,6 +29,8 @@ import {
 import {
   findNearestAvailableResources,
   formatLineDailySummary,
+  formatRunOutDate,
+  isStaleIssue,
 } from "../utils/geo";
 
 export function OverviewPage() {
@@ -88,7 +90,23 @@ export function OverviewPage() {
     loadAll();
   }, [loadAll]);
 
-  const activeIssues = issues.filter((i) => i.status !== "resolved");
+  const activeIssues = issues.filter(
+    (i) => i.status !== "resolved" && i.verification_status !== "rejected",
+  );
+  const pendingVerifyIssues = activeIssues.filter(
+    (i) => (i.verification_status ?? "pending") === "pending",
+  );
+  const neglectedIssues = activeIssues.filter(
+    (i) =>
+      (i.water_days_remaining < 7 && i.assigned_resources.length === 0) ||
+      isStaleIssue(i.updated_at, 3),
+  );
+  const overdueResources = resources.filter((r) => r.is_overdue);
+  const dailyTaskCount =
+    pendingVerifyIssues.length +
+    neglectedIssues.length +
+    overdueResources.length;
+
   const topUrgentIssues = activeIssues.slice(0, 10);
   const resolvedCount = issues.length - activeIssues.length;
   const mapIssues = showResolved ? issues : activeIssues;
@@ -308,8 +326,61 @@ export function OverviewPage() {
         </div>
       </div>
 
+      {/* Compact Daily Work List Strip ("วันนี้ต้องทำ" + Forgotten Villages) */}
+      {dailyTaskCount > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2 text-xs print:hidden">
+          <span className="font-bold text-amber-950">
+            วันนี้ต้องทำ ({dailyTaskCount} เรื่อง):
+          </span>
+          {pendingVerifyIssues.length > 0 && (
+            <Link
+              to="/issues?tab=pending_verify"
+              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-medium text-amber-900 ring-1 ring-amber-300 transition hover:bg-amber-100"
+            >
+              <span>โทรยืนยันเหตุรอตรวจ</span>
+              <span className="rounded-full bg-amber-600 px-1.5 text-[10px] font-bold text-white">
+                {pendingVerifyIssues.length}
+              </span>
+            </Link>
+          )}
+          {neglectedIssues.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedResource(null);
+                setSelectedHub(null);
+                setSelectedIssue(neglectedIssues[0]);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-medium text-red-800 ring-1 ring-red-200 transition hover:bg-red-50"
+            >
+              <span>หมู่บ้านวิกฤตยังไม่มีรถช่วย / ขาดอัปเดต</span>
+              <span className="rounded-full bg-red-600 px-1.5 text-[10px] font-bold text-white">
+                {neglectedIssues.length}
+              </span>
+            </button>
+          )}
+          {overdueResources.length > 0 && (
+            <Link
+              to="/resources"
+              className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-medium text-slate-800 ring-1 ring-slate-200 transition hover:bg-slate-100"
+            >
+              <span>ติดตามทรัพยากรครบกำหนดคืน</span>
+              <span className="rounded-full bg-slate-800 px-1.5 text-[10px] font-bold text-white">
+                {overdueResources.length}
+              </span>
+            </Link>
+          )}
+        </div>
+      )}
+
       {/* Main Command Workspace: Pixel-Equal Height Map + Docked Right Inspector (zero page scroll) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-[calc(100vh-190px)] lg:min-h-[520px]">
+      <div
+        className={`grid grid-cols-1 gap-4 lg:grid-cols-12 lg:min-h-[500px] ${
+          dailyTaskCount > 0
+            ? "lg:h-[calc(100vh-242px)]"
+            : "lg:h-[calc(100vh-190px)]"
+        }`}
+      >
         {/* Left: Expansive Map (fills exact grid height) */}
         <div className="h-[440px] lg:col-span-8 lg:h-full">
           <DroughtMap
@@ -424,7 +495,13 @@ export function OverviewPage() {
                             )}
                         </div>
                         <div className="mt-0.5 text-[11px] text-red-700/80">
-                          น้ำคงเหลือ
+                          น้ำคงเหลือ · ส่งภายใน{" "}
+                          <strong>
+                            {formatRunOutDate(
+                              selectedIssue.updated_at,
+                              selectedIssue.water_days_remaining,
+                            )}
+                          </strong>
                         </div>
                       </div>
                       <div className="rounded-xl bg-slate-50 p-3 text-center">
@@ -796,8 +873,14 @@ export function OverviewPage() {
                               เปราะบาง {iss.fragile_population}
                             </span>
                             <span className="text-[11px] text-slate-500">
-                              ({iss.affected_households} คร.
-                              {iss.village_name ? ` · อ.${iss.district_name}` : ""})
+                              ({iss.affected_households} คร. · ส่งภายใน{" "}
+                              <strong className="text-slate-700">
+                                {formatRunOutDate(
+                                  iss.updated_at,
+                                  iss.water_days_remaining,
+                                )}
+                              </strong>
+                              )
                             </span>
                           </div>
                         </div>

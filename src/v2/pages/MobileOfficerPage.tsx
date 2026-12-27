@@ -32,7 +32,7 @@ import {
   type ResourceRecord,
   type ResourceStatus,
 } from "../types";
-import { haversineKm } from "../utils/geo";
+import { formatRunOutDate, haversineKm } from "../utils/geo";
 
 type MobileTab = "issues" | "resources" | "track";
 type IssueSubTab = "pending_verify" | "active" | "all";
@@ -557,7 +557,13 @@ export function MobileOfficerPage() {
                                 : `${iss.subdistrict_name} อ.${iss.district_name}`}
                             </div>
                             <div className="text-[11px] text-slate-500">
-                              {iss.title} · อ.{iss.district_name}
+                              {iss.title} · ส่งภายใน{" "}
+                              <strong className="text-slate-700">
+                                {formatRunOutDate(
+                                  iss.updated_at,
+                                  iss.water_days_remaining,
+                                )}
+                              </strong>
                             </div>
                           </div>
                         </div>

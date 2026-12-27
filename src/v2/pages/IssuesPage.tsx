@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
@@ -25,7 +26,7 @@ import {
   type ResourceCategory,
   type ResourceRecord,
 } from "../types";
-import { haversineKm } from "../utils/geo";
+import { formatRunOutDate, haversineKm } from "../utils/geo";
 
 type TabKey = "pending_verify" | "active" | "resolved" | "all";
 type SortField =
@@ -52,7 +53,10 @@ export function IssuesPage() {
   const [scope, setScope] = useState<"all" | "my_area">(
     isLocal ? "my_area" : "all",
   );
-  const [tab, setTab] = useState<TabKey>("active");
+  const [searchParams] = useSearchParams();
+  const initialTab =
+    searchParams.get("tab") === "pending_verify" ? "pending_verify" : "active";
+  const [tab, setTab] = useState<TabKey>(initialTab);
   const [search, setSearch] = useState("");
   const [districtFilter, setDistrictFilter] = useState("all");
   const [urgencyFilter, setUrgencyFilter] = useState<
@@ -910,13 +914,22 @@ export function IssuesPage() {
                           : ""
                       }`}
                     >
-                      {/* Water Days */}
+                      {/* Water Days + Next Delivery Deadline */}
                       <td className="whitespace-nowrap px-3.5 py-3 align-top">
                         <span
                           className={`inline-flex min-w-[54px] items-center justify-center rounded-lg px-2 py-1 text-xs font-bold tabular-nums shadow-xs ${dayTone}`}
                         >
                           {iss.water_days_remaining} วัน
                         </span>
+                        {iss.status !== "resolved" && (
+                          <div className="mt-1 text-[10px] font-medium text-slate-500">
+                            ภายใน{" "}
+                            {formatRunOutDate(
+                              iss.updated_at,
+                              iss.water_days_remaining,
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       {/* Location + Title */}

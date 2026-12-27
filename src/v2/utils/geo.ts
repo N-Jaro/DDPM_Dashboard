@@ -1,5 +1,24 @@
 import type { DashboardSummary, DroughtIssue, ResourceRecord } from "../types";
 
+export function formatRunOutDate(
+  updatedAt: string,
+  daysRemaining: number,
+): string {
+  const base = new Date(updatedAt);
+  const ms = Number.isNaN(base.getTime()) ? Date.now() : base.getTime();
+  const target = new Date(ms + Math.max(0, daysRemaining) * 86400_000);
+  return target.toLocaleDateString("th-TH", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+export function isStaleIssue(updatedAt: string, days = 3): boolean {
+  const t = new Date(updatedAt).getTime();
+  if (Number.isNaN(t)) return false;
+  return Date.now() - t > days * 86400_000;
+}
+
 export function haversineKm(
   lat1: number,
   lng1: number,
