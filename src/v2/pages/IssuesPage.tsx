@@ -355,7 +355,13 @@ export function IssuesPage() {
     sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : " ↕";
 
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        viewMode === "map"
+          ? "flex flex-col gap-4 lg:h-[calc(100vh-48px)] lg:min-h-[640px]"
+          : "space-y-4"
+      }
+    >
       {toast && (
         <div className="fixed top-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-sm font-medium text-white shadow-xl">
           <IconCheck size={16} className="text-emerald-400" />
@@ -364,7 +370,7 @@ export function IssuesPage() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             ตารางรับเรื่องและตรวจสอบจุดภัยแล้ง
@@ -425,7 +431,7 @@ export function IssuesPage() {
       </div>
 
       {/* Demo Review Note */}
-      <div className="rounded-xl border border-dashed border-indigo-300 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-950">
+      <div className="shrink-0 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-950">
         <span className="mr-1.5 inline-block rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
           DEMO NOTE
         </span>
@@ -436,7 +442,7 @@ export function IssuesPage() {
       </div>
 
       {/* Filter & Search Toolbar */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
+      <div className="shrink-0 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Status / Verification Tabs */}
           <div className="flex flex-wrap gap-1.5">
@@ -576,8 +582,8 @@ export function IssuesPage() {
 
       {/* Map View Mode */}
       {viewMode === "map" && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-[540px]">
-          <div className="lg:col-span-8 lg:h-full">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:min-h-0 lg:flex-1">
+          <div className="h-[480px] lg:col-span-8 lg:h-full lg:min-h-0">
             <DroughtMap
               issues={filteredAndSorted}
               resources={resources}
@@ -593,7 +599,7 @@ export function IssuesPage() {
             />
           </div>
 
-          <div className="lg:col-span-4 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs max-h-[540px] lg:h-full">
+          <div className="lg:col-span-4 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs max-h-[540px] lg:max-h-none lg:h-full">
             {selectedMapIssue ? (
               <>
                 <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
