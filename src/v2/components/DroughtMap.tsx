@@ -788,58 +788,93 @@ export function DroughtMap({
     user?.role === "tambon_officer" || user?.role === "amphoe_officer";
 
   return (
-    <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-100 shadow-xs ${heightClass}`}
-    >
-      <div ref={containerRef} className="h-full w-full" />
+    <div className="w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+      <div className={`relative w-full bg-slate-100 ${heightClass}`}>
+        <div ref={containerRef} className="h-full w-full" />
 
-      {/* Top-Left: Focus Controls + Hover Area Name */}
-      <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
-        {isLocalOfficer && (
+        {/* Top-Left: Focus Controls + Hover Area Name */}
+        <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
+          {isLocalOfficer && (
+            <button
+              type="button"
+              onClick={() => {
+                if (mapRef.current && boundariesRef.current) {
+                  focusUserArea(mapRef.current, boundariesRef.current, true);
+                }
+              }}
+              className="rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-[#0F2942] shadow-sm backdrop-blur hover:bg-white"
+            >
+              กลับเขตของฉัน
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => {
-              if (mapRef.current && boundariesRef.current) {
-                focusUserArea(mapRef.current, boundariesRef.current, true);
-              }
-            }}
-            className="rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-[#0F2942] shadow-sm backdrop-blur hover:bg-white"
+            onClick={focusProvince}
+            className="rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white"
           >
-            กลับเขตของฉัน
+            ทั้งจังหวัดขอนแก่น
           </button>
-        )}
-        <button
-          type="button"
-          onClick={focusProvince}
-          className="rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white"
-        >
-          ทั้งจังหวัดขอนแก่น
-        </button>
-        {hoverArea && (
-          <div className="pointer-events-none rounded-xl bg-[#0F2942]/90 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur">
-            {hoverArea}
-          </div>
-        )}
+          {hoverArea && (
+            <div className="pointer-events-none rounded-xl bg-[#0F2942]/90 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur">
+              {hoverArea}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Bottom-Left: Compact Management Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[calc(100%-24px)] flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur">
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
-          พื้นที่วิกฤต (&lt;7 วัน)
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
-          เร่งด่วน / เส้นยืมช่วย
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded bg-emerald-600" />
-          ศูนย์ทรัพยากร (พร้อมใช้/ทั้งหมด)
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
-          แหล่งน้ำ
-        </span>
+      {/* Attached Visual Legend Bar (1:1 matching real map symbols, never covers map pins) */}
+      <div className="border-t border-slate-200/80 bg-slate-50/80 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-slate-700">
+          {/* Drought Issues */}
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+              &lt;7 วัน
+            </span>
+            <span className="font-medium">จุดวิกฤต</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+              7–15 วัน
+            </span>
+            <span className="font-medium">จุดเร่งด่วน</span>
+          </div>
+
+          <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" />
+
+          {/* Resources */}
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-600 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#0F2942]">
+              <span
+                className="inline-flex h-3.5 w-3.5 items-center justify-center rounded bg-emerald-600 text-white"
+                dangerouslySetInnerHTML={{ __html: HUB_TRUCK_SVG }}
+              />
+              <span>3/5</span>
+            </span>
+            <span className="font-medium">ศูนย์ทรัพยากร (พร้อมใช้/ทั้งหมด)</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white bg-sky-600 text-white shadow-xs"
+              dangerouslySetInnerHTML={{ __html: DROPLET_SVG }}
+            />
+            <span className="font-medium">แหล่งน้ำ</span>
+          </div>
+
+          <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" />
+
+          {/* Flow Lines */}
+          <div className="flex items-center gap-2">
+            <span className="inline-block w-6 border-t-2 border-dashed border-amber-600" />
+            <span className="font-medium">เส้นทางยืมข้ามพื้นที่</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="inline-block w-6 border-t-2 border-dashed border-emerald-600" />
+            <span className="font-medium">ศูนย์ใกล้จุดเกิดเหตุ</span>
+          </div>
+        </div>
       </div>
     </div>
   );
