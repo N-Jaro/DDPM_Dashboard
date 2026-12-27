@@ -493,15 +493,19 @@ export function DroughtMap({
       for (const r of resources) {
         if (!r.is_borrowed) continue;
         const fromCenter =
-          (r.owner_subdistrict_code &&
-            centroids.subCenters.get(r.owner_subdistrict_code)) ||
-          (r.owner_district_code &&
-            centroids.distCenters.get(r.owner_district_code));
+          (r.owner_subdistrict_code
+            ? centroids.subCenters.get(r.owner_subdistrict_code)
+            : undefined) ||
+          (r.owner_district_code
+            ? centroids.distCenters.get(r.owner_district_code)
+            : undefined);
         const toCenter =
-          (r.current_subdistrict_code &&
-            centroids.subCenters.get(r.current_subdistrict_code)) ||
-          (r.current_district_code &&
-            centroids.distCenters.get(r.current_district_code));
+          (r.current_subdistrict_code
+            ? centroids.subCenters.get(r.current_subdistrict_code)
+            : undefined) ||
+          (r.current_district_code
+            ? centroids.distCenters.get(r.current_district_code)
+            : undefined);
         const fromLng = fromCenter?.lng ?? r.owner_lng;
         const fromLat = fromCenter?.lat ?? r.owner_lat;
         const toLng = toCenter?.lng ?? r.longitude;
