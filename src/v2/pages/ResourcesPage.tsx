@@ -42,6 +42,7 @@ export function ResourcesPage() {
   const [selectedResource, setSelectedResource] =
     useState<ResourceRecord | null>(null);
   const [selectedHub, setSelectedHub] = useState<ResourceHub | null>(null);
+  const [showIssuesOnMap, setShowIssuesOnMap] = useState(false);
   const [borrowItem, setBorrowItem] = useState<ResourceRecord | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -301,8 +302,10 @@ export function ResourcesPage() {
             <DroughtMap
               issues={issues}
               resources={resources}
-              showIssues={true}
+              showIssues={showIssuesOnMap}
               showResources={true}
+              activeIssueCount={issues.length}
+              onToggleIssues={() => setShowIssuesOnMap((v) => !v)}
               selectedResourceId={selectedResource?.id ?? null}
               selectedHubKey={selectedHub?.key ?? null}
               onSelectResource={(r) => {
