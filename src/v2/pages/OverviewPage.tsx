@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
@@ -88,6 +89,7 @@ export function OverviewPage() {
   }, [loadAll]);
 
   const activeIssues = issues.filter((i) => i.status !== "resolved");
+  const topUrgentIssues = activeIssues.slice(0, 10);
   const resolvedCount = issues.length - activeIssues.length;
   const mapIssues = showResolved ? issues : activeIssues;
   const nearestForSelected = selectedIssue
@@ -675,10 +677,10 @@ export function OverviewPage() {
               <div className="shrink-0 border-b border-slate-100 px-4 py-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-semibold text-slate-900">
-                    จุดภัยแล้งเร่งด่วน
+                    10 จุดภัยแล้งเร่งด่วนที่สุด
                   </h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                    {activeIssues.length} จุด
+                    {topUrgentIssues.length} / {activeIssues.length} จุด
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500">
@@ -687,12 +689,12 @@ export function OverviewPage() {
               </div>
 
               <div className="min-h-0 flex-1 overflow-y-auto p-2.5 space-y-2">
-                {activeIssues.length === 0 ? (
+                {topUrgentIssues.length === 0 ? (
                   <div className="p-8 text-center text-sm text-emerald-700">
                     ไม่มีจุดภัยแล้งค้างดำเนินการในเขตนี้
                   </div>
                 ) : (
-                  activeIssues.map((iss) => {
+                  topUrgentIssues.map((iss) => {
                     const isCritical = iss.water_days_remaining < 7;
                     const isUrgent =
                       !isCritical && iss.water_days_remaining <= 15;
@@ -772,6 +774,17 @@ export function OverviewPage() {
                   })
                 )}
               </div>
+
+              {activeIssues.length > 10 && (
+                <div className="shrink-0 border-t border-slate-100 bg-slate-50/80 px-4 py-2.5 text-center">
+                  <Link
+                    to="/issues"
+                    className="text-xs font-medium text-[#0F2942] hover:underline"
+                  >
+                    ดูจุดแจ้งเหตุทั้งหมด ({activeIssues.length} จุด) →
+                  </Link>
+                </div>
+              )}
             </>
           )}
         </div>
