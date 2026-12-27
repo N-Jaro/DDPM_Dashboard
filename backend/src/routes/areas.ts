@@ -1,0 +1,98 @@
+import { Router } from "express";
+import { pool } from "../db/pool.js";
+import { requireAuth } from "../middleware/auth.js";
+
+export const areasRouter = Router();
+
+areasRouter.get("/districts", requireAuth, async (_req, res) => {
+  const { rows } = await pool.query(`
+    SELECT d.code, d.name_th, d.center_lat, d.center_lng,
+           COUNT(DISTINCT s.code)::int AS subdistrict_count,
+           COALESCE(SUM(s.village_count), 0)::int AS village_count,
+           COALESCE(SUM(s.high_risk_villages), 0)::int AS high_risk_villages
+    FROM districts d
+    LEFT JOIN subdistricts s ON s.district_code = d.code
+    GROUP BY d.code
+    ORDER BY d.name_th
+  `);
+  res.json({ districts: rows });
+});
+
+areasRouter.get("/subdistricts", requireAuth, async (req, res) => {
+  const districtCode = req.query.districtCode as string | undefined;
+  const params: unknown[] = [];
+  let where = "";
+  if (districtCode) {
+    params.push(districtCode);
+    where = "WHERE s.district_code = $1";
+  }
+  const { rows } = await pool.query(
+    `SELECT s.code, s.district_code, d.name_th AS district_name,
+            s.name_th, s.center_lat, s.center_lng,
+            s.village_count, s.high_risk_villages
+     FROM subdistricts s
+     JOIN districts d ON d.code = s.district_code
+     ${where}
+     ORDER BY d.name_th, s.name_th`,
+    params,
+  );
+  res.json({ subdistricts: rows });
+});
+
+areasRouter.get("/summary", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const scopeOnly = req.query.scope === "my_area";
+
+  const issueWhere: string[] = [];
+  const issueParams: unknown[] = [];
+  const resWhere: string[] = [];
+  const resParams: unknown[] = [];
+
+  if (scopeOnly && user.role === "amphoe_officer" && user.districtCode) {
+    issueParams.push(user.districtCode);
+    issueWhere.push(`district_code = $${issueParams.length}`);
+    resParams.push(user.districtCode);
+    resWhere.push(
+      `(owner_district_code = $${resParams.length} OR current_district_code = $${resParams.length})`,
+    );
+  } else if (scopeOnly && user.role === "tambon_officer" && user.subdistrictCode) {
+    issueParams.push(user.subdistrictCode);
+    issueWhere.push(`subdistrict_code = $${issueParams.length}`);
+    resParams.push(user.subdistrictCode);
+    resWhere.push(
+      `(owner_subdistrict_code = $${resParams.length} OR current_subdistrict_code = $${resParams.length})`,
+    );
+  }
+
+  const [issueStats, resourceStats] = await Promise.all([
+    pool.query(
+      `SELECT
+        COUNT(*)::int AS total_issues,
+        COUNT(*) FILTER (WHERE status != 'resolved')::int AS active_issues,
+        COUNT(*) FILTER (WHERE status != 'resolved' AND water_days_remaining < 7)::int AS critical_issues,
+        COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved_issues,
+        COALESCE(SUM(affected_households) FILTER (WHERE status != 'resolved'), 0)::int AS affected_households,
+        COALESCE(SUM(affected_people) FILTER (WHERE status != 'resolved'), 0)::int AS affected_people,
+        COALESCE(SUM(fragile_population) FILTER (WHERE status != 'resolved'), 0)::int AS fragile_population
+       FROM drought_issues
+       ${issueWhere.length ? "WHERE " + issueWhere.join(" AND ") : ""}`,
+      issueParams,
+    ),
+    pool.query(
+      `SELECT
+        COUNT(*)::int AS total_resources,
+        COUNT(*) FILTER (WHERE status = 'available')::int AS available_resources,
+        COUNT(*) FILTER (WHERE is_borrowed = TRUE)::int AS borrowed_resources,
+        COUNT(*) FILTER (WHERE status = 'in_use')::int AS in_use_resources,
+        COUNT(*) FILTER (WHERE status = 'maintenance')::int AS maintenance_resources
+       FROM resources
+       ${resWhere.length ? "WHERE " + resWhere.join(" AND ") : ""}`,
+      resParams,
+    ),
+  ]);
+
+  res.json({
+    issues: issueStats.rows[0],
+    resources: resourceStats.rows[0],
+  });
+});

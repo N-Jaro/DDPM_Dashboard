@@ -1,0 +1,230 @@
+export type UserRole =
+  | "executive"
+  | "admin"
+  | "amphoe_officer"
+  | "tambon_officer";
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  fullName: string;
+  role: UserRole;
+  districtCode: string | null;
+  districtName: string | null;
+  subdistrictCode: string | null;
+  subdistrictName: string | null;
+  organization: string;
+  phone: string;
+}
+
+export interface DemoAccount {
+  username: string;
+  full_name: string;
+  role: UserRole;
+  organization: string;
+  district_code: string | null;
+  district_name: string | null;
+  subdistrict_code: string | null;
+  subdistrict_name: string | null;
+}
+
+export interface DistrictItem {
+  code: string;
+  name_th: string;
+  center_lat: number;
+  center_lng: number;
+  subdistrict_count: number;
+  village_count: number;
+  high_risk_villages: number;
+}
+
+export interface SubdistrictItem {
+  code: string;
+  district_code: string;
+  district_name: string;
+  name_th: string;
+  center_lat: number;
+  center_lng: number;
+  village_count: number;
+  high_risk_villages: number;
+}
+
+export type ResourceCategory =
+  | "water_source"
+  | "pump"
+  | "vehicle"
+  | "machine"
+  | "other";
+
+export type ResourceStatus =
+  | "available"
+  | "in_use"
+  | "borrowed"
+  | "in_transit"
+  | "maintenance";
+
+export interface ResourceRecord {
+  id: string;
+  name: string;
+  category: ResourceCategory;
+  kind: string;
+  spec: string;
+  status: ResourceStatus;
+  owner_level: "province" | "amphoe" | "tambon";
+  owner_name: string;
+  owner_district_code: string | null;
+  owner_district_name: string | null;
+  owner_subdistrict_code: string | null;
+  owner_subdistrict_name: string | null;
+  current_district_code: string | null;
+  current_district_name: string | null;
+  current_subdistrict_code: string | null;
+  current_subdistrict_name: string | null;
+  current_location_label: string;
+  is_borrowed: boolean;
+  borrowed_by_org: string | null;
+  borrowed_issue_id: number | null;
+  borrowed_issue_title: string | null;
+  borrowed_at: string | null;
+  expected_return_at: string | null;
+  latitude: number;
+  longitude: number;
+  notes: string;
+  updated_at: string;
+  can_manage: boolean;
+}
+
+export interface AssignedResourceSummary {
+  id: string;
+  name: string;
+  kind: string;
+  owner_name: string;
+  status: ResourceStatus;
+}
+
+export interface DroughtIssue {
+  id: number;
+  title: string;
+  description: string;
+  district_code: string;
+  district_name: string;
+  subdistrict_code: string;
+  subdistrict_name: string;
+  village_name: string;
+  water_days_remaining: number;
+  affected_households: number;
+  affected_people: number;
+  fragile_population: number;
+  severity: "critical" | "urgent" | "watch";
+  status: "open" | "in_progress" | "resolved";
+  latitude: number;
+  longitude: number;
+  reporter_name: string;
+  reporter_phone: string;
+  resolved_at: string | null;
+  resolution_note: string;
+  created_at: string;
+  updated_at: string;
+  assigned_resources: AssignedResourceSummary[];
+  can_manage: boolean;
+}
+
+export interface DashboardSummary {
+  issues: {
+    total_issues: number;
+    active_issues: number;
+    critical_issues: number;
+    resolved_issues: number;
+    affected_households: number;
+    affected_people: number;
+    fragile_population: number;
+  };
+  resources: {
+    total_resources: number;
+    available_resources: number;
+    borrowed_resources: number;
+    in_use_resources: number;
+    maintenance_resources: number;
+  };
+}
+
+export const ROLE_LABELS: Record<UserRole, string> = {
+  executive: "ผู้บริหารจังหวัด",
+  admin: "ผู้ดูแลระบบ (ปภ.จังหวัด)",
+  amphoe_officer: "เจ้าหน้าที่อำเภอ",
+  tambon_officer: "เจ้าหน้าที่ตำบล",
+};
+
+export const CATEGORY_LABELS: Record<ResourceCategory, string> = {
+  water_source: "แหล่งน้ำ",
+  pump: "เครื่องสูบน้ำ",
+  vehicle: "ยานพาหนะ/รถน้ำ",
+  machine: "เครื่องจักรกล",
+  other: "อุปกรณ์อื่นๆ",
+};
+
+export const RESOURCE_STATUS_META: Record<
+  ResourceStatus,
+  { label: string; bg: string; text: string; dot: string }
+> = {
+  available: {
+    label: "พร้อมใช้งาน",
+    bg: "bg-emerald-50 border-emerald-200",
+    text: "text-emerald-800",
+    dot: "#059669",
+  },
+  in_use: {
+    label: "กำลังใช้งานในพื้นที่",
+    bg: "bg-sky-50 border-sky-200",
+    text: "text-sky-800",
+    dot: "#0284C7",
+  },
+  borrowed: {
+    label: "ถูกยืมไปช่วยพื้นที่อื่น",
+    bg: "bg-amber-50 border-amber-300",
+    text: "text-amber-900",
+    dot: "#D97706",
+  },
+  in_transit: {
+    label: "กำลังเคลื่อนย้าย",
+    bg: "bg-indigo-50 border-indigo-200",
+    text: "text-indigo-800",
+    dot: "#4F46E5",
+  },
+  maintenance: {
+    label: "ซ่อมบำรุง",
+    bg: "bg-slate-100 border-slate-300",
+    text: "text-slate-700",
+    dot: "#64748B",
+  },
+};
+
+export const ISSUE_STATUS_META: Record<
+  DroughtIssue["status"],
+  { label: string; bg: string; text: string }
+> = {
+  open: {
+    label: "รอการช่วยเหลือ",
+    bg: "bg-red-50 border-red-200",
+    text: "text-red-800",
+  },
+  in_progress: {
+    label: "กำลังดำเนินการ",
+    bg: "bg-amber-50 border-amber-200",
+    text: "text-amber-900",
+  },
+  resolved: {
+    label: "แก้ไขเรียบร้อยแล้ว",
+    bg: "bg-emerald-50 border-emerald-200",
+    text: "text-emerald-800",
+  },
+};
+
+export const OWNER_LEVEL_LABELS: Record<
+  "province" | "amphoe" | "tambon",
+  string
+> = {
+  province: "ระดับจังหวัด",
+  amphoe: "ระดับอำเภอ",
+  tambon: "ระดับตำบล",
+};

@@ -1,0 +1,8 @@
+node_modules
+backend/node_modules
+dist
+backend/dist
+.git
+.codegraph
+src/components/map/khon_kaen_boundary.geojson
+*.log

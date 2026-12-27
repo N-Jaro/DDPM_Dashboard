@@ -1,0 +1,444 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { useAuth } from "../AuthContext";
+import type { DistrictItem, SubdistrictItem } from "../types";
+
+interface CreateIssueWizardProps {
+  onClose: () => void;
+  onCreated: () => void;
+  compact?: boolean;
+}
+
+export function CreateIssueWizard({
+  onClose,
+  onCreated,
+  compact = false,
+}: CreateIssueWizardProps) {
+  const { user } = useAuth();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [districts, setDistricts] = useState<DistrictItem[]>([]);
+  const [subdistricts, setSubdistricts] = useState<SubdistrictItem[]>([]);
+
+  const [districtCode, setDistrictCode] = useState(user?.districtCode || "");
+  const [subdistrictCode, setSubdistrictCode] = useState(
+    user?.subdistrictCode || "",
+  );
+  const [villageName, setVillageName] = useState("");
+  const [waterDays, setWaterDays] = useState<number>(7);
+  const [households, setHouseholds] = useState<number>(84);
+  const [people, setPeople] = useState<number>(230);
+  const [fragile, setFragile] = useState<number>(10);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [lat, setLat] = useState<number | undefined>(undefined);
+  const [lng, setLng] = useState<number | undefined>(undefined);
+  const [gpsStatus, setGpsStatus] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.getDistricts().then((r) => {
+      setDistricts(r.districts);
+      if (!districtCode && r.districts[0]) {
+        setDistrictCode(r.districts[0].code);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!districtCode) return;
+    api.getSubdistricts(districtCode).then((r) => {
+      setSubdistricts(r.subdistricts);
+      if (user?.role === "tambon_officer" && user.subdistrictCode) {
+        setSubdistrictCode(user.subdistrictCode);
+      } else if (
+        !r.subdistricts.some((s) => s.code === subdistrictCode) &&
+        r.subdistricts[0]
+      ) {
+        setSubdistrictCode(r.subdistricts[0].code);
+      }
+    });
+  }, [districtCode]);
+
+  const selectedDistrict = districts.find((d) => d.code === districtCode);
+  const selectedSub = subdistricts.find((s) => s.code === subdistrictCode);
+
+  const autoTitle =
+    title.trim() ||
+    `ขาดแคลนน้ำ ${selectedSub?.name_th || ""} ${villageName ? `(${villageName})` : ""}`.trim();
+
+  const handleUseGps = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus("อุปกรณ์นี้ไม่รองรับ GPS (ระบบจะใช้พิกัดกลางตำบลให้อัตโนมัติ)");
+      return;
+    }
+    setGpsStatus("กำลังดึงพิกัดปัจจุบัน...");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLat(Number(pos.coords.latitude.toFixed(6)));
+        setLng(Number(pos.coords.longitude.toFixed(6)));
+        setGpsStatus("บันทึกพิกัด GPS ปัจจุบันแล้ว ✓");
+      },
+      () => {
+        setGpsStatus("ไม่สามารถดึง GPS ได้ (ระบบจะใช้พิกัดกลางตำบลให้อัตโนมัติ)");
+      },
+      { timeout: 8000 },
+    );
+  };
+
+  const handleSubmit = async () => {
+    setError("");
+    setSubmitting(true);
+    try {
+      await api.createIssue({
+        title: autoTitle,
+        description: description.trim(),
+        district_code: districtCode,
+        subdistrict_code: subdistrictCode,
+        village_name: villageName.trim(),
+        water_days_remaining: Math.max(0, Number(waterDays) || 0),
+        affected_households: Math.max(0, Number(households) || 0),
+        affected_people: Math.max(0, Number(people) || 0),
+        fragile_population: Math.max(0, Number(fragile) || 0),
+        latitude: lat,
+        longitude: lng,
+      });
+      onCreated();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ส่งแจ้งเหตุไม่สำเร็จ");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const lockDistrict =
+    user?.role === "amphoe_officer" || user?.role === "tambon_officer";
+  const lockSubdistrict = user?.role === "tambon_officer";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm">
+      <div
+        className={`w-full ${compact ? "max-w-md" : "max-w-xl"} max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              แจ้งปัญหาภัยแล้งในพื้นที่
+            </h2>
+            <p className="text-sm text-slate-500">
+              ทำตาม 3 ขั้นตอนง่ายๆ ข้อมูลจะแสดงบนแผนที่ทันที
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100"
+          >
+            ปิด
+          </button>
+        </div>
+
+        {/* Step Indicator */}
+        <div className="grid grid-cols-3 gap-2 border-b border-slate-100 bg-slate-50 px-5 py-3 text-center text-xs font-semibold">
+          {[
+            { n: 1, label: "1. เลือกพื้นที่" },
+            { n: 2, label: "2. ผลกระทบและน้ำ" },
+            { n: 3, label: "3. ยืนยันส่งแจ้ง" },
+          ].map((s) => (
+            <div
+              key={s.n}
+              className={`rounded-lg py-2 ${
+                step === s.n
+                  ? "bg-blue-700 text-white shadow-sm"
+                  : step > s.n
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-white text-slate-400"
+              }`}
+            >
+              {s.label}
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-4 p-5">
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              {error}
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  อำเภอ
+                </label>
+                <select
+                  value={districtCode}
+                  disabled={lockDistrict}
+                  onChange={(e) => setDistrictCode(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 disabled:bg-slate-100"
+                >
+                  {districts.map((d) => (
+                    <option key={d.code} value={d.code}>
+                      อ.{d.name_th}
+                    </option>
+                  ))}
+                </select>
+                {lockDistrict && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    ระบบเลือกอำเภอตามเขตพื้นที่รับผิดชอบของคุณให้อัตโนมัติ
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  ตำบล
+                </label>
+                <select
+                  value={subdistrictCode}
+                  disabled={lockSubdistrict}
+                  onChange={(e) => setSubdistrictCode(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 disabled:bg-slate-100"
+                >
+                  {subdistricts.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name_th}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  หมู่บ้าน / ชุมชน (ไม่บังคับ)
+                </label>
+                <input
+                  type="text"
+                  value={villageName}
+                  onChange={(e) => setVillageName(e.target.value)}
+                  placeholder="เช่น บ้านโนนชาด หมู่ 5"
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900"
+                />
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-800">
+                      พิกัดบนแผนที่
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {gpsStatus ||
+                        "ถ้าไม่กดปุ่ม ระบบจะปักหมุดที่ตำแหน่งตำบลให้อัตโนมัติ"}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleUseGps}
+                    className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                  >
+                    📍 ใช้ GPS ฉัน
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="space-y-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  น้ำคงเหลือใช้ได้อีกกี่วัน?
+                </label>
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {[3, 5, 7, 10, 15, 30].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setWaterDays(d)}
+                      className={`rounded-xl border px-3.5 py-2 text-sm font-semibold ${
+                        waterDays === d
+                          ? "border-blue-700 bg-blue-700 text-white"
+                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {d} วัน
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={waterDays}
+                  onChange={(e) => setWaterDays(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg font-bold text-slate-900"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    ครัวเรือนที่เดือดร้อน
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={households}
+                    onChange={(e) => setHouseholds(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    ประชากร (คน)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={people}
+                    onChange={(e) => setPeople(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-red-700">
+                    กลุ่มเปราะบาง (คน)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={fragile}
+                    onChange={(e) => setFragile(Number(e.target.value))}
+                    className="w-full rounded-xl border border-red-200 bg-red-50/40 px-3 py-2.5 text-base font-bold text-red-900"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  หัวข้อปัญหา (เว้นว่างให้ระบบตั้งชื่อให้อัตโนมัติได้)
+                </label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={autoTitle}
+                  className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  รายละเอียดเพิ่มเติม / ความต้องการเร่งด่วน
+                </label>
+                <textarea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="เช่น ต้องการรถบรรทุกน้ำวันละ 2 เที่ยว หรือเครื่องสูบน้ำขนาด 8 นิ้ว"
+                  className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base text-slate-900"
+                />
+              </div>
+            </div>
+          )}
+
+          {step === 3 && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-base font-bold text-slate-900">
+                      {autoTitle}
+                    </div>
+                    <div className="text-sm text-slate-600">
+                      {selectedSub?.name_th} อ.{selectedDistrict?.name_th}
+                      {villageName ? ` · ${villageName}` : ""}
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${
+                      waterDays < 7
+                        ? "bg-red-600"
+                        : waterDays <= 15
+                          ? "bg-orange-600"
+                          : "bg-yellow-600"
+                    }`}
+                  >
+                    น้ำเหลือ {waterDays} วัน
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-white p-2.5 border border-slate-200">
+                    <div className="text-lg font-bold text-slate-900">
+                      {households.toLocaleString()}
+                    </div>
+                    <div className="text-xs text-slate-500">ครัวเรือน</div>
+                  </div>
+                  <div className="rounded-xl bg-white p-2.5 border border-slate-200">
+                    <div className="text-lg font-bold text-slate-900">
+                      {people.toLocaleString()}
+                    </div>
+                    <div className="text-xs text-slate-500">ประชากร (คน)</div>
+                  </div>
+                  <div className="rounded-xl bg-red-50 p-2.5 border border-red-200">
+                    <div className="text-lg font-bold text-red-700">
+                      {fragile.toLocaleString()}
+                    </div>
+                    <div className="text-xs text-red-700">กลุ่มเปราะบาง</div>
+                  </div>
+                </div>
+
+                {description && (
+                  <p className="text-sm text-slate-700 bg-white rounded-xl p-3 border border-slate-200">
+                    {description}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Footer Navigation */}
+          <div className="flex items-center justify-between gap-3 pt-2">
+            {step > 1 ? (
+              <button
+                type="button"
+                onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}
+                className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                ← ย้อนกลับ
+              </button>
+            ) : (
+              <div />
+            )}
+
+            {step < 3 ? (
+              <button
+                type="button"
+                disabled={!districtCode || !subdistrictCode}
+                onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}
+                className="rounded-xl bg-blue-700 px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50"
+              >
+                ถัดไป →
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSubmit}
+                className="rounded-xl bg-emerald-600 px-6 py-3 text-base font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {submitting ? "กำลังบันทึก..." : "✓ ยืนยันแจ้งปัญหาภัยแล้ง"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

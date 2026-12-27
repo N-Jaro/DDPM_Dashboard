@@ -1,0 +1,197 @@
+import type {
+  DashboardSummary,
+  DemoAccount,
+  DistrictItem,
+  DroughtIssue,
+  ResourceRecord,
+  ResourceStatus,
+  SubdistrictItem,
+  UserProfile,
+} from "./types";
+
+const TOKEN_KEY = "ddpm_v2_token";
+const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || "";
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setStoredToken(token: string | null): void {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const token = getStoredToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      (data as { error?: string }).error || `เกิดข้อผิดพลาด (${res.status})`,
+    );
+  }
+  return data as T;
+}
+
+export const api = {
+  getDemoAccounts: () =>
+    request<{ accounts: DemoAccount[] }>("/api/auth/demo-accounts"),
+
+  login: (username: string, password: string) =>
+    request<{ token: string; user: UserProfile }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+
+  me: () => request<{ user: UserProfile }>("/api/auth/me"),
+
+  getDistricts: () =>
+    request<{ districts: DistrictItem[] }>("/api/areas/districts"),
+
+  getSubdistricts: (districtCode?: string) =>
+    request<{ subdistricts: SubdistrictItem[] }>(
+      `/api/areas/subdistricts${districtCode ? `?districtCode=${encodeURIComponent(districtCode)}` : ""}`,
+    ),
+
+  getSummary: (scope?: "all" | "my_area") =>
+    request<DashboardSummary>(
+      `/api/areas/summary${scope === "my_area" ? "?scope=my_area" : ""}`,
+    ),
+
+  getResources: (params?: {
+    category?: string;
+    status?: string;
+    districtCode?: string;
+    borrowedOnly?: boolean;
+    scope?: "all" | "my_area";
+    search?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.category && params.category !== "all")
+      qs.set("category", params.category);
+    if (params?.status && params.status !== "all")
+      qs.set("status", params.status);
+    if (params?.districtCode && params.districtCode !== "all")
+      qs.set("districtCode", params.districtCode);
+    if (params?.borrowedOnly) qs.set("borrowedOnly", "true");
+    if (params?.scope === "my_area") qs.set("scope", "my_area");
+    if (params?.search) qs.set("search", params.search);
+    const q = qs.toString();
+    return request<{ resources: ResourceRecord[] }>(
+      `/api/resources${q ? `?${q}` : ""}`,
+    );
+  },
+
+  createResource: (payload: {
+    name: string;
+    category: ResourceRecord["category"];
+    kind: string;
+    spec?: string;
+    status?: ResourceStatus;
+    owner_level: "province" | "amphoe" | "tambon";
+    owner_name: string;
+    owner_district_code?: string | null;
+    owner_subdistrict_code?: string | null;
+    notes?: string;
+  }) =>
+    request<{ resource: ResourceRecord }>("/api/resources", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateResourceStatus: (id: string, status: ResourceStatus, notes?: string) =>
+    request<{ resource: ResourceRecord }>(
+      `/api/resources/${encodeURIComponent(id)}/status`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ status, notes }),
+      },
+    ),
+
+  borrowResource: (
+    id: string,
+    payload: {
+      target_district_code: string;
+      target_subdistrict_code?: string | null;
+      borrowed_by_org: string;
+      issue_id?: number | null;
+      expected_return_at?: string | null;
+      note?: string;
+    },
+  ) =>
+    request<{ resource: ResourceRecord }>(
+      `/api/resources/${encodeURIComponent(id)}/borrow`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  returnResource: (id: string) =>
+    request<{ resource: ResourceRecord }>(
+      `/api/resources/${encodeURIComponent(id)}/return`,
+      { method: "POST" },
+    ),
+
+  getIssues: (params?: {
+    status?: string;
+    districtCode?: string;
+    scope?: "all" | "my_area";
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== "all")
+      qs.set("status", params.status);
+    if (params?.districtCode && params.districtCode !== "all")
+      qs.set("districtCode", params.districtCode);
+    if (params?.scope === "my_area") qs.set("scope", "my_area");
+    const q = qs.toString();
+    return request<{ issues: DroughtIssue[] }>(
+      `/api/issues${q ? `?${q}` : ""}`,
+    );
+  },
+
+  createIssue: (payload: {
+    title: string;
+    description?: string;
+    district_code: string;
+    subdistrict_code: string;
+    village_name?: string;
+    water_days_remaining: number;
+    affected_households: number;
+    affected_people: number;
+    fragile_population: number;
+    latitude?: number;
+    longitude?: number;
+    reporter_name?: string;
+    reporter_phone?: string;
+  }) =>
+    request<{ issue: DroughtIssue }>("/api/issues", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateIssue: (
+    id: number,
+    payload: {
+      status?: DroughtIssue["status"];
+      water_days_remaining?: number;
+      affected_households?: number;
+      affected_people?: number;
+      fragile_population?: number;
+      note?: string;
+    },
+  ) =>
+    request<{ issue: DroughtIssue }>(`/api/issues/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+};

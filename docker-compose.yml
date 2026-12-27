@@ -1,0 +1,63 @@
+name: ddpm-drought-v2
+
+services:
+  ddpm_v2_db:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: ddpm_v2_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ddpm_drought}
+      POSTGRES_USER: ${POSTGRES_USER:-ddpm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ddpm_kk_2026_secret}
+    volumes:
+      - ddpm_v2_pgdata:/var/lib/postgresql/data
+    networks:
+      - ddpm_v2_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ddpm} -d ${POSTGRES_DB:-ddpm_drought}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  ddpm_v2_api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: ddpm_v2_api
+    restart: unless-stopped
+    depends_on:
+      ddpm_v2_db:
+        condition: service_healthy
+    environment:
+      PORT: 4001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ddpm}:${POSTGRES_PASSWORD:-ddpm_kk_2026_secret}@ddpm_v2_db:5432/${POSTGRES_DB:-ddpm_drought}
+      JWT_SECRET: ${JWT_SECRET:-ddpm-khonkaen-v2-prod-secret-change-me}
+      DATA_DIR: /app/data
+    networks:
+      - ddpm_v2_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4001/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ddpm_v2_web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: ddpm_v2_web
+    restart: unless-stopped
+    depends_on:
+      ddpm_v2_api:
+        condition: service_healthy
+    ports:
+      - "${DDPM_WEB_PORT:-8080}:80"
+    networks:
+      - ddpm_v2_net
+
+volumes:
+  ddpm_v2_pgdata:
+
+networks:
+  ddpm_v2_net:
+    driver: bridge

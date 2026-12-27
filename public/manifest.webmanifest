@@ -1,0 +1,16 @@
+{
+  "name": "ปภ.ขอนแก่น — ติดตามภัยแล้งและทรัพยากร",
+  "short_name": "ปภ.ภัยแล้ง ขก.",
+  "description": "ระบบแจ้งปัญหาภัยแล้งและบริหารทรัพยากรสำหรับเจ้าหน้าที่พื้นที่ จังหวัดขอนแก่น",
+  "start_url": "/mobile",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1d4ed8",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

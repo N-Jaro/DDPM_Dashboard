@@ -1,0 +1,496 @@
+import { Router } from "express";
+import { z } from "zod";
+import { pool } from "../db/pool.js";
+import {
+  canManageArea,
+  canManageResource,
+  requireAuth,
+} from "../middleware/auth.js";
+
+export const resourcesRouter = Router();
+
+const createResourceSchema = z.object({
+  name: z.string().min(2),
+  category: z.enum(["water_source", "pump", "vehicle", "machine", "other"]),
+  kind: z.string().min(1),
+  spec: z.string().optional().default(""),
+  status: z
+    .enum(["available", "in_use", "borrowed", "in_transit", "maintenance"])
+    .optional()
+    .default("available"),
+  owner_level: z.enum(["province", "amphoe", "tambon"]),
+  owner_name: z.string().min(2),
+  owner_district_code: z.string().nullable().optional(),
+  owner_subdistrict_code: z.string().nullable().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  notes: z.string().optional().default(""),
+});
+
+const statusSchema = z.object({
+  status: z.enum([
+    "available",
+    "in_use",
+    "borrowed",
+    "in_transit",
+    "maintenance",
+  ]),
+  notes: z.string().optional(),
+});
+
+const borrowSchema = z.object({
+  target_district_code: z.string().min(1),
+  target_subdistrict_code: z.string().nullable().optional(),
+  borrowed_by_org: z.string().min(2),
+  issue_id: z.number().int().positive().nullable().optional(),
+  expected_return_at: z.string().nullable().optional(),
+  note: z.string().optional().default(""),
+});
+
+resourcesRouter.get("/", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const { category, status, districtCode, borrowedOnly, scope, search } =
+    req.query;
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+
+  if (category && category !== "all") {
+    params.push(category);
+    where.push(`r.category = $${params.length}`);
+  }
+  if (status && status !== "all") {
+    params.push(status);
+    where.push(`r.status = $${params.length}`);
+  }
+  if (borrowedOnly === "true") {
+    where.push(`r.is_borrowed = TRUE`);
+  }
+  if (districtCode && districtCode !== "all") {
+    params.push(districtCode);
+    where.push(
+      `(r.owner_district_code = $${params.length} OR r.current_district_code = $${params.length})`,
+    );
+  }
+  if (scope === "my_area") {
+    if (user.role === "amphoe_officer" && user.districtCode) {
+      params.push(user.districtCode);
+      where.push(
+        `(r.owner_district_code = $${params.length} OR r.current_district_code = $${params.length})`,
+      );
+    } else if (user.role === "tambon_officer" && user.subdistrictCode) {
+      params.push(user.subdistrictCode);
+      where.push(
+        `(r.owner_subdistrict_code = $${params.length} OR r.current_subdistrict_code = $${params.length})`,
+      );
+    }
+  }
+  if (typeof search === "string" && search.trim()) {
+    params.push(`%${search.trim()}%`);
+    where.push(
+      `(r.name ILIKE $${params.length} OR r.kind ILIKE $${params.length} OR r.owner_name ILIKE $${params.length} OR r.current_location_label ILIKE $${params.length})`,
+    );
+  }
+
+  const { rows } = await pool.query(
+    `SELECT r.*,
+            od.name_th AS owner_district_name,
+            os.name_th AS owner_subdistrict_name,
+            cd.name_th AS current_district_name,
+            cs.name_th AS current_subdistrict_name,
+            di.title AS borrowed_issue_title
+     FROM resources r
+     LEFT JOIN districts od ON od.code = r.owner_district_code
+     LEFT JOIN subdistricts os ON os.code = r.owner_subdistrict_code
+     LEFT JOIN districts cd ON cd.code = r.current_district_code
+     LEFT JOIN subdistricts cs ON cs.code = r.current_subdistrict_code
+     LEFT JOIN drought_issues di ON di.id = r.borrowed_issue_id
+     ${where.length ? "WHERE " + where.join(" AND ") : ""}
+     ORDER BY r.is_borrowed DESC, r.updated_at DESC`,
+    params,
+  );
+
+  const enriched = rows.map((r) => ({
+    ...r,
+    can_manage: canManageResource(user, r),
+  }));
+
+  res.json({ resources: enriched });
+});
+
+resourcesRouter.post("/", requireAuth, async (req, res) => {
+  const user = req.user!;
+  if (user.role === "executive") {
+    res.status(403).json({ error: "ผู้บริหารมีสิทธิ์ดูข้อมูลเท่านั้น" });
+    return;
+  }
+
+  const parsed = createResourceSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "ข้อมูลทรัพยากรไม่ครบถ้วน" });
+    return;
+  }
+  const d = parsed.data;
+
+  // Auto-scope district/subdistrict for local officers
+  const ownerDistrictCode =
+    user.role === "admin"
+      ? d.owner_district_code || null
+      : user.districtCode;
+  const ownerSubdistrictCode =
+    user.role === "tambon_officer"
+      ? user.subdistrictCode
+      : d.owner_subdistrict_code || null;
+
+  if (!canManageArea(user, ownerDistrictCode, ownerSubdistrictCode)) {
+    res.status(403).json({ error: "คุณสามารถเพิ่มทรัพยากรได้เฉพาะในเขตพื้นที่รับผิดชอบเท่านั้น" });
+    return;
+  }
+
+  let lat = d.latitude;
+  let lng = d.longitude;
+  let locLabel = d.owner_name;
+
+  if (ownerSubdistrictCode) {
+    const { rows } = await pool.query(
+      `SELECT s.name_th, s.center_lat, s.center_lng, dist.name_th AS dist_name
+       FROM subdistricts s JOIN districts dist ON dist.code = s.district_code
+       WHERE s.code = $1`,
+      [ownerSubdistrictCode],
+    );
+    if (rows[0]) {
+      lat ??= rows[0].center_lat;
+      lng ??= rows[0].center_lng;
+      locLabel = `${rows[0].name_th} อ.${rows[0].dist_name}`;
+    }
+  } else if (ownerDistrictCode) {
+    const { rows } = await pool.query(
+      "SELECT name_th, center_lat, center_lng FROM districts WHERE code = $1",
+      [ownerDistrictCode],
+    );
+    if (rows[0]) {
+      lat ??= rows[0].center_lat;
+      lng ??= rows[0].center_lng;
+      locLabel = `อ.${rows[0].name_th}`;
+    }
+  }
+
+  const id = `RES-${Date.now().toString(36).toUpperCase()}`;
+  const { rows } = await pool.query(
+    `INSERT INTO resources (
+      id, name, category, kind, spec, status,
+      owner_level, owner_name, owner_district_code, owner_subdistrict_code,
+      current_district_code, current_subdistrict_code, current_location_label,
+      is_borrowed, latitude, longitude, notes, updated_by
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,FALSE,$14,$15,$16,$17)
+    RETURNING *`,
+    [
+      id,
+      d.name,
+      d.category,
+      d.kind,
+      d.spec,
+      d.status,
+      d.owner_level,
+      d.owner_name,
+      ownerDistrictCode,
+      ownerSubdistrictCode,
+      ownerDistrictCode,
+      ownerSubdistrictCode,
+      locLabel,
+      lat ?? 16.4419,
+      lng ?? 102.836,
+      d.notes,
+      user.id,
+    ],
+  );
+
+  res.status(201).json({ resource: rows[0] });
+});
+
+resourcesRouter.patch("/:id/status", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const parsed = statusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "สถานะไม่ถูกต้อง" });
+    return;
+  }
+
+  const { rows } = await pool.query("SELECT * FROM resources WHERE id = $1", [
+    req.params.id,
+  ]);
+  const resource = rows[0];
+  if (!resource) {
+    res.status(404).json({ error: "ไม่พบทรัพยากรนี้" });
+    return;
+  }
+
+  if (!canManageResource(user, resource)) {
+    res
+      .status(403)
+      .json({ error: "ไม่มีสิทธิ์แก้ไขทรัพยากรนอกเขตพื้นที่รับผิดชอบ" });
+    return;
+  }
+
+  const nextStatus = parsed.data.status;
+  const nextNotes =
+    parsed.data.notes !== undefined ? parsed.data.notes : resource.notes;
+
+  const updated = await pool.query(
+    `UPDATE resources
+     SET status = $1, notes = $2, updated_by = $3, updated_at = NOW()
+     WHERE id = $4 RETURNING *`,
+    [nextStatus, nextNotes, user.id, resource.id],
+  );
+
+  await pool.query(
+    `INSERT INTO resource_assignments (resource_id, action, from_district_code, from_subdistrict_code, to_district_code, to_subdistrict_code, note, acted_by)
+     VALUES ($1, 'status_change', $2, $3, $2, $3, $4, $5)`,
+    [
+      resource.id,
+      resource.current_district_code,
+      resource.current_subdistrict_code,
+      `เปลี่ยนสถานะเป็น ${nextStatus}${parsed.data.notes ? `: ${parsed.data.notes}` : ""}`,
+      user.id,
+    ],
+  );
+
+  res.json({ resource: updated.rows[0] });
+});
+
+resourcesRouter.post("/:id/borrow", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const parsed = borrowSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "กรุณาระบุพื้นที่ปลายทางและหน่วยงานที่ยืมใช้งาน" });
+    return;
+  }
+
+  const { rows } = await pool.query("SELECT * FROM resources WHERE id = $1", [
+    req.params.id,
+  ]);
+  const resource = rows[0];
+  if (!resource) {
+    res.status(404).json({ error: "ไม่พบทรัพยากรนี้" });
+    return;
+  }
+
+  if (!canManageResource(user, resource)) {
+    res
+      .status(403)
+      .json({ error: "ไม่มีสิทธิ์มอบหมายหรือให้ยืมทรัพยากรนอกเขตพื้นที่รับผิดชอบ" });
+    return;
+  }
+
+  const d = parsed.data;
+  let lat = resource.latitude;
+  let lng = resource.longitude;
+  let locLabel = d.borrowed_by_org;
+
+  if (d.target_subdistrict_code) {
+    const subRes = await pool.query(
+      `SELECT s.name_th, s.center_lat, s.center_lng, dist.name_th AS dist_name
+       FROM subdistricts s JOIN districts dist ON dist.code = s.district_code
+       WHERE s.code = $1`,
+      [d.target_subdistrict_code],
+    );
+    if (subRes.rows[0]) {
+      lat = subRes.rows[0].center_lat;
+      lng = subRes.rows[0].center_lng;
+      locLabel = `${subRes.rows[0].name_th} อ.${subRes.rows[0].dist_name}`;
+    }
+  } else {
+    const distRes = await pool.query(
+      "SELECT name_th, center_lat, center_lng FROM districts WHERE code = $1",
+      [d.target_district_code],
+    );
+    if (distRes.rows[0]) {
+      lat = distRes.rows[0].center_lat;
+      lng = distRes.rows[0].center_lng;
+      locLabel = `อ.${distRes.rows[0].name_th}`;
+    }
+  }
+
+  // If linked to a specific issue, move pin near the issue and set issue to in_progress
+  if (d.issue_id) {
+    const issRes = await pool.query(
+      "SELECT latitude, longitude, status FROM drought_issues WHERE id = $1",
+      [d.issue_id],
+    );
+    if (issRes.rows[0]) {
+      lat = issRes.rows[0].latitude + 0.003;
+      lng = issRes.rows[0].longitude + 0.003;
+      if (issRes.rows[0].status === "open") {
+        await pool.query(
+          "UPDATE drought_issues SET status = 'in_progress', updated_at = NOW() WHERE id = $1",
+          [d.issue_id],
+        );
+      }
+      await pool.query(
+        `INSERT INTO issue_updates (issue_id, status, note, acted_by)
+         VALUES ($1, 'in_progress', $2, $3)`,
+        [
+          d.issue_id,
+          `ส่งทรัพยากร "${resource.name}" (สังกัด ${resource.owner_name}) เข้าช่วยเหลือ`,
+          user.id,
+        ],
+      );
+    }
+  }
+
+  const updated = await pool.query(
+    `UPDATE resources
+     SET status = 'borrowed',
+         is_borrowed = TRUE,
+         current_district_code = $1,
+         current_subdistrict_code = $2,
+         current_location_label = $3,
+         borrowed_by_org = $4,
+         borrowed_issue_id = $5,
+         borrowed_at = NOW(),
+         expected_return_at = $6,
+         latitude = $7,
+         longitude = $8,
+         notes = $9,
+         updated_by = $10,
+         updated_at = NOW()
+     WHERE id = $11
+     RETURNING *`,
+    [
+      d.target_district_code,
+      d.target_subdistrict_code || null,
+      locLabel,
+      d.borrowed_by_org,
+      d.issue_id || null,
+      d.expected_return_at || null,
+      lat,
+      lng,
+      d.note || `ให้ยืมใช้งานที่ ${locLabel}`,
+      user.id,
+      resource.id,
+    ],
+  );
+
+  await pool.query(
+    `INSERT INTO resource_assignments (
+      resource_id, issue_id, action,
+      from_district_code, from_subdistrict_code,
+      to_district_code, to_subdistrict_code,
+      borrowed_by_org, note, acted_by
+    ) VALUES ($1,$2,'borrow',$3,$4,$5,$6,$7,$8,$9)`,
+    [
+      resource.id,
+      d.issue_id || null,
+      resource.current_district_code,
+      resource.current_subdistrict_code,
+      d.target_district_code,
+      d.target_subdistrict_code || null,
+      d.borrowed_by_org,
+      d.note || `ยืมไปช่วยพื้นที่ ${locLabel}`,
+      user.id,
+    ],
+  );
+
+  res.json({ resource: updated.rows[0] });
+});
+
+resourcesRouter.post("/:id/return", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const { rows } = await pool.query("SELECT * FROM resources WHERE id = $1", [
+    req.params.id,
+  ]);
+  const resource = rows[0];
+  if (!resource) {
+    res.status(404).json({ error: "ไม่พบทรัพยากรนี้" });
+    return;
+  }
+
+  if (!canManageResource(user, resource)) {
+    res
+      .status(403)
+      .json({ error: "ไม่มีสิทธิ์ส่งคืนทรัพยากรนี้" });
+    return;
+  }
+
+  let lat = resource.latitude;
+  let lng = resource.longitude;
+  let homeLabel = resource.owner_name;
+
+  if (resource.owner_subdistrict_code) {
+    const subRes = await pool.query(
+      `SELECT s.name_th, s.center_lat, s.center_lng, dist.name_th AS dist_name
+       FROM subdistricts s JOIN districts dist ON dist.code = s.district_code
+       WHERE s.code = $1`,
+      [resource.owner_subdistrict_code],
+    );
+    if (subRes.rows[0]) {
+      lat = subRes.rows[0].center_lat;
+      lng = subRes.rows[0].center_lng;
+      homeLabel = `${subRes.rows[0].name_th} อ.${subRes.rows[0].dist_name}`;
+    }
+  } else if (resource.owner_district_code) {
+    const distRes = await pool.query(
+      "SELECT name_th, center_lat, center_lng FROM districts WHERE code = $1",
+      [resource.owner_district_code],
+    );
+    if (distRes.rows[0]) {
+      lat = distRes.rows[0].center_lat;
+      lng = distRes.rows[0].center_lng;
+      homeLabel = `อ.${distRes.rows[0].name_th}`;
+    }
+  }
+
+  const updated = await pool.query(
+    `UPDATE resources
+     SET status = 'available',
+         is_borrowed = FALSE,
+         current_district_code = owner_district_code,
+         current_subdistrict_code = owner_subdistrict_code,
+         current_location_label = $1,
+         borrowed_by_org = NULL,
+         borrowed_issue_id = NULL,
+         borrowed_at = NULL,
+         expected_return_at = NULL,
+         latitude = $2,
+         longitude = $3,
+         notes = 'ส่งคืนต้นสังกัดเรียบร้อย พร้อมใช้งาน',
+         updated_by = $4,
+         updated_at = NOW()
+     WHERE id = $5
+     RETURNING *`,
+    [homeLabel, lat, lng, user.id, resource.id],
+  );
+
+  await pool.query(
+    `INSERT INTO resource_assignments (
+      resource_id, action,
+      from_district_code, from_subdistrict_code,
+      to_district_code, to_subdistrict_code,
+      note, acted_by
+    ) VALUES ($1,'return',$2,$3,$4,$5,$6,$7)`,
+    [
+      resource.id,
+      resource.current_district_code,
+      resource.current_subdistrict_code,
+      resource.owner_district_code,
+      resource.owner_subdistrict_code,
+      `ส่งคืนต้นสังกัด ${resource.owner_name}`,
+      user.id,
+    ],
+  );
+
+  res.json({ resource: updated.rows[0] });
+});
+
+resourcesRouter.get("/:id/history", requireAuth, async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT ra.*, u.full_name AS actor_name
+     FROM resource_assignments ra
+     LEFT JOIN users u ON u.id = ra.acted_by
+     WHERE ra.resource_id = $1
+     ORDER BY ra.created_at DESC
+     LIMIT 30`,
+    [req.params.id],
+  );
+  res.json({ history: rows });
+});

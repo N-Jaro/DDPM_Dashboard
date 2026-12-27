@@ -1,0 +1,249 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import type {
+  DistrictItem,
+  DroughtIssue,
+  ResourceRecord,
+  SubdistrictItem,
+} from "../types";
+
+interface BorrowResourceModalProps {
+  resource: ResourceRecord;
+  issues: DroughtIssue[];
+  preselectedIssueId?: number | null;
+  onClose: () => void;
+  onSuccess: () => void;
+}
+
+export function BorrowResourceModal({
+  resource,
+  issues,
+  preselectedIssueId = null,
+  onClose,
+  onSuccess,
+}: BorrowResourceModalProps) {
+  const activeIssues = issues.filter((i) => i.status !== "resolved");
+  const [districts, setDistricts] = useState<DistrictItem[]>([]);
+  const [subdistricts, setSubdistricts] = useState<SubdistrictItem[]>([]);
+
+  const [issueId, setIssueId] = useState<string>(
+    preselectedIssueId ? String(preselectedIssueId) : "",
+  );
+  const [targetDistrictCode, setTargetDistrictCode] = useState(
+    resource.owner_district_code || "",
+  );
+  const [targetSubdistrictCode, setTargetSubdistrictCode] = useState("");
+  const [borrowedByOrg, setBorrowedByOrg] = useState("");
+  const [expectedReturnAt, setExpectedReturnAt] = useState("");
+  const [note, setNote] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api.getDistricts().then((r) => {
+      setDistricts(r.districts);
+      if (!targetDistrictCode && r.districts[0]) {
+        setTargetDistrictCode(r.districts[0].code);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!targetDistrictCode) return;
+    api.getSubdistricts(targetDistrictCode).then((r) => {
+      setSubdistricts(r.subdistricts);
+    });
+  }, [targetDistrictCode]);
+
+  // Auto-fill area when picking an active drought issue
+  useEffect(() => {
+    if (!issueId) return;
+    const hit = activeIssues.find((i) => i.id === Number(issueId));
+    if (hit) {
+      setTargetDistrictCode(hit.district_code);
+      setTargetSubdistrictCode(hit.subdistrict_code);
+      setBorrowedByOrg(`อบต.${hit.subdistrict_name.replace(/^ต\./, "")} อ.${hit.district_name}`);
+    }
+  }, [issueId]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!targetDistrictCode || !borrowedByOrg.trim()) {
+      setError("กรุณาเลือกอำเภอปลายทางและระบุหน่วยงานที่ขอยืม");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await api.borrowResource(resource.id, {
+        target_district_code: targetDistrictCode,
+        target_subdistrict_code: targetSubdistrictCode || null,
+        borrowed_by_org: borrowedByOrg.trim(),
+        issue_id: issueId ? Number(issueId) : null,
+        expected_return_at: expectedReturnAt || null,
+        note: note.trim(),
+      });
+      onSuccess();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "บันทึกการให้ยืมไม่สำเร็จ");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm">
+      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">
+              ส่งไปช่วยพื้นที่อื่น / ให้ยืมทรัพยากร
+            </h2>
+            <p className="text-sm text-slate-500">{resource.name}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100"
+          >
+            ปิด
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {/* Ownership Reminder */}
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <strong>สังกัดเจ้าของเดิม (ไม่เปลี่ยนมือ):</strong> {resource.owner_name}
+            <div className="text-xs text-amber-800 mt-0.5">
+              เมื่อส่งไปใช้งานในพื้นที่อื่น ระบบจะแสดงสถานะ "ถูกยืมไปช่วยพื้นที่อื่น" และสามารถกดส่งคืนต้นสังกัดได้ใน 1 คลิก
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
+          {activeIssues.length > 0 && (
+            <div>
+              <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                เชื่อมโยงกับจุดแจ้งเหตุภัยแล้ง (แนะนำ — เติมพื้นที่ให้อัตโนมัติ)
+              </label>
+              <select
+                value={issueId}
+                onChange={(e) => setIssueId(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
+              >
+                <option value="">— ไม่เชื่อมโยง / เลือกพื้นที่ปลายทางเอง —</option>
+                {activeIssues.map((iss) => (
+                  <option key={iss.id} value={iss.id}>
+                    [น้ำเหลือ {iss.water_days_remaining} วัน] {iss.subdistrict_name} อ.
+                    {iss.district_name} — {iss.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-slate-700">
+                อำเภอปลายทาง
+              </label>
+              <select
+                value={targetDistrictCode}
+                onChange={(e) => {
+                  setTargetDistrictCode(e.target.value);
+                  setTargetSubdistrictCode("");
+                }}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+              >
+                {districts.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    อ.{d.name_th}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-slate-700">
+                ตำบลปลายทาง
+              </label>
+              <select
+                value={targetSubdistrictCode}
+                onChange={(e) => setTargetSubdistrictCode(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
+              >
+                <option value="">ระดับอำเภอ / ทั้งอำเภอ</option>
+                {subdistricts.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name_th}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-semibold text-slate-700">
+              หน่วยงาน / ผู้รับยืมไปใช้งาน
+            </label>
+            <input
+              type="text"
+              required
+              value={borrowedByOrg}
+              onChange={(e) => setBorrowedByOrg(e.target.value)}
+              placeholder="เช่น อบต.ดงเค็ง อ.หนองสองห้อง"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-slate-700">
+                กำหนดส่งคืน (ไม่บังคับ)
+              </label>
+              <input
+                type="date"
+                value={expectedReturnAt}
+                onChange={(e) => setExpectedReturnAt(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-semibold text-slate-700">
+                หมายเหตุสั้นๆ
+              </label>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="เช่น ช่วยเติมน้ำประปาหมู่บ้าน"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-amber-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+            >
+              {submitting ? "กำลังบันทึก..." : "ยืนยันส่งไปช่วย / ให้ยืม"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
