@@ -303,54 +303,19 @@ export function OverviewPage() {
 
       {/* Main Command Workspace: Full-Height Map + Docked Right Inspector */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Expansive Map + Inline Layer Pills */}
-        <div className="lg:col-span-8 space-y-2.5">
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <button
-              type="button"
-              onClick={() => setShowIssues((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                showIssues
-                  ? "border-slate-300 bg-white text-slate-900 shadow-xs"
-                  : "border-transparent bg-slate-200/60 text-slate-500"
-              }`}
-            >
-              <span className="h-2 w-2 rounded-full bg-red-600" />
-              <span>จุดแจ้งเหตุ ({activeIssues.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowResources((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                showResources
-                  ? "border-slate-300 bg-white text-slate-900 shadow-xs"
-                  : "border-transparent bg-slate-200/60 text-slate-500"
-              }`}
-            >
-              <span className="h-2 w-2 rounded-full bg-emerald-600" />
-              <span>ทรัพยากร ({resources.length})</span>
-            </button>
-            {resolvedCount > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowResolved((v) => !v)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                  showResolved
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-800 shadow-xs"
-                    : "border-transparent bg-slate-200/60 text-slate-500 hover:bg-slate-200"
-                }`}
-              >
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span>แสดงจุดที่แก้ไขแล้ว ({resolvedCount})</span>
-              </button>
-            )}
-          </div>
-
+        {/* Left: Expansive Map (Layer toggles now live inside map top-right) */}
+        <div className="lg:col-span-8">
           <DroughtMap
             issues={mapIssues}
             resources={resources}
             showIssues={showIssues}
             showResources={showResources}
+            showResolved={showResolved}
+            activeIssueCount={activeIssues.length}
+            resolvedCount={resolvedCount}
+            onToggleIssues={() => setShowIssues((v) => !v)}
+            onToggleResources={() => setShowResources((v) => !v)}
+            onToggleResolved={() => setShowResolved((v) => !v)}
             selectedIssueId={selectedIssue?.id ?? null}
             selectedResourceId={selectedResource?.id ?? null}
             selectedHubKey={selectedHub?.key ?? null}
@@ -369,7 +334,7 @@ export function OverviewPage() {
               setSelectedResource(null);
               setSelectedHub(hub);
             }}
-            heightClass="h-[520px] lg:h-[calc(100vh-255px)] lg:min-h-[520px]"
+            heightClass="h-[520px] lg:h-[calc(100vh-225px)] lg:min-h-[540px]"
           />
         </div>
 

@@ -27,6 +27,12 @@ interface DroughtMapProps {
   resources: ResourceRecord[];
   showIssues?: boolean;
   showResources?: boolean;
+  showResolved?: boolean;
+  resolvedCount?: number;
+  activeIssueCount?: number;
+  onToggleIssues?: () => void;
+  onToggleResources?: () => void;
+  onToggleResolved?: () => void;
   selectedIssueId?: number | null;
   selectedResourceId?: string | null;
   selectedHubKey?: string | null;
@@ -121,6 +127,12 @@ export function DroughtMap({
   resources,
   showIssues = true,
   showResources = true,
+  showResolved = false,
+  resolvedCount = 0,
+  activeIssueCount,
+  onToggleIssues,
+  onToggleResources,
+  onToggleResolved,
   selectedIssueId = null,
   selectedResourceId = null,
   selectedHubKey = null,
@@ -138,6 +150,8 @@ export function DroughtMap({
   const [boundariesLoaded, setBoundariesLoaded] = useState(false);
   const [hoverArea, setHoverArea] = useState<string>("");
   const [mapZoom, setMapZoom] = useState<number>(KHON_KAEN_ZOOM);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [showBoundaries, setShowBoundaries] = useState(true);
 
   // Build exact boundary centroid lookup (subdistrictCode -> [lng,lat], districtCode -> [lng,lat])
   const centroids = useMemo(() => {
@@ -834,6 +848,18 @@ export function DroughtMap({
     onSelectHub,
   ]);
 
+  // Toggle boundary visibility dynamically
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
+    const vis = showBoundaries ? "visible" : "none";
+    for (const id of ["kk-tambon-fill", "kk-tambon-outline", "kk-user-area-line"]) {
+      if (map.getLayer(id)) {
+        map.setLayoutProperty(id, "visibility", vis);
+      }
+    }
+  }, [showBoundaries, boundariesLoaded]);
+
   // Smooth pan to selected item
   useEffect(() => {
     const map = mapRef.current;
@@ -895,6 +921,134 @@ export function DroughtMap({
             </div>
           )}
         </div>
+
+        {/* Top-Right (left of zoom controls): In-Map Layers Control Popover */}
+        {(onToggleIssues || onToggleResources) && (
+          <div className="absolute top-3 right-12 z-10">
+            <button
+              type="button"
+              onClick={() => setLayersOpen((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur transition ${
+                layersOpen
+                  ? "border-[#0F2942] bg-[#0F2942] text-white"
+                  : "border-slate-200 bg-white/95 text-slate-800 hover:bg-white"
+              }`}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                <polyline points="2 17 12 22 22 17" />
+                <polyline points="2 12 12 17 22 12" />
+              </svg>
+              <span>ชั้นข้อมูล</span>
+            </button>
+
+            {layersOpen && (
+              <div className="mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xl space-y-2.5">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <span className="text-xs font-semibold text-slate-900">
+                    เปิด / ปิดชั้นข้อมูลแผนที่
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLayersOpen(false)}
+                    className="text-[11px] font-medium text-slate-400 hover:text-slate-700"
+                  >
+                    ปิด
+                  </button>
+                </div>
+
+                {onToggleIssues && (
+                  <button
+                    type="button"
+                    onClick={onToggleIssues}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50"
+                  >
+                    <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                      <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
+                      <span>
+                        จุดแจ้งเหตุภัยแล้ง ({activeIssueCount ?? issues.length})
+                      </span>
+                    </span>
+                    <span
+                      className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
+                        showIssues ? "bg-[#0F2942] justify-end" : "bg-slate-200 justify-start"
+                      }`}
+                    >
+                      <span className="h-4 w-4 rounded-full bg-white shadow-xs" />
+                    </span>
+                  </button>
+                )}
+
+                {onToggleResources && (
+                  <button
+                    type="button"
+                    onClick={onToggleResources}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50"
+                  >
+                    <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                      <span className="h-2.5 w-2.5 rounded bg-emerald-600" />
+                      <span>ทรัพยากรและแหล่งน้ำ ({resources.length})</span>
+                    </span>
+                    <span
+                      className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
+                        showResources ? "bg-[#0F2942] justify-end" : "bg-slate-200 justify-start"
+                      }`}
+                    >
+                      <span className="h-4 w-4 rounded-full bg-white shadow-xs" />
+                    </span>
+                  </button>
+                )}
+
+                {onToggleResolved && resolvedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={onToggleResolved}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50"
+                  >
+                    <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                      <span>จุดที่แก้ไขแล้ว ({resolvedCount})</span>
+                    </span>
+                    <span
+                      className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
+                        showResolved ? "bg-emerald-600 justify-end" : "bg-slate-200 justify-start"
+                      }`}
+                    >
+                      <span className="h-4 w-4 rounded-full bg-white shadow-xs" />
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowBoundaries((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50"
+                >
+                  <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <span className="h-2.5 w-2.5 rounded-xs border border-slate-500 bg-slate-100" />
+                    <span>ขอบเขตตำบล / อำเภอ</span>
+                  </span>
+                  <span
+                    className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
+                      showBoundaries ? "bg-[#0F2942] justify-end" : "bg-slate-200 justify-start"
+                    }`}
+                  >
+                    <span className="h-4 w-4 rounded-full bg-white shadow-xs" />
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Attached Visual Legend Bar (1:1 matching real map symbols, never covers map pins) */}
