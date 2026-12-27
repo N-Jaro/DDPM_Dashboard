@@ -699,10 +699,14 @@ export function OverviewPage() {
               <div className="shrink-0 border-b border-slate-100 px-4 py-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-semibold text-slate-900">
-                    10 จุดภัยแล้งเร่งด่วนที่สุด
+                    {activeIssues.length > 10
+                      ? "จุดภัยแล้งเร่งด่วนที่สุด"
+                      : "จุดภัยแล้งเร่งด่วน"}
                   </h2>
                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                    {topUrgentIssues.length} / {activeIssues.length} จุด
+                    {activeIssues.length > 10
+                      ? `แสดง 10 / ${activeIssues.length} จุด`
+                      : `${activeIssues.length} จุด`}
                   </span>
                 </div>
                 <p className="mt-0.5 text-[11px] text-slate-500">
