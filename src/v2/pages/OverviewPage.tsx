@@ -338,12 +338,12 @@ export function OverviewPage() {
           />
         </div>
 
-        {/* Right: Docked Inspector Panel (exact same height as Map) */}
-        <div className="lg:col-span-4 flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden lg:h-full">
+        {/* Right: Docked Inspector Panel (exact same height as Map, with internal scrollbar) */}
+        <div className="lg:col-span-4 flex min-h-0 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden max-h-[560px] lg:max-h-none lg:h-full">
           {hasDetailOpen ? (
             <>
               {/* Clean Back Bar */}
-              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
                 <button
                   type="button"
                   onClick={clearSelection}
@@ -353,7 +353,7 @@ export function OverviewPage() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
                 {selectedIssue && (
                   <>
                     <div>
@@ -659,7 +659,7 @@ export function OverviewPage() {
           ) : (
             <>
               {/* Default Queue Header */}
-              <div className="border-b border-slate-100 px-4 py-3.5">
+              <div className="shrink-0 border-b border-slate-100 px-4 py-3">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-semibold text-slate-900">
                     จุดภัยแล้งเร่งด่วน
@@ -668,12 +668,12 @@ export function OverviewPage() {
                     {activeIssues.length} จุด
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-[11px] text-slate-500">
                   เรียงจากวันน้ำคงเหลือน้อยที่สุด — คลิกเพื่อดูรายละเอียดและทรัพยากรใกล้สุด
                 </p>
               </div>
 
-              <div className="flex-1 divide-y divide-slate-100 overflow-y-auto">
+              <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
                 {activeIssues.length === 0 ? (
                   <div className="p-8 text-center text-sm text-emerald-700">
                     ไม่มีจุดภัยแล้งค้างดำเนินการในเขตนี้
@@ -688,23 +688,16 @@ export function OverviewPage() {
                         setSelectedHub(null);
                         setSelectedIssue(iss);
                       }}
-                      className="w-full px-4 py-3.5 text-left transition hover:bg-slate-50"
+                      className="w-full px-3.5 py-2.5 text-left transition hover:bg-slate-50"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-sm font-medium text-slate-900 truncate">
-                            {iss.village_name
-                              ? `${iss.village_name} · ${iss.subdistrict_name}`
-                              : `${iss.subdistrict_name} อ.${iss.district_name}`}
-                          </div>
-                          {iss.village_name && (
-                            <div className="text-[11px] text-slate-400 truncate">
-                              อ.{iss.district_name}
-                            </div>
-                          )}
-                        </div>
+                        <span className="text-xs font-semibold text-slate-900 truncate">
+                          {iss.village_name
+                            ? `${iss.village_name} · ${iss.subdistrict_name} อ.${iss.district_name}`
+                            : `${iss.subdistrict_name} อ.${iss.district_name}`}
+                        </span>
                         <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                             iss.water_days_remaining < 7
                               ? "bg-red-50 text-red-700 ring-1 ring-red-200"
                               : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
@@ -713,10 +706,9 @@ export function OverviewPage() {
                           เหลือ {iss.water_days_remaining} วัน
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
-                        <span>
-                          {iss.affected_households} ครัวเรือน ·{" "}
-                          {iss.affected_people} คน ·{" "}
+                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span className="truncate">
+                          {iss.affected_households} คร. · {iss.affected_people} คน ·{" "}
                           <span className="text-red-600 font-medium">
                             เปราะบาง {iss.fragile_population}
                           </span>
