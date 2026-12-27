@@ -160,6 +160,7 @@ export function DroughtMap({
   const mapReadyRef = useRef(false);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const boundariesRef = useRef<BoundaryCollection | null>(null);
+  const hadSelectionRef = useRef(false);
   const [boundariesLoaded, setBoundariesLoaded] = useState(false);
   const [hoverArea, setHoverArea] = useState<string>("");
   const [mapZoom, setMapZoom] = useState<number>(KHON_KAEN_ZOOM);
@@ -998,10 +999,13 @@ export function DroughtMap({
     }
   }, [showConstituencies, boundariesLoaded]);
 
-  // Smooth pan to selected item
+  // Smooth pan to selected item, or zoom back out to initial user area when selection is cleared
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    const hasAny = Boolean(
+      selectedIssueId || selectedHubKey || selectedResourceId,
+    );
     if (selectedIssueId) {
       const hit = issues.find((i) => i.id === selectedIssueId);
       if (hit) {
@@ -1020,8 +1024,11 @@ export function DroughtMap({
           duration: 500,
         });
       }
+    } else if (!hasAny && hadSelectionRef.current && boundariesRef.current) {
+      focusUserArea(map, boundariesRef.current, true);
     }
-  }, [selectedIssueId, selectedHubKey, issues, hubs]);
+    hadSelectionRef.current = hasAny;
+  }, [selectedIssueId, selectedHubKey, selectedResourceId, issues, hubs]);
 
   const isLocalOfficer =
     user?.role === "tambon_officer" || user?.role === "amphoe_officer";
