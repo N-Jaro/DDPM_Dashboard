@@ -50,6 +50,7 @@ interface BoundaryFeature {
     subdistrictCode: string;
     amphoeTh: string;
     tambonTh: string;
+    constituency?: number;
     areaTone?: "critical" | "urgent" | "ready" | "normal";
   };
   geometry: {
@@ -165,6 +166,8 @@ export function DroughtMap({
   const [layersOpen, setLayersOpen] = useState(false);
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [showRoadBasemap, setShowRoadBasemap] = useState(false);
+  const [showConstituencies, setShowConstituencies] = useState(false);
+  const constituencyMarkersRef = useRef<maplibregl.Marker[]>([]);
 
   // Build exact boundary centroid lookup (subdistrictCode -> [lng,lat], districtCode -> [lng,lat])
   const centroids = useMemo(() => {
@@ -382,6 +385,33 @@ export function DroughtMap({
             });
           }
 
+          // MP Election Constituency overlay (11 constituencies — toggleable for Head Officer)
+          map.addLayer({
+            id: "kk-constituency-fill",
+            type: "fill",
+            source: "kk-boundaries",
+            layout: { visibility: "none" },
+            paint: {
+              "fill-color": [
+                "match",
+                ["get", "constituency"],
+                1, "#6366F1",
+                2, "#0EA5E9",
+                3, "#10B981",
+                4, "#F59E0B",
+                5, "#EC4899",
+                6, "#8B5CF6",
+                7, "#14B8A6",
+                8, "#F97316",
+                9, "#3B82F6",
+                10, "#84CC16",
+                11, "#E11D48",
+                "#94A3B8",
+              ],
+              "fill-opacity": 0.22,
+            },
+          });
+
           // Clean Tambon outlines
           map.addLayer({
             id: "kk-tambon-outline",
@@ -406,11 +436,14 @@ export function DroughtMap({
 
           map.on("mousemove", "kk-tambon-fill", (e) => {
             const props = e.features?.[0]?.properties as
-              | { tambonTh?: string; amphoeTh?: string }
+              | { tambonTh?: string; amphoeTh?: string; constituency?: number }
               | undefined;
             if (props?.tambonTh || props?.amphoeTh) {
+              const cTag = props.constituency
+                ? ` · เขต สส. ${props.constituency}`
+                : "";
               setHoverArea(
-                `ต.${props.tambonTh || ""} · อ.${props.amphoeTh || ""}`,
+                `ต.${props.tambonTh || ""} · อ.${props.amphoeTh || ""}${cTag}`,
               );
             }
           });
@@ -915,6 +948,56 @@ export function DroughtMap({
     }
   }, [showRoadBasemap, boundariesLoaded]);
 
+  // Toggle MP Election Constituency overlay + floating เขต 1..11 labels
+  useEffect(() => {
+    const map = mapRef.current;
+    const data = boundariesRef.current;
+    constituencyMarkersRef.current.forEach((m) => m.remove());
+    constituencyMarkersRef.current = [];
+    if (!map || !mapReadyRef.current) return;
+
+    if (map.getLayer("kk-constituency-fill")) {
+      map.setLayoutProperty(
+        "kk-constituency-fill",
+        "visibility",
+        showConstituencies ? "visible" : "none",
+      );
+    }
+
+    if (showConstituencies && data) {
+      const byConst = new Map<number, BoundaryFeature[]>();
+      for (const f of data.features) {
+        const c = f.properties.constituency;
+        if (!c) continue;
+        const list = byConst.get(c) || [];
+        list.push(f);
+        byConst.set(c, list);
+      }
+      for (const [num, feats] of byConst.entries()) {
+        const b = computeFeaturesBounds(feats);
+        if (!b) continue;
+        const center = b.getCenter();
+        const el = document.createElement("div");
+        el.style.pointerEvents = "none";
+        el.style.padding = "2px 8px";
+        el.style.borderRadius = "9999px";
+        el.style.backgroundColor = "rgba(15, 41, 66, 0.85)";
+        el.style.color = "#FFFFFF";
+        el.style.fontSize = "11px";
+        el.style.fontWeight = "600";
+        el.style.border = "1px solid rgba(255,255,255,0.7)";
+        el.style.boxShadow = "0 1px 4px rgba(15,23,42,0.25)";
+        el.style.whiteSpace = "nowrap";
+        el.textContent = `เขต ${num}`;
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([center.lng, center.lat])
+          .addTo(map);
+        constituencyMarkersRef.current.push(marker);
+      }
+    }
+  }, [showConstituencies, boundariesLoaded]);
+
   // Smooth pan to selected item
   useEffect(() => {
     const map = mapRef.current;
@@ -977,6 +1060,17 @@ export function DroughtMap({
             className="rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white"
           >
             ทั้งจังหวัดขอนแก่น
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowConstituencies((v) => !v)}
+            className={`rounded-xl border px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur transition ${
+              showConstituencies
+                ? "border-indigo-600 bg-indigo-600 text-white"
+                : "border-slate-200 bg-white/95 text-slate-700 hover:bg-white"
+            }`}
+          >
+            เขตเลือกตั้ง สส. (11 เขต)
           </button>
           {hoverArea && (
             <div className="pointer-events-none rounded-xl bg-[#0F2942]/90 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur">
@@ -1090,6 +1184,26 @@ export function DroughtMap({
                     </span>
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowConstituencies((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50"
+                >
+                  <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <span className="h-2.5 w-2.5 rounded-xs bg-indigo-500" />
+                    <span>เขตเลือกตั้ง สส. (11 เขต)</span>
+                  </span>
+                  <span
+                    className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
+                      showConstituencies
+                        ? "bg-indigo-600 justify-end"
+                        : "bg-slate-200 justify-start"
+                    }`}
+                  >
+                    <span className="h-4 w-4 rounded-full bg-white shadow-xs" />
+                  </span>
+                </button>
 
                 <button
                   type="button"
