@@ -78,15 +78,25 @@ const CLEAN_EXECUTIVE_STYLE: maplibregl.StyleSpecification = {
   },
   layers: [
     {
+      id: "clean-bg",
+      type: "background",
+      paint: {
+        "background-color": "#EEF2F6",
+      },
+    },
+    {
       id: "osm-tiles",
       type: "raster",
       source: "osm",
       minzoom: 0,
       maxzoom: 19,
+      layout: {
+        visibility: "none",
+      },
       paint: {
-        "raster-saturation": -0.58,
-        "raster-brightness-min": 0.1,
-        "raster-contrast": -0.05,
+        "raster-opacity": 0.55,
+        "raster-saturation": -0.75,
+        "raster-brightness-min": 0.12,
       },
     },
   ],
@@ -154,6 +164,7 @@ export function DroughtMap({
   const [mapZoom, setMapZoom] = useState<number>(KHON_KAEN_ZOOM);
   const [layersOpen, setLayersOpen] = useState(false);
   const [showBoundaries, setShowBoundaries] = useState(true);
+  const [showRoadBasemap, setShowRoadBasemap] = useState(false);
 
   // Build exact boundary centroid lookup (subdistrictCode -> [lng,lat], districtCode -> [lng,lat])
   const centroids = useMemo(() => {
@@ -331,7 +342,7 @@ export function DroughtMap({
             data: data as unknown as maplibregl.GeoJSONSourceSpecification["data"],
           });
 
-          // Choropleth fill colored by live drought/resource status
+          // Choropleth fill: crisp white province silhouette on clean canvas, translucent when road basemap is ON
           map.addLayer({
             id: "kk-tambon-fill",
             type: "fill",
@@ -341,24 +352,14 @@ export function DroughtMap({
                 "match",
                 ["get", "areaTone"],
                 "critical",
-                "#DC2626",
+                "#FEE2E2",
                 "urgent",
-                "#D97706",
+                "#FEF3C7",
                 "ready",
-                "#059669",
-                "#0F2942",
+                "#ECFDF5",
+                "#FFFFFF",
               ],
-              "fill-opacity": [
-                "match",
-                ["get", "areaTone"],
-                "critical",
-                0.24,
-                "urgent",
-                0.18,
-                "ready",
-                0.13,
-                0.025,
-              ],
+              "fill-opacity": 0.96,
             },
           });
 
@@ -387,19 +388,19 @@ export function DroughtMap({
             type: "line",
             source: "kk-boundaries",
             paint: {
-              "line-color": "#475569",
+              "line-color": "#94A3B8",
               "line-width": [
                 "interpolate",
                 ["linear"],
                 ["zoom"],
                 7.5,
-                0.65,
+                0.75,
                 10,
-                1.15,
+                1.2,
                 12,
-                1.7,
+                1.6,
               ],
-              "line-opacity": 0.55,
+              "line-opacity": 0.85,
             },
           });
 
@@ -862,6 +863,58 @@ export function DroughtMap({
     }
   }, [showBoundaries, boundariesLoaded]);
 
+  // Toggle road basemap vs ultra-clean Khon Kaen silhouette canvas
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
+    if (map.getLayer("osm-tiles")) {
+      map.setLayoutProperty(
+        "osm-tiles",
+        "visibility",
+        showRoadBasemap ? "visible" : "none",
+      );
+    }
+    if (map.getLayer("kk-tambon-fill")) {
+      if (showRoadBasemap) {
+        map.setPaintProperty("kk-tambon-fill", "fill-color", [
+          "match",
+          ["get", "areaTone"],
+          "critical",
+          "#DC2626",
+          "urgent",
+          "#D97706",
+          "ready",
+          "#059669",
+          "#0F2942",
+        ]);
+        map.setPaintProperty("kk-tambon-fill", "fill-opacity", [
+          "match",
+          ["get", "areaTone"],
+          "critical",
+          0.24,
+          "urgent",
+          0.18,
+          "ready",
+          0.12,
+          0.03,
+        ]);
+      } else {
+        map.setPaintProperty("kk-tambon-fill", "fill-color", [
+          "match",
+          ["get", "areaTone"],
+          "critical",
+          "#FEE2E2",
+          "urgent",
+          "#FEF3C7",
+          "ready",
+          "#ECFDF5",
+          "#FFFFFF",
+        ]);
+        map.setPaintProperty("kk-tambon-fill", "fill-opacity", 0.96);
+      }
+    }
+  }, [showRoadBasemap, boundariesLoaded]);
+
   // Smooth pan to selected item
   useEffect(() => {
     const map = mapRef.current;
@@ -1037,6 +1090,26 @@ export function DroughtMap({
                     </span>
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  onClick={() => setShowRoadBasemap((v) => !v)}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-slate-50"
+                >
+                  <span className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <span className="h-2.5 w-2.5 rounded-xs border border-slate-400 bg-slate-200" />
+                    <span>แผนที่ถนน (OSM)</span>
+                  </span>
+                  <span
+                    className={`inline-flex h-5 w-9 items-center rounded-full p-0.5 transition ${
+                      showRoadBasemap
+                        ? "bg-[#0F2942] justify-end"
+                        : "bg-slate-200 justify-start"
+                    }`}
+                  >
+                    <span className="h-4 w-4 rounded-full bg-white shadow-xs" />
+                  </span>
+                </button>
 
                 <button
                   type="button"
