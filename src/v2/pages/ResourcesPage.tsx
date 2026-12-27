@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
@@ -36,6 +36,9 @@ export function ResourcesPage() {
   );
   const [category, setCategory] = useState<string>("all");
   const [borrowedOnly, setBorrowedOnly] = useState(false);
+  const [relationFilter, setRelationFilter] = useState<
+    "all" | "own" | "borrowed_in" | "lent_out"
+  >("all");
   const [search, setSearch] = useState("");
   const [resources, setResources] = useState<ResourceRecord[]>([]);
   const [issues, setIssues] = useState<DroughtIssue[]>([]);
@@ -166,7 +169,66 @@ export function ResourcesPage() {
     }
   };
 
-  const overdueCount = resources.filter((r) => r.is_overdue).length;
+  const getRelation = useCallback(
+    (r: ResourceRecord): "own_home" | "lent_out" | "borrowed_in" | "other" => {
+      if (!isLocal) return "other";
+      const isMine =
+        user?.role === "tambon_officer"
+          ? Boolean(
+              user.subdistrictCode &&
+                r.owner_subdistrict_code === user.subdistrictCode,
+            )
+          : Boolean(
+              user?.districtCode &&
+                r.owner_district_code === user.districtCode,
+            );
+      const isHere =
+        user?.role === "tambon_officer"
+          ? Boolean(
+              user.subdistrictCode &&
+                r.current_subdistrict_code === user.subdistrictCode,
+            )
+          : Boolean(
+              user?.districtCode &&
+                r.current_district_code === user.districtCode,
+            );
+      if (isMine && r.is_borrowed) return "lent_out";
+      if (isMine) return "own_home";
+      if (!isMine && r.is_borrowed && isHere) return "borrowed_in";
+      return "other";
+    },
+    [isLocal, user?.role, user?.districtCode, user?.subdistrictCode],
+  );
+
+  const relationCounts = useMemo(() => {
+    let own = 0;
+    let borrowedIn = 0;
+    let lentOut = 0;
+    for (const r of resources) {
+      const rel = getRelation(r);
+      if (rel === "own_home") own++;
+      else if (rel === "lent_out") {
+        own++;
+        lentOut++;
+      } else if (rel === "borrowed_in") borrowedIn++;
+    }
+    return { all: resources.length, own, borrowedIn, lentOut };
+  }, [resources, getRelation]);
+
+  const visibleResources = useMemo(() => {
+    if (!isLocal || scope !== "my_area" || relationFilter === "all") {
+      return resources;
+    }
+    return resources.filter((r) => {
+      const rel = getRelation(r);
+      if (relationFilter === "own") return rel === "own_home" || rel === "lent_out";
+      if (relationFilter === "borrowed_in") return rel === "borrowed_in";
+      if (relationFilter === "lent_out") return rel === "lent_out";
+      return true;
+    });
+  }, [resources, isLocal, scope, relationFilter, getRelation]);
+
+  const overdueCount = visibleResources.filter((r) => r.is_overdue).length;
 
   return (
     <div className="space-y-6">
@@ -267,7 +329,10 @@ export function ResourcesPage() {
             <div className="ml-auto flex gap-1 rounded-xl bg-slate-100 p-1">
               <button
                 type="button"
-                onClick={() => setScope("my_area")}
+                onClick={() => {
+                  setScope("my_area");
+                  setRelationFilter("all");
+                }}
                 className={`rounded-lg px-3 py-1 text-xs font-medium ${scope === "my_area"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600"
@@ -277,7 +342,10 @@ export function ResourcesPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setScope("all")}
+                onClick={() => {
+                  setScope("all");
+                  setRelationFilter("all");
+                }}
                 className={`rounded-lg px-3 py-1 text-xs font-medium ${scope === "all"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600"
@@ -288,6 +356,61 @@ export function ResourcesPage() {
             </div>
           )}
         </div>
+
+        {isLocal && scope === "my_area" && (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+            {(
+              [
+                {
+                  id: "all",
+                  label: "ทั้งหมดในเขต",
+                  count: relationCounts.all,
+                  tone: "bg-slate-100 text-slate-700",
+                },
+                {
+                  id: "own",
+                  label: "ของสังกัดฉัน",
+                  count: relationCounts.own,
+                  tone: "bg-sky-50 text-sky-900 ring-1 ring-sky-200",
+                },
+                {
+                  id: "borrowed_in",
+                  label: "ยืมเข้ามาช่วยในเขต",
+                  count: relationCounts.borrowedIn,
+                  tone: "bg-indigo-50 text-indigo-900 ring-1 ring-indigo-200",
+                },
+                {
+                  id: "lent_out",
+                  label: "ให้พื้นที่อื่นยืมออก",
+                  count: relationCounts.lentOut,
+                  tone: "bg-amber-50 text-amber-900 ring-1 ring-amber-200",
+                },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setRelationFilter(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                  relationFilter === t.id
+                    ? "bg-[#0F2942] text-white"
+                    : `${t.tone} hover:opacity-90`
+                }`}
+              >
+                <span>{t.label}</span>
+                <span
+                  className={`rounded-full px-1.5 text-[10px] font-bold ${
+                    relationFilter === t.id
+                      ? "bg-white/20 text-white"
+                      : "bg-white/90 text-slate-700"
+                  }`}
+                >
+                  {t.count}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="relative">
           <IconSearch
@@ -310,7 +433,7 @@ export function ResourcesPage() {
           <div className="lg:col-span-8 lg:h-full">
             <DroughtMap
               issues={issues}
-              resources={resources}
+              resources={visibleResources}
               showIssues={showIssuesOnMap}
               showResources={showResourcesOnMap}
               activeIssueCount={issues.length}
@@ -447,7 +570,7 @@ export function ResourcesPage() {
                     <div className="text-sm font-semibold text-slate-900">
                       {selectedHub
                         ? `${selectedHub.label} (${selectedHub.resources.length})`
-                        : `ทรัพยากรบนแผนที่ (${resources.length})`}
+                        : `ทรัพยากรบนแผนที่ (${visibleResources.length})`}
                     </div>
                     <div className="text-xs text-slate-500">
                       {selectedHub
@@ -466,8 +589,9 @@ export function ResourcesPage() {
                   )}
                 </div>
                 <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
-                  {(selectedHub ? selectedHub.resources : resources).map((r) => {
+                  {(selectedHub ? selectedHub.resources : visibleResources).map((r) => {
                     const meta = RESOURCE_STATUS_META[r.status];
+                    const rel = getRelation(r);
                     return (
                       <button
                         key={r.id}
@@ -501,9 +625,26 @@ export function ResourcesPage() {
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 text-[11px] text-slate-500">
-                          เจ้าของ:{" "}
-                          <span className="text-slate-700">{r.owner_name}</span>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="truncate">
+                            เจ้าของ:{" "}
+                            <span className="text-slate-700">{r.owner_name}</span>
+                          </span>
+                          {rel === "borrowed_in" && (
+                            <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.2 text-[10px] font-semibold text-indigo-800 ring-1 ring-indigo-200">
+                              ยืมเข้ามาช่วย
+                            </span>
+                          )}
+                          {rel === "lent_out" && (
+                            <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.2 text-[10px] font-semibold text-amber-900 ring-1 ring-amber-200">
+                              ให้ยืมออก
+                            </span>
+                          )}
+                          {rel === "own_home" && (
+                            <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.2 text-[10px] font-semibold text-sky-800 ring-1 ring-sky-200">
+                              ของสังกัดฉัน
+                            </span>
+                          )}
                         </div>
                       </button>
                     );
@@ -517,8 +658,9 @@ export function ResourcesPage() {
 
       {/* Resource Cards */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {resources.map((r) => {
+        {visibleResources.map((r) => {
           const meta = RESOURCE_STATUS_META[r.status];
+          const rel = getRelation(r);
           const history = historyMap[r.id] || [];
           return (
             <div
@@ -538,6 +680,21 @@ export function ResourcesPage() {
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                         {OWNER_LEVEL_LABELS[r.owner_level]}
                       </span>
+                      {rel === "own_home" && (
+                        <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-900 ring-1 ring-sky-200">
+                          ของสังกัดฉัน
+                        </span>
+                      )}
+                      {rel === "borrowed_in" && (
+                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-900 ring-1 ring-indigo-200">
+                          ยืมเข้ามาช่วยในเขต
+                        </span>
+                      )}
+                      {rel === "lent_out" && (
+                        <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-300">
+                          ให้พื้นที่อื่นยืมออก
+                        </span>
+                      )}
                       {r.is_overdue && (
                         <span className="inline-flex items-center gap-1 rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-medium text-white">
                           <IconClock size={11} />
