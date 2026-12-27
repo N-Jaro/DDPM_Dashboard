@@ -83,8 +83,10 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
      JOIN subdistricts s ON s.code = i.subdistrict_code
      ${where.length ? "WHERE " + where.join(" AND ") : ""}
      ORDER BY
-       CASE i.status WHEN 'open' THEN 1 WHEN 'in_progress' THEN 2 ELSE 3 END,
+       CASE WHEN i.status = 'resolved' THEN 2 ELSE 1 END,
        i.water_days_remaining ASC,
+       i.fragile_population DESC,
+       i.affected_people DESC,
        i.created_at DESC`,
     params,
   );

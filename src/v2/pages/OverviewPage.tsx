@@ -729,11 +729,24 @@ export function OverviewPage() {
                           เหลือ {iss.water_days_remaining} วัน
                         </span>
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        {iss.affected_households} ครัวเรือน ·{" "}
-                        {iss.affected_people} คน ·{" "}
-                        <span className="text-red-600 font-medium">
-                          เปราะบาง {iss.fragile_population}
+                      <div className="mt-1 flex items-center justify-between gap-2 text-xs text-slate-500">
+                        <span>
+                          {iss.affected_households} ครัวเรือน ·{" "}
+                          {iss.affected_people} คน ·{" "}
+                          <span className="text-red-600 font-medium">
+                            เปราะบาง {iss.fragile_population}
+                          </span>
+                        </span>
+                        <span
+                          className={`shrink-0 text-[10px] font-medium ${
+                            iss.status === "in_progress"
+                              ? "text-amber-700"
+                              : "text-red-600"
+                          }`}
+                        >
+                          {iss.status === "in_progress"
+                            ? "กำลังช่วย"
+                            : "รอช่วยเหลือ"}
                         </span>
                       </div>
                     </button>
