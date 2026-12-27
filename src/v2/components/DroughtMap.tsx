@@ -24,27 +24,29 @@ interface DroughtMapProps {
 const KHON_KAEN_CENTER: [number, number] = [102.62, 16.25];
 const KHON_KAEN_ZOOM = 8.15;
 
-// Clean Carto Positron light basemap — low visual noise so status markers stand out
+// Free OpenStreetMap tiles (zero API key) with muted executive saturation so markers pop cleanly
 const CLEAN_EXECUTIVE_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {
-    carto: {
+    osm: {
       type: "raster",
-      tiles: [
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-      ],
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
       tileSize: 256,
-      attribution: "© OpenStreetMap · © CARTO",
+      attribution: "© OpenStreetMap contributors",
     },
   },
   layers: [
     {
-      id: "carto-tiles",
+      id: "osm-tiles",
       type: "raster",
-      source: "carto",
+      source: "osm",
       minzoom: 0,
       maxzoom: 19,
+      paint: {
+        "raster-saturation": -0.55,
+        "raster-brightness-min": 0.08,
+        "raster-contrast": -0.04,
+      },
     },
   ],
 };
