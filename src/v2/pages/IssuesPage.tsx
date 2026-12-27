@@ -3,9 +3,12 @@ import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
+import { DroughtMap } from "../components/DroughtMap";
 import {
   IconCheck,
   IconClipboard,
+  IconList,
+  IconMap,
   IconMapPin,
   IconPhone,
   IconPlus,
@@ -38,6 +41,13 @@ export function IssuesPage() {
   const { user, canWrite } = useAuth();
   const isLocal =
     user?.role === "amphoe_officer" || user?.role === "tambon_officer";
+
+  const [viewMode, setViewMode] = useState<"table" | "map">("table");
+  const [selectedMapIssue, setSelectedMapIssue] = useState<DroughtIssue | null>(
+    null,
+  );
+  const [showIssuesOnMap, setShowIssuesOnMap] = useState(true);
+  const [showResourcesOnMap, setShowResourcesOnMap] = useState(false);
 
   const [scope, setScope] = useState<"all" | "my_area">(
     isLocal ? "my_area" : "all",
@@ -91,6 +101,9 @@ export function IssuesPage() {
     setIssues(issRes.issues);
     setResources(resRes.resources);
     setDistricts(distRes.districts);
+    setSelectedMapIssue((prev) =>
+      prev ? issRes.issues.find((i) => i.id === prev.id) || null : null,
+    );
   }, [scope]);
 
   useEffect(() => {
@@ -362,6 +375,33 @@ export function IssuesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                viewMode === "table"
+                  ? "bg-[#0F2942] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <IconList size={14} />
+              <span>แบบตาราง</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("map")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                viewMode === "map"
+                  ? "bg-[#0F2942] text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <IconMap size={14} />
+              <span>แบบแผนที่</span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={handleExportCsv}
@@ -534,7 +574,238 @@ export function IssuesPage() {
         </div>
       </div>
 
+      {/* Map View Mode */}
+      {viewMode === "map" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-[540px]">
+          <div className="lg:col-span-8 lg:h-full">
+            <DroughtMap
+              issues={filteredAndSorted}
+              resources={resources}
+              showIssues={showIssuesOnMap}
+              showResources={showResourcesOnMap}
+              showResolved={tab === "resolved" || tab === "all"}
+              activeIssueCount={filteredAndSorted.length}
+              onToggleIssues={() => setShowIssuesOnMap((v) => !v)}
+              onToggleResources={() => setShowResourcesOnMap((v) => !v)}
+              selectedIssueId={selectedMapIssue?.id ?? null}
+              onSelectIssue={(iss) => setSelectedMapIssue(iss)}
+              fillHeight
+            />
+          </div>
+
+          <div className="lg:col-span-4 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs max-h-[540px] lg:h-full">
+            {selectedMapIssue ? (
+              <>
+                <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMapIssue(null)}
+                    className="text-xs font-medium text-[#0F2942] hover:underline"
+                  >
+                    ← กลับรายการ ({filteredAndSorted.length})
+                  </button>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                      VERIFICATION_STATUS_META[
+                        selectedMapIssue.verification_status ?? "pending"
+                      ].bg
+                    } ${
+                      VERIFICATION_STATUS_META[
+                        selectedMapIssue.verification_status ?? "pending"
+                      ].text
+                    }`}
+                  >
+                    {
+                      VERIFICATION_STATUS_META[
+                        selectedMapIssue.verification_status ?? "pending"
+                      ].label
+                    }
+                  </span>
+                </div>
+
+                <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4">
+                  <div>
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${ISSUE_STATUS_META[selectedMapIssue.status].bg} ${ISSUE_STATUS_META[selectedMapIssue.status].text}`}
+                    >
+                      {ISSUE_STATUS_META[selectedMapIssue.status].label}
+                    </span>
+                    <h3 className="mt-1.5 text-base font-semibold text-slate-900 leading-snug">
+                      {selectedMapIssue.title}
+                    </h3>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                      <IconMapPin size={12} />
+                      <span>
+                        {selectedMapIssue.village_name
+                          ? `${selectedMapIssue.village_name} · `
+                          : ""}
+                        {selectedMapIssue.subdistrict_name} อ.
+                        {selectedMapIssue.district_name}
+                      </span>
+                    </p>
+                  </div>
+
+                  {selectedMapIssue.photo_data && (
+                    <img
+                      src={selectedMapIssue.photo_data}
+                      alt="ภาพถ่ายหน้างาน"
+                      className="h-36 w-full rounded-xl border border-slate-200 object-cover"
+                    />
+                  )}
+
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-xl bg-red-50/80 p-2.5">
+                      <div className="text-lg font-bold tabular-nums text-red-700">
+                        {selectedMapIssue.water_days_remaining} วัน
+                      </div>
+                      <div className="text-[10px] text-red-700/80">น้ำเหลือ</div>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 p-2.5">
+                      <div className="text-lg font-bold tabular-nums text-slate-900">
+                        {selectedMapIssue.affected_people.toLocaleString()}
+                      </div>
+                      <div className="text-[10px] text-slate-500">
+                        คน ({selectedMapIssue.affected_households} คร.)
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-red-50/50 p-2.5">
+                      <div className="text-lg font-bold tabular-nums text-red-700">
+                        {selectedMapIssue.fragile_population}
+                      </div>
+                      <div className="text-[10px] text-red-600">เปราะบาง</div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-slate-500">
+                        ผู้แจ้งเหตุ
+                      </div>
+                      <div className="font-medium text-slate-900 truncate">
+                        {selectedMapIssue.reporter_name}
+                      </div>
+                    </div>
+                    {selectedMapIssue.reporter_phone && (
+                      <a
+                        href={`tel:${selectedMapIssue.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-xs font-medium text-white"
+                      >
+                        <IconPhone size={12} />
+                        <span>{selectedMapIssue.reporter_phone}</span>
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    {(selectedMapIssue.verification_status ?? "pending") ===
+                      "pending" &&
+                      selectedMapIssue.status !== "resolved" &&
+                      selectedMapIssue.can_verify && (
+                        <button
+                          type="button"
+                          onClick={() => openVerifyModal(selectedMapIssue)}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2.5 text-xs font-semibold text-white hover:bg-amber-700"
+                        >
+                          <IconPhone size={14} />
+                          <span>โทรตรวจ / ยืนยันเหตุ</span>
+                        </button>
+                      )}
+
+                    {selectedMapIssue.status !== "resolved" && canWrite && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPickerCategory("all");
+                          setPickerSearch("");
+                          setPickerIssue(selectedMapIssue);
+                        }}
+                        className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] py-2.5 text-xs font-medium text-white hover:bg-[#173a5c]"
+                      >
+                        <IconTruck size={14} />
+                        <span>ค้นหาและส่งทรัพยากรใกล้สุด</span>
+                      </button>
+                    )}
+
+                    {selectedMapIssue.status !== "resolved" &&
+                      selectedMapIssue.can_manage && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateStatus(selectedMapIssue, "resolved")
+                          }
+                          className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 py-2.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+                        >
+                          <IconCheck size={14} />
+                          <span>ยืนยันแก้ไขแล้ว</span>
+                        </button>
+                      )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="shrink-0 border-b border-slate-100 px-4 py-3">
+                  <div className="text-sm font-semibold text-slate-900">
+                    จุดแจ้งเหตุบนแผนที่ ({filteredAndSorted.length})
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    คลิกรายการหรือหมุดบนแผนที่เพื่อซูมและตรวจสอบ
+                  </div>
+                </div>
+                <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+                  {filteredAndSorted.map((iss) => {
+                    const vKey = iss.verification_status ?? "pending";
+                    const vMeta = VERIFICATION_STATUS_META[vKey];
+                    return (
+                      <button
+                        key={iss.id}
+                        type="button"
+                        onClick={() => setSelectedMapIssue(iss)}
+                        className="w-full px-4 py-3 text-left transition hover:bg-slate-50"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-semibold text-slate-900 line-clamp-1">
+                            {iss.village_name
+                              ? `${iss.village_name} · ${iss.subdistrict_name}`
+                              : `${iss.subdistrict_name} อ.${iss.district_name}`}
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                              iss.water_days_remaining < 7
+                                ? "bg-red-600 text-white"
+                                : iss.water_days_remaining <= 15
+                                  ? "bg-amber-500 text-white"
+                                  : "bg-sky-600 text-white"
+                            }`}
+                          >
+                            {iss.water_days_remaining} วัน
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span>
+                            {iss.affected_people.toLocaleString()} คน · เปราะบาง{" "}
+                            <strong className="text-red-600">
+                              {iss.fragile_population}
+                            </strong>
+                          </span>
+                          <span
+                            className={`rounded-full border px-1.5 py-0.2 text-[9px] font-semibold ${vMeta.bg} ${vMeta.text}`}
+                          >
+                            {vMeta.label}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Sortable Data Table */}
+      {viewMode === "table" && (
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
@@ -782,6 +1053,7 @@ export function IssuesPage() {
           </table>
         </div>
       </div>
+      )}
 
       {/* Verify Phone Call Modal */}
       {verifyTarget && (
