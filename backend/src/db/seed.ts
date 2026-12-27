@@ -91,7 +91,8 @@ export async function runMigrationsAndSeed(): Promise<void> {
       SET water_capacity_m3 = 12000, water_current_m3 = 9600, water_percent = 80
       WHERE id = 'WS-KK-BANPHAI-01' AND water_percent IS NULL
     `);
-    console.log("[seed] Database already seeded — skipping.");
+    await seedExtendedDemoData();
+    console.log("[seed] Database already seeded — ensured extended demo data.");
     return;
   }
 
@@ -649,5 +650,229 @@ export async function runMigrationsAndSeed(): Promise<void> {
     throw err;
   } finally {
     client.release();
+  }
+
+  await seedExtendedDemoData();
+}
+
+async function seedExtendedDemoData(): Promise<void> {
+  const { rows: issueCnt } = await pool.query(
+    "SELECT COUNT(*)::int AS cnt FROM drought_issues",
+  );
+  if (issueCnt[0].cnt >= 15) return;
+
+  console.log("[seed] Adding rich Khon Kaen test fixtures (officers, Mooban issues, water sources, borrows)...");
+
+  const dataDir = resolveDataDir();
+  const villagePayload = JSON.parse(
+    fs.readFileSync(path.join(dataDir, "village-risk-points.json"), "utf8"),
+  ) as { records: (RawVillageRecord & { villageName: string; villageNo: string })[] };
+
+  const { rows: allDists } = await pool.query(
+    "SELECT code, name_th, center_lat, center_lng FROM districts",
+  );
+  const { rows: allSubs } = await pool.query(
+    "SELECT code, district_code, name_th, center_lat, center_lng FROM subdistricts",
+  );
+  const { rows: adminRows } = await pool.query(
+    "SELECT id FROM users WHERE username = 'admin' LIMIT 1",
+  );
+  const adminId: number | null = adminRows[0]?.id ?? null;
+
+  const findDist = (namePart: string) =>
+    allDists.find((d) => d.name_th.includes(namePart)) || allDists[0];
+  const findSub = (distCode: string, idx = 0) => {
+    const list = allSubs.filter((s) => s.district_code === distCode);
+    return list[idx % Math.max(1, list.length)] || allSubs[0];
+  };
+  const findVillages = (subCode: string) =>
+    villagePayload.records.filter((v) => String(v.subdistrictCode) === subCode);
+
+  const hash = await bcrypt.hash("ddpm1234", 10);
+
+  // 1. Additional Amphoe & Tambon Officers for realistic Contact Directory
+  const extraOfficers = [
+    { username: "amphoe_phon", name: "นายประเสริฐ มั่นคง", role: "amphoe_officer", dist: "พล", phone: "043-414-215" },
+    { username: "amphoe_chumphae", name: "นางสาวกัญญาณัฐ วงศ์ใหญ่", role: "amphoe_officer", dist: "ชุมแพ", phone: "043-311-109" },
+    { username: "amphoe_namphong", name: "นายธนากร ศรีสมบัติ", role: "amphoe_officer", dist: "น้ำพอง", phone: "043-441-012" },
+    { username: "amphoe_mancha", name: "นายเกรียงไกร บุญมี", role: "amphoe_officer", dist: "มัญจาคีรี", phone: "043-289-044" },
+    { username: "amphoe_kranuan", name: "นางอรุณี จันทร์เพ็ญ", role: "amphoe_officer", dist: "กระนวน", phone: "043-251-311" },
+    { username: "amphoe_nongruea", name: "นายวิทยา สุขเกษม", role: "amphoe_officer", dist: "หนองเรือ", phone: "043-294-118" },
+    { username: "amphoe_nongsonghong", name: "นายณรงค์ชัย แก้วกัลยา", role: "amphoe_officer", dist: "หนองสองห้อง", phone: "043-491-022" },
+    { username: "tambon_phon1", name: "นายสุชาติ พรมมา", role: "tambon_officer", dist: "พล", phone: "081-742-3310" },
+    { username: "tambon_chumphae1", name: "นางสาวรัตนา ดวงดี", role: "tambon_officer", dist: "ชุมแพ", phone: "086-455-9821" },
+    { username: "tambon_mancha1", name: "นายบุญส่ง แสนสุข", role: "tambon_officer", dist: "มัญจาคีรี", phone: "089-572-1409" },
+    { username: "tambon_sichomphu1", name: "นายอดิศักดิ์ ทองคำ", role: "tambon_officer", dist: "สีชมพู", phone: "084-601-7742" },
+    { username: "tambon_chonnabot1", name: "นางมาลี ศรีวิไล", role: "tambon_officer", dist: "ชนบท", phone: "082-319-6604" },
+    { username: "tambon_kranuan1", name: "นายวีระพล โพธิ์งาม", role: "tambon_officer", dist: "กระนวน", phone: "087-229-8851" },
+  ];
+
+  for (const o of extraOfficers) {
+    const d = findDist(o.dist);
+    const s = o.role === "tambon_officer" ? findSub(d.code, 0) : null;
+    const org =
+      o.role === "tambon_officer" && s
+        ? `อบต.${s.name_th.replace(/^ต\./, "")} อ.${d.name_th}`
+        : `ที่ทำการปกครองอำเภอ${d.name_th}`;
+    await pool.query(
+      `INSERT INTO users (username, password_hash, full_name, role, district_code, subdistrict_code, organization, phone)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (username) DO NOTHING`,
+      [o.username, hash, o.name, o.role, d.code, s?.code ?? null, org, o.phone],
+    );
+  }
+
+  // 2. 13 Additional Realistic Mooban-level Drought Issues (including multi-Mooban Tambons!)
+  const extraIssuesSpec = [
+    { dist: "หนองสองห้อง", subIdx: 0, vIdx: 1, days: 2, hh: 96, ppl: 288, fragile: 21, status: "open", title: "ถังประปาหมู่บ้านแห้งสนิท", desc: "ต้องการรถบรรทุกน้ำ 12,000 ลิตร ด่วนที่สุด มีผู้ป่วยติดเตียง 6 ราย", rep: "นายวิชัย พลเยี่ยม", phone: "089-711-2233" },
+    { dist: "หนองสองห้อง", subIdx: 0, vIdx: 2, days: 5, hh: 72, ppl: 214, fragile: 14, status: "open", title: "บ่อบาดาลสูบน้ำไม่ขึ้น", desc: "ระดับน้ำใต้ดินลดต่ำกว่าหัวสูบ คาดว่าน้ำสำรองใช้ได้อีก 5 วัน", rep: "นายวิชัย พลเยี่ยม", phone: "089-711-2233" },
+    { dist: "บ้านไผ่", subIdx: 1, vIdx: 1, days: 3, hh: 134, ppl: 412, fragile: 24, status: "open", title: "แหล่งน้ำดิบประปาแห้งขอด", desc: "คลองส่งน้ำไม่มีน้ำไหลเข้าสระพักน้ำ ต้องการเครื่องสูบส่งน้ำระยะไกล", rep: "นายสมศักดิ์ ใจดี", phone: "043-272-119" },
+    { dist: "พล", subIdx: 0, vIdx: 1, days: 3, hh: 88, ppl: 264, fragile: 15, status: "in_progress", title: "ขาดแคลนน้ำอุปโภคบริโภค", desc: "อบต.จัดส่งรถน้ำวันละ 1 เที่ยวแต่ยังไม่เพียงพอต่อจำนวนครัวเรือน", rep: "นายสุชาติ พรมมา", phone: "081-742-3310" },
+    { dist: "มัญจาคีรี", subIdx: 0, vIdx: 0, days: 4, hh: 105, ppl: 318, fragile: 19, status: "open", title: "สระน้ำสาธารณะเหลือก้นสระ", desc: "น้ำขุ่นไม่สามารถผลิตประปาได้ ต้องการรถผลิตน้ำดื่มเคลื่อนที่", rep: "นายบุญส่ง แสนสุข", phone: "089-572-1409" },
+    { dist: "สีชมพู", subIdx: 0, vIdx: 0, days: 5, hh: 118, ppl: 362, fragile: 16, status: "open", title: "น้ำประปาไหลอ่อนมากโซนที่สูง", desc: "ครัวเรือนปลายท่อไม่ได้รับน้ำมา 3 วันแล้ว", rep: "นายอดิศักดิ์ ทองคำ", phone: "084-601-7742" },
+    { dist: "แวงน้อย", subIdx: 0, vIdx: 0, days: 6, hh: 79, ppl: 235, fragile: 11, status: "open", title: "หนองน้ำดิบลดระดับรวดเร็ว", desc: "เกษตรกรและครัวเรือนเริ่มขาดน้ำอุปโภค ขอสนับสนุนรถบรรทุกน้ำ", rep: "เจ้าหน้าที่ ปภ. อ.แวงน้อย", phone: "043-499-104" },
+    { dist: "ชนบท", subIdx: 0, vIdx: 0, days: 8, hh: 68, ppl: 204, fragile: 9, status: "in_progress", title: "ท่อส่งน้ำดิบแตกและน้ำต้นทุนต่ำ", desc: "อยู่ระหว่างซ่อมแซมท่อและขอสนับสนุนน้ำแจกจ่ายชั่วคราว", rep: "นางมาลี ศรีวิไล", phone: "082-319-6604" },
+    { dist: "หนองเรือ", subIdx: 0, vIdx: 0, days: 9, hh: 142, ppl: 430, fragile: 22, status: "open", title: "เฝ้าระวังขาดน้ำ 2 หมู่บ้านติดกัน", desc: "สระน้ำดิบลดลงเหลือประมาณ 22% คาดว่าใช้ได้อีก 9 วัน", rep: "นายวิทยา สุขเกษม", phone: "043-294-118" },
+    { dist: "กระนวน", subIdx: 0, vIdx: 0, days: 10, hh: 91, ppl: 274, fragile: 13, status: "open", title: "บ่อบาดาลผลิตน้ำได้น้อยลง", desc: "อัตราการสูบลดลงครึ่งหนึ่ง ต้องการเป่าล้างบ่อหรือเสริมรถน้ำ", rep: "นายวีระพล โพธิ์งาม", phone: "087-229-8851" },
+    { dist: "น้ำพอง", subIdx: 0, vIdx: 0, days: 11, hh: 110, ppl: 332, fragile: 14, status: "open", title: "พื้นที่นอกเขตชลประทานเริ่มแล้ง", desc: "สระหมู่บ้านเริ่มแห้ง ขอเตรียมแผนสูบน้ำจากคลองส่งน้ำห่าง 1.5 กม.", rep: "นายธนากร ศรีสมบัติ", phone: "043-441-012" },
+    { dist: "ภูเวียง", subIdx: 0, vIdx: 0, days: 13, hh: 64, ppl: 192, fragile: 8, status: "open", title: "น้ำประปาหมู่บ้านสำรองเหลือน้อย", desc: "ต้องเริ่มจัดรอบจ่ายน้ำเป็นเวลา เช้า-เย็น", rep: "เจ้าหน้าที่ อบต. อ.ภูเวียง", phone: "043-291-120" },
+    { dist: "ชุมแพ", subIdx: 1, vIdx: 0, days: 18, hh: 55, ppl: 165, fragile: 5, status: "open", title: "เฝ้าระวังระดับน้ำอ่างเก็บน้ำขนาดเล็ก", desc: "ระดับน้ำลดลงต่อเนื่อง แจ้งเตรียมความพร้อมล่วงหน้า", rep: "นางสาวรัตนา ดวงดี", phone: "086-455-9821" },
+  ];
+
+  const createdIssueIds: number[] = [];
+  for (const spec of extraIssuesSpec) {
+    const d = findDist(spec.dist);
+    const s = findSub(d.code, spec.subIdx);
+    const vList = findVillages(s.code);
+    const v = vList[spec.vIdx % Math.max(1, vList.length)];
+    const vName = v ? `${v.villageName} ${v.villageNo}` : `หมู่ ${spec.vIdx + 1}`;
+    const lat = v ? v.latitude : s.center_lat;
+    const lng = v ? v.longitude : s.center_lng;
+    const severity = spec.days < 7 ? "critical" : spec.days <= 15 ? "urgent" : "watch";
+
+    const res = await pool.query(
+      `INSERT INTO drought_issues (
+        title, description, district_code, subdistrict_code, village_name,
+        water_days_remaining, affected_households, affected_people, fragile_population,
+        severity, status, latitude, longitude, reporter_name, reporter_phone, created_by
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+      RETURNING id`,
+      [
+        `${spec.title} (${s.name_th})`,
+        spec.desc,
+        d.code,
+        s.code,
+        vName,
+        spec.days,
+        spec.hh,
+        spec.ppl,
+        spec.fragile,
+        severity,
+        spec.status,
+        lat,
+        lng,
+        spec.rep,
+        spec.phone,
+        adminId,
+      ],
+    );
+    createdIssueIds.push(res.rows[0].id);
+  }
+
+  // 3. Additional Water Sources across Khon Kaen with realistic m3 & % levels
+  const extraWaterSources = [
+    { id: "WS-KK-PHON-01", name: "อ่างเก็บน้ำสาธารณะ อ.พล", dist: "พล", cap: 60000, pct: 15, spec: "แหล่งน้ำดิบหลักผลิตประปา" },
+    { id: "WS-KK-CHUMPHAE-01", name: "สระน้ำดิบประปา ชุมแพ", dist: "ชุมแพ", cap: 85000, pct: 68, spec: "ความจุ 85,000 ลบ.ม. คุณภาพดี" },
+    { id: "WS-KK-NAMPHONG-01", name: "จุดสูบน้ำคลองชลประทาน น้ำพอง", dist: "น้ำพอง", cap: 120000, pct: 85, spec: "จุดเติมน้ำหลักสำหรับรถน้ำโซนเหนือ" },
+    { id: "WS-KK-MANCHA-01", name: "บึงสาธารณะ มัญจาคีรี", dist: "มัญจาคีรี", cap: 50000, pct: 12, spec: "ระดับน้ำวิกฤต ต่ำกว่าเกณฑ์" },
+    { id: "WS-KK-NONGRUEA-01", name: "สระเก็บน้ำดิบ หนองเรือ", dist: "หนองเรือ", cap: 40000, pct: 34, spec: "เฝ้าระวังระดับน้ำลดลงต่อเนื่อง" },
+    { id: "WS-KK-KRANUAN-01", name: "บ่อบาดาลชุมชน กระนวน", dist: "กระนวน", cap: 18000, pct: 45, spec: "กำลังผลิต 150 ลบ.ม./วัน" },
+    { id: "WS-KK-SICHOMPHU-01", name: "หนองน้ำดิบ สีชมพู", dist: "สีชมพู", cap: 35000, pct: 22, spec: "น้ำเหลือน้อย ต้องจัดรอบสูบ" },
+    { id: "WS-KK-CHONNABOT-01", name: "สระประปาหมู่บ้าน ชนบท", dist: "ชนบท", cap: 28000, pct: 62, spec: "พร้อมสนับสนุนรถน้ำพื้นที่ข้างเคียง" },
+  ];
+
+  for (const ws of extraWaterSources) {
+    const d = findDist(ws.dist);
+    const s = findSub(d.code, 0);
+    const curr = Math.round((ws.cap * ws.pct) / 100);
+    const status = ws.pct < 20 ? "in_use" : "available";
+    await pool.query(
+      `INSERT INTO resources (
+        id, name, category, kind, spec, status,
+        owner_level, owner_name, owner_district_code, owner_subdistrict_code,
+        current_district_code, current_subdistrict_code, current_location_label,
+        is_borrowed, latitude, longitude, water_capacity_m3, water_current_m3, water_percent, notes, updated_by
+      ) VALUES ($1,$2,'water_source','แหล่งน้ำดิบ/ประปา',$3,$4,'tambon',$5,$6,$7,$6,$7,$8,FALSE,$9,$10,$11,$12,$13,'',$14)
+      ON CONFLICT (id) DO NOTHING`,
+      [
+        ws.id,
+        ws.name,
+        ws.spec,
+        status,
+        `อบต.${s.name_th.replace(/^ต\./, "")} อ.${d.name_th}`,
+        d.code,
+        s.code,
+        `${s.name_th} อ.${d.name_th}`,
+        s.center_lat + 0.004,
+        s.center_lng - 0.004,
+        ws.cap,
+        curr,
+        ws.pct,
+        adminId,
+      ],
+    );
+  }
+
+  // 4. Additional Distributed Equipment + Cross-Boundary Borrows (including 2 overdue!)
+  const extraEquipment = [
+    { id: "WT-KK-CHUMPHAE-01", name: "รถบรรทุกน้ำ 10,000 ลิตร (อ.ชุมแพ)", cat: "vehicle", kind: "รถบรรทุกน้ำ", ownerDist: "ชุมแพ", currDist: "สีชมพู", borrowed: true, overdue: true, issueIdx: 5 },
+    { id: "PUMP-KK-NAMPHONG-01", name: "เครื่องสูบน้ำ 12 นิ้ว (อ.น้ำพอง)", cat: "pump", kind: "เครื่องสูบน้ำ", ownerDist: "น้ำพอง", currDist: "กระนวน", borrowed: true, overdue: false, issueIdx: 9 },
+    { id: "WT-KK-NONGRUEA-01", name: "รถบรรทุกน้ำ 8,000 ลิตร (อ.หนองเรือ)", cat: "vehicle", kind: "รถบรรทุกน้ำ", ownerDist: "หนองเรือ", currDist: "มัญจาคีรี", borrowed: true, overdue: true, issueIdx: 4 },
+    { id: "PUMP-KK-CHONNABOT-01", name: "เครื่องสูบส่งน้ำระยะไกล (อ.ชนบท)", cat: "pump", kind: "เครื่องสูบส่งน้ำ", ownerDist: "ชนบท", currDist: "พล", borrowed: true, overdue: false, issueIdx: 3 },
+    { id: "WT-KK-KRANUAN-01", name: "รถบรรทุกน้ำ 6,000 ลิตร (อ.กระนวน)", cat: "vehicle", kind: "รถบรรทุกน้ำ", ownerDist: "กระนวน", currDist: "กระนวน", borrowed: false, overdue: false, issueIdx: null },
+    { id: "MAC-KK-CHUMPHAE-01", name: "รถขุดตักแบคโฮ (อ.ชุมแพ)", cat: "machine", kind: "รถขุดตัก", ownerDist: "ชุมแพ", currDist: "ชุมแพ", borrowed: false, overdue: false, issueIdx: null },
+    { id: "PUMP-KK-PHUVIANG-01", name: "เครื่องสูบน้ำเคลื่อนที่ 8 นิ้ว (อ.ภูเวียง)", cat: "pump", kind: "เครื่องสูบน้ำ", ownerDist: "ภูเวียง", currDist: "ภูเวียง", borrowed: false, overdue: false, issueIdx: null },
+    { id: "WT-KK-MANCHA-01", name: "รถบรรทุกน้ำ 6,000 ลิตร (อ.มัญจาคีรี)", cat: "vehicle", kind: "รถบรรทุกน้ำ", ownerDist: "มัญจาคีรี", currDist: "มัญจาคีรี", borrowed: false, overdue: false, issueIdx: null },
+  ];
+
+  const yesterday = new Date(Date.now() - 2 * 86400_000).toISOString().slice(0, 10);
+  const nextWeek = new Date(Date.now() + 5 * 86400_000).toISOString().slice(0, 10);
+
+  for (const eq of extraEquipment) {
+    const od = findDist(eq.ownerDist);
+    const cd = findDist(eq.currDist);
+    const cs = findSub(cd.code, 0);
+    const issueId = eq.issueIdx !== null ? (createdIssueIds[eq.issueIdx] ?? null) : null;
+
+    await pool.query(
+      `INSERT INTO resources (
+        id, name, category, kind, spec, status,
+        owner_level, owner_name, owner_district_code, owner_subdistrict_code,
+        current_district_code, current_subdistrict_code, current_location_label,
+        is_borrowed, borrowed_by_org, borrowed_issue_id, borrowed_at, expected_return_at,
+        latitude, longitude, notes, updated_by
+      ) VALUES ($1,$2,$3,$4,'',$5,'amphoe',$6,$7,NULL,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+      ON CONFLICT (id) DO NOTHING`,
+      [
+        eq.id,
+        eq.name,
+        eq.cat,
+        eq.kind,
+        eq.borrowed ? "borrowed" : "available",
+        `ที่ทำการปกครองอำเภอ${od.name_th}`,
+        od.code,
+        cd.code,
+        eq.borrowed ? cs.code : null,
+        eq.borrowed ? `${cs.name_th} อ.${cd.name_th}` : `อ.${cd.name_th}`,
+        eq.borrowed,
+        eq.borrowed ? `อบต.${cs.name_th.replace(/^ต\./, "")} อ.${cd.name_th}` : null,
+        issueId,
+        eq.borrowed ? new Date(Date.now() - 8 * 86400_000).toISOString() : null,
+        eq.borrowed ? (eq.overdue ? yesterday : nextWeek) : null,
+        cs.center_lat,
+        cs.center_lng,
+        eq.borrowed ? `ส่งช่วยพื้นที่ อ.${cd.name_th}` : "พร้อมสนับสนุนทุกพื้นที่",
+        adminId,
+      ],
+    );
   }
 }
