@@ -42,6 +42,7 @@ export function OverviewPage() {
   const [issues, setIssues] = useState<DroughtIssue[]>([]);
   const [resources, setResources] = useState<ResourceRecord[]>([]);
   const [showIssues, setShowIssues] = useState(true);
+  const [showResolved, setShowResolved] = useState(false);
   const [showResources, setShowResources] = useState(true);
   const [selectedIssue, setSelectedIssue] = useState<DroughtIssue | null>(null);
   const [selectedResource, setSelectedResource] =
@@ -87,6 +88,8 @@ export function OverviewPage() {
   }, [loadAll]);
 
   const activeIssues = issues.filter((i) => i.status !== "resolved");
+  const resolvedCount = issues.length - activeIssues.length;
+  const mapIssues = showResolved ? issues : activeIssues;
   const nearestForSelected = selectedIssue
     ? findNearestAvailableResources(selectedIssue, resources, 3)
     : [];
@@ -307,7 +310,7 @@ export function OverviewPage() {
                 }`}
               >
                 <span className="h-2 w-2 rounded-full bg-red-600" />
-                <span>จุดแจ้งเหตุ ({issues.length})</span>
+                <span>จุดแจ้งเหตุ ({activeIssues.length})</span>
               </button>
               <button
                 type="button"
@@ -321,6 +324,20 @@ export function OverviewPage() {
                 <span className="h-2 w-2 rounded-full bg-emerald-600" />
                 <span>ทรัพยากร ({resources.length})</span>
               </button>
+              {resolvedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowResolved((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                    showResolved
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800 shadow-xs"
+                      : "border-transparent bg-slate-200/60 text-slate-500 hover:bg-slate-200"
+                  }`}
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <span>แสดงจุดที่แก้ไขแล้ว ({resolvedCount})</span>
+                </button>
+              )}
             </div>
             {loading && (
               <span className="text-xs text-slate-400">กำลังอัปเดตข้อมูล...</span>
@@ -328,7 +345,7 @@ export function OverviewPage() {
           </div>
 
           <DroughtMap
-            issues={issues}
+            issues={mapIssues}
             resources={resources}
             showIssues={showIssues}
             showResources={showResources}
