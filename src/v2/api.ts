@@ -125,6 +125,9 @@ export const api = {
     owner_name: string;
     owner_district_code?: string | null;
     owner_subdistrict_code?: string | null;
+    water_capacity_m3?: number | null;
+    water_current_m3?: number | null;
+    water_percent?: number | null;
     notes?: string;
   }) =>
     request<{ resource: ResourceRecord }>("/api/resources", {
@@ -138,6 +141,23 @@ export const api = {
       {
         method: "PATCH",
         body: JSON.stringify({ status, notes }),
+      },
+    ),
+
+  updateWaterLevel: (
+    id: string,
+    payload: {
+      water_capacity_m3?: number | null;
+      water_current_m3?: number | null;
+      water_percent?: number | null;
+      notes?: string;
+    },
+  ) =>
+    request<{ resource: ResourceRecord }>(
+      `/api/resources/${encodeURIComponent(id)}/water-level`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
       },
     ),
 

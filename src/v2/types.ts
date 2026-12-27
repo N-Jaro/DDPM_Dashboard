@@ -104,6 +104,9 @@ export interface ResourceRecord {
   expected_return_at: string | null;
   latitude: number;
   longitude: number;
+  water_capacity_m3?: number | null;
+  water_current_m3?: number | null;
+  water_percent?: number | null;
   notes: string;
   updated_at: string;
   can_manage: boolean;

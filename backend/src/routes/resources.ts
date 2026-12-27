@@ -24,7 +24,17 @@ const createResourceSchema = z.object({
   owner_subdistrict_code: z.string().nullable().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
+  water_capacity_m3: z.number().min(0).nullable().optional(),
+  water_current_m3: z.number().min(0).nullable().optional(),
+  water_percent: z.number().int().min(0).max(100).nullable().optional(),
   notes: z.string().optional().default(""),
+});
+
+const waterLevelSchema = z.object({
+  water_capacity_m3: z.number().min(0).nullable().optional(),
+  water_current_m3: z.number().min(0).nullable().optional(),
+  water_percent: z.number().int().min(0).max(100).nullable().optional(),
+  notes: z.string().optional(),
 });
 
 const statusSchema = z.object({
@@ -198,14 +208,25 @@ resourcesRouter.post("/", requireAuth, async (req, res) => {
     }
   }
 
+  const cap = d.water_capacity_m3 ?? null;
+  let curr = d.water_current_m3 ?? null;
+  let pct = d.water_percent ?? null;
+  if (cap && cap > 0) {
+    if (curr !== null && pct === null) {
+      pct = Math.max(0, Math.min(100, Math.round((curr / cap) * 100)));
+    } else if (pct !== null && curr === null) {
+      curr = Math.round((cap * pct) / 100);
+    }
+  }
+
   const id = `RES-${Date.now().toString(36).toUpperCase()}`;
   const { rows } = await pool.query(
     `INSERT INTO resources (
       id, name, category, kind, spec, status,
       owner_level, owner_name, owner_district_code, owner_subdistrict_code,
       current_district_code, current_subdistrict_code, current_location_label,
-      is_borrowed, latitude, longitude, notes, updated_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,FALSE,$14,$15,$16,$17)
+      is_borrowed, latitude, longitude, water_capacity_m3, water_current_m3, water_percent, notes, updated_by
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,FALSE,$14,$15,$16,$17,$18,$19,$20)
     RETURNING *`,
     [
       id,
@@ -223,6 +244,9 @@ resourcesRouter.post("/", requireAuth, async (req, res) => {
       locLabel,
       lat ?? 16.4419,
       lng ?? 102.836,
+      cap,
+      curr,
+      pct,
       d.notes,
       user.id,
     ],
@@ -274,6 +298,91 @@ resourcesRouter.patch("/:id/status", requireAuth, async (req, res) => {
       resource.current_district_code,
       resource.current_subdistrict_code,
       `เปลี่ยนสถานะเป็น ${nextStatus}${parsed.data.notes ? `: ${parsed.data.notes}` : ""}`,
+      user.id,
+    ],
+  );
+
+  res.json({ resource: updated.rows[0] });
+});
+
+resourcesRouter.patch("/:id/water-level", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const parsed = waterLevelSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "ข้อมูลปริมาณน้ำไม่ถูกต้อง" });
+    return;
+  }
+
+  const { rows } = await pool.query("SELECT * FROM resources WHERE id = $1", [
+    req.params.id,
+  ]);
+  const resource = rows[0];
+  if (!resource) {
+    res.status(404).json({ error: "ไม่พบแหล่งน้ำนี้" });
+    return;
+  }
+  if (!canManageResource(user, resource)) {
+    res
+      .status(403)
+      .json({ error: "ไม่มีสิทธิ์อัปเดตแหล่งน้ำนอกเขตพื้นที่รับผิดชอบ" });
+    return;
+  }
+
+  const cap =
+    parsed.data.water_capacity_m3 !== undefined
+      ? parsed.data.water_capacity_m3
+      : resource.water_capacity_m3;
+  let curr =
+    parsed.data.water_current_m3 !== undefined
+      ? parsed.data.water_current_m3
+      : resource.water_current_m3;
+  let pct =
+    parsed.data.water_percent !== undefined
+      ? parsed.data.water_percent
+      : resource.water_percent;
+
+  if (cap && cap > 0) {
+    if (
+      parsed.data.water_current_m3 !== undefined &&
+      parsed.data.water_percent === undefined &&
+      curr !== null
+    ) {
+      pct = Math.max(0, Math.min(100, Math.round((curr / cap) * 100)));
+    } else if (
+      parsed.data.water_percent !== undefined &&
+      parsed.data.water_current_m3 === undefined &&
+      pct !== null
+    ) {
+      curr = Math.round((cap * pct) / 100);
+    }
+  }
+
+  const nextStatus =
+    pct !== null && pct < 20 ? "in_use" : "available";
+
+  const updated = await pool.query(
+    `UPDATE resources
+     SET water_capacity_m3 = $1,
+         water_current_m3 = $2,
+         water_percent = $3,
+         status = $4,
+         notes = COALESCE($5, notes),
+         updated_by = $6,
+         updated_at = NOW()
+     WHERE id = $7
+     RETURNING *`,
+    [cap, curr, pct, nextStatus, parsed.data.notes ?? null, user.id, resource.id],
+  );
+
+  const summaryNote = `อัปเดตปริมาณน้ำคงเหลือ: ${curr !== null ? `${Number(curr).toLocaleString()} ลบ.ม.` : ""}${pct !== null ? ` (${pct}%)` : ""}`.trim();
+  await pool.query(
+    `INSERT INTO resource_assignments (resource_id, action, from_district_code, from_subdistrict_code, to_district_code, to_subdistrict_code, note, acted_by)
+     VALUES ($1, 'status_change', $2, $3, $2, $3, $4, $5)`,
+    [
+      resource.id,
+      resource.current_district_code,
+      resource.current_subdistrict_code,
+      summaryNote,
       user.id,
     ],
   );

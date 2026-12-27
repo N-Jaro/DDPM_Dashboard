@@ -3,6 +3,7 @@ import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { DroughtMap, type ResourceHub } from "../components/DroughtMap";
+import { WaterLevelBox } from "../components/WaterLevelBox";
 import {
   IconCheck,
   IconClock,
@@ -53,6 +54,8 @@ export function ResourcesPage() {
   const [newCategory, setNewCategory] = useState<ResourceCategory>("pump");
   const [newKind, setNewKind] = useState("เครื่องสูบน้ำ");
   const [newSpec, setNewSpec] = useState("");
+  const [newCapacityM3, setNewCapacityM3] = useState("");
+  const [newPercent, setNewPercent] = useState("60");
   const [addError, setAddError] = useState("");
 
   const load = useCallback(async () => {
@@ -127,9 +130,19 @@ export function ResourcesPage() {
         owner_name: user?.organization || "สำนักงาน ปภ. จังหวัดขอนแก่น",
         owner_district_code: user?.districtCode,
         owner_subdistrict_code: user?.subdistrictCode,
+        water_capacity_m3:
+          newCategory === "water_source" && newCapacityM3
+            ? Number(newCapacityM3)
+            : null,
+        water_percent:
+          newCategory === "water_source" && newPercent !== ""
+            ? Number(newPercent)
+            : null,
       });
       setNewName("");
       setNewSpec("");
+      setNewCapacityM3("");
+      setNewPercent("60");
       setShowAdd(false);
       load();
     } catch (err) {
@@ -407,6 +420,11 @@ export function ResourcesPage() {
                   </span>
                 </div>
 
+                {/* Water Source Volume Gauge OR Standard Ownership/Location */}
+                {r.category === "water_source" && (
+                  <WaterLevelBox resource={r} onUpdated={load} />
+                )}
+
                 {/* Ownership vs Current Location */}
                 <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-1.5">
                   <div className="flex justify-between gap-2">
@@ -476,7 +494,7 @@ export function ResourcesPage() {
                 )}
               </div>
 
-              {r.can_manage && (
+              {r.can_manage && r.category !== "water_source" && (
                 <div className="space-y-2 border-t border-slate-100 pt-3">
                   {!r.is_borrowed && (
                     <div className="grid grid-cols-3 gap-1.5">
@@ -582,6 +600,38 @@ export function ResourcesPage() {
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
                 />
               </div>
+              {newCategory === "water_source" && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      ความจุทั้งหมด (ลบ.ม.)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={newCapacityM3}
+                      onChange={(e) => setNewCapacityM3(e.target.value)}
+                      placeholder="เช่น 45000"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      น้ำคงเหลือโดยประมาณ (%)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={newPercent}
+                      onChange={(e) => setNewPercent(e.target.value)}
+                      placeholder="0–100"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="mb-1 block text-xs font-medium text-slate-700">
                   รายละเอียด / ความจุ (ไม่บังคับ)

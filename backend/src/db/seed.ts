@@ -80,6 +80,17 @@ export async function runMigrationsAndSeed(): Promise<void> {
     "SELECT COUNT(*)::int AS cnt FROM districts",
   );
   if (distCheck[0].cnt > 0) {
+    // Idempotent backfill for water source volumes on existing DB
+    await pool.query(`
+      UPDATE resources
+      SET water_capacity_m3 = 45000, water_current_m3 = 8100, water_percent = 18
+      WHERE id = 'WS-KK-401508-01' AND water_percent IS NULL
+    `);
+    await pool.query(`
+      UPDATE resources
+      SET water_capacity_m3 = 12000, water_current_m3 = 9600, water_percent = 80
+      WHERE id = 'WS-KK-BANPHAI-01' AND water_percent IS NULL
+    `);
     console.log("[seed] Database already seeded — skipping.");
     return;
   }

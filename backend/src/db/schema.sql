@@ -77,10 +77,17 @@ CREATE TABLE IF NOT EXISTS resources (
   expected_return_at DATE,
   latitude DOUBLE PRECISION NOT NULL,
   longitude DOUBLE PRECISION NOT NULL,
+  water_capacity_m3 DOUBLE PRECISION,
+  water_current_m3 DOUBLE PRECISION,
+  water_percent INTEGER,
   notes TEXT NOT NULL DEFAULT '',
   updated_by INTEGER REFERENCES users(id),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_capacity_m3 DOUBLE PRECISION;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_current_m3 DOUBLE PRECISION;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_percent INTEGER;
 
 CREATE TABLE IF NOT EXISTS resource_assignments (
   id SERIAL PRIMARY KEY,

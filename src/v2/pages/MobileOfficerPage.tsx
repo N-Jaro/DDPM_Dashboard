@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
+import { WaterLevelBox } from "../components/WaterLevelBox";
 import {
   IconAlert,
   IconCheck,
@@ -351,13 +352,24 @@ export function MobileOfficerPage() {
                       </span>
                     </div>
 
+                    {r.category === "water_source" && (
+                      <WaterLevelBox
+                        resource={r}
+                        onUpdated={() => {
+                          load();
+                          flash(`อัปเดตปริมาณน้ำ "${r.name}" แล้ว`);
+                        }}
+                        compact
+                      />
+                    )}
+
                     {r.is_borrowed && (
                       <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
                         ถูกยืมใช้งานโดย: {r.borrowed_by_org}
                       </div>
                     )}
 
-                    {r.can_manage && (
+                    {r.can_manage && r.category !== "water_source" && (
                       <div className="space-y-2">
                         {!r.is_borrowed && (
                           <div className="grid grid-cols-3 gap-1.5">

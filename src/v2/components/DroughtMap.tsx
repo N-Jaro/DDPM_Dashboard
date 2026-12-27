@@ -720,27 +720,46 @@ export function DroughtMap({
         markersRef.current.push(marker);
       }
 
-      // 2. Physical Water Sources (stay at true GPS coordinates)
+      // 2. Physical Water Sources (stay at true GPS coordinates, show % remaining!)
       for (const ws of waterSources) {
         if (!Number.isFinite(ws.latitude) || !Number.isFinite(ws.longitude))
           continue;
-        const meta = RESOURCE_STATUS_META[ws.status];
+        const pct = ws.water_percent;
+        const bg =
+          pct !== null && pct !== undefined
+            ? pct < 20
+              ? "#DC2626"
+              : pct < 50
+                ? "#D97706"
+                : "#0284C7"
+            : "#0284C7";
         const isSel = selectedResourceId === ws.id;
         const el = document.createElement("button");
         el.type = "button";
-        el.title = `${ws.name} (${meta.label}) · ${ws.owner_name}`;
-        el.style.width = isSel ? "28px" : "24px";
-        el.style.height = isSel ? "28px" : "24px";
-        el.style.borderRadius = "9999px";
-        el.style.backgroundColor = "#0284C7";
-        el.style.color = "#FFFFFF";
-        el.style.display = "flex";
+        const volText =
+          ws.water_current_m3 !== null && ws.water_current_m3 !== undefined
+            ? `เหลือ ${Number(ws.water_current_m3).toLocaleString()} ลบ.ม.${pct !== null && pct !== undefined ? ` (${pct}%)` : ""}`
+            : pct !== null && pct !== undefined
+              ? `เหลือ ${pct}%`
+              : RESOURCE_STATUS_META[ws.status].label;
+        el.title = `${ws.name} — ${volText} · ${ws.owner_name}`;
+        el.style.display = "inline-flex";
         el.style.alignItems = "center";
-        el.style.justifyContent = "center";
+        el.style.gap = "3px";
+        el.style.padding = pct !== null && pct !== undefined ? "3px 7px" : "5px";
+        el.style.borderRadius = "9999px";
+        el.style.backgroundColor = bg;
+        el.style.color = "#FFFFFF";
+        el.style.fontSize = "11px";
+        el.style.fontWeight = "600";
         el.style.border = isSel ? "2.5px solid #0F2942" : "2px solid #FFFFFF";
         el.style.boxShadow = "0 2px 6px rgba(15,23,42,0.3)";
         el.style.cursor = "pointer";
-        el.innerHTML = DROPLET_SVG;
+        el.style.whiteSpace = "nowrap";
+        el.innerHTML =
+          pct !== null && pct !== undefined
+            ? `${DROPLET_SVG}<span>${pct}%</span>`
+            : DROPLET_SVG;
 
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();

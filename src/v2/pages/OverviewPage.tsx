@@ -4,6 +4,7 @@ import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap, type ResourceHub } from "../components/DroughtMap";
+import { WaterLevelBox } from "../components/WaterLevelBox";
 import {
   IconAlert,
   IconCheck,
@@ -588,6 +589,17 @@ export function OverviewPage() {
                       </h3>
                     </div>
 
+                    {selectedResource.category === "water_source" && (
+                      <WaterLevelBox
+                        resource={selectedResource}
+                        onUpdated={() => {
+                          flash("อัปเดตปริมาณน้ำคงเหลือแล้ว");
+                          loadAll();
+                        }}
+                        compact
+                      />
+                    )}
+
                     <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
                       <div className="flex justify-between gap-2">
                         <span className="text-slate-500">สังกัดเจ้าของ</span>
@@ -629,6 +641,7 @@ export function OverviewPage() {
                     )}
 
                     {selectedResource.can_manage &&
+                      selectedResource.category !== "water_source" &&
                       (selectedResource.is_borrowed ? (
                         <button
                           type="button"
