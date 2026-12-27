@@ -686,60 +686,90 @@ export function OverviewPage() {
                 </p>
               </div>
 
-              <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+              <div className="min-h-0 flex-1 overflow-y-auto p-2.5 space-y-2">
                 {activeIssues.length === 0 ? (
                   <div className="p-8 text-center text-sm text-emerald-700">
                     ไม่มีจุดภัยแล้งค้างดำเนินการในเขตนี้
                   </div>
                 ) : (
-                  activeIssues.map((iss) => (
-                    <button
-                      key={iss.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedResource(null);
-                        setSelectedHub(null);
-                        setSelectedIssue(iss);
-                      }}
-                      className="w-full px-3.5 py-2.5 text-left transition hover:bg-slate-50"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-slate-900 truncate">
-                          {iss.village_name
-                            ? `${iss.village_name} · ${iss.subdistrict_name} อ.${iss.district_name}`
-                            : `${iss.subdistrict_name} อ.${iss.district_name}`}
-                        </span>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            iss.water_days_remaining < 7
-                              ? "bg-red-50 text-red-700 ring-1 ring-red-200"
-                              : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-                          }`}
+                  activeIssues.map((iss) => {
+                    const isCritical = iss.water_days_remaining < 7;
+                    const isUrgent =
+                      !isCritical && iss.water_days_remaining <= 15;
+                    const cardTone = isCritical
+                      ? "border-red-200/80 border-l-red-600 bg-red-50/70 hover:bg-red-50"
+                      : isUrgent
+                        ? "border-amber-200/80 border-l-amber-500 bg-amber-50/70 hover:bg-amber-50"
+                        : "border-sky-200/80 border-l-sky-500 bg-sky-50/60 hover:bg-sky-50";
+                    const dayBoxTone = isCritical
+                      ? "bg-red-600 text-white"
+                      : isUrgent
+                        ? "bg-amber-500 text-white"
+                        : "bg-sky-600 text-white";
+
+                    return (
+                      <button
+                        key={iss.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedResource(null);
+                          setSelectedHub(null);
+                          setSelectedIssue(iss);
+                        }}
+                        className={`flex w-full items-center gap-3 rounded-xl border border-l-4 p-2.5 text-left transition ${cardTone}`}
+                      >
+                        {/* Prominent Water Days Left Block */}
+                        <div
+                          className={`flex h-12 w-14 shrink-0 flex-col items-center justify-center rounded-lg shadow-xs ${dayBoxTone}`}
                         >
-                          เหลือ {iss.water_days_remaining} วัน
-                        </span>
-                      </div>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                        <span className="truncate">
-                          {iss.affected_households} คร. · {iss.affected_people} คน ·{" "}
-                          <span className="text-red-600 font-medium">
-                            เปราะบาง {iss.fragile_population}
+                          <span className="text-xl font-bold leading-none tabular-nums">
+                            {iss.water_days_remaining}
                           </span>
-                        </span>
-                        <span
-                          className={`shrink-0 text-[10px] font-medium ${
-                            iss.status === "in_progress"
-                              ? "text-amber-700"
-                              : "text-red-600"
-                          }`}
-                        >
-                          {iss.status === "in_progress"
-                            ? "กำลังช่วย"
-                            : "รอช่วยเหลือ"}
-                        </span>
-                      </div>
-                    </button>
-                  ))
+                          <span className="mt-0.5 text-[10px] font-medium opacity-95">
+                            วัน
+                          </span>
+                        </div>
+
+                        {/* Location + Prominent Impact Numbers */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="text-xs font-semibold text-slate-900 truncate">
+                              {iss.village_name
+                                ? `${iss.village_name} · ${iss.subdistrict_name}`
+                                : `${iss.subdistrict_name} อ.${iss.district_name}`}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                iss.status === "in_progress"
+                                  ? "bg-white/90 text-amber-800 ring-1 ring-amber-200"
+                                  : "bg-white/90 text-red-700 ring-1 ring-red-200"
+                              }`}
+                            >
+                              {iss.status === "in_progress"
+                                ? "กำลังช่วย"
+                                : "รอช่วยเหลือ"}
+                            </span>
+                          </div>
+
+                          <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                            <span className="text-sm font-bold tabular-nums text-slate-900">
+                              {iss.affected_people.toLocaleString()}{" "}
+                              <span className="text-[11px] font-medium text-slate-600">
+                                คน
+                              </span>
+                            </span>
+                            <span className="text-sm font-bold tabular-nums text-red-700">
+                              เปราะบาง {iss.fragile_population}
+                            </span>
+                            <span className="text-[11px] text-slate-500">
+                              ({iss.affected_households} คร.
+                              {iss.village_name ? ` · อ.${iss.district_name}` : ""})
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })
                 )}
               </div>
             </>
