@@ -586,6 +586,13 @@ export function ResourcesPage() {
                         : ""}
                     </div>
                   )}
+                  {!r.is_borrowed &&
+                    r.status === "in_use" &&
+                    r.borrowed_issue_title && (
+                      <div className="mt-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-sky-900 font-medium">
+                        กำลังปฏิบัติงานในพื้นที่: {r.borrowed_issue_title}
+                      </div>
+                    )}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -670,6 +677,16 @@ export function ResourcesPage() {
                       <IconCheck size={14} />
                       <span>ส่งคืนต้นสังกัด ({r.owner_name})</span>
                     </button>
+                  ) : r.status === "in_use" && r.borrowed_issue_id ? (
+                    <button
+                      type="button"
+                      disabled={busyId === r.id}
+                      onClick={() => handleReturn(r)}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <IconCheck size={14} />
+                      <span>เสร็จภารกิจ / กลับพร้อมใช้</span>
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -677,7 +694,7 @@ export function ResourcesPage() {
                       className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 py-2.5 text-xs font-medium text-amber-900 hover:bg-amber-100"
                     >
                       <IconSwap size={14} />
-                      <span>ส่งไปช่วยพื้นที่อื่น / ให้ยืมใช้งาน</span>
+                      <span>ส่งช่วยพื้นที่ / ให้ยืมใช้งาน</span>
                     </button>
                   )}
                 </div>

@@ -81,7 +81,11 @@ export function MobileOfficerPage() {
     try {
       await api.returnResource(r.id);
       await load();
-      flash(`ส่งคืน "${r.name}" กลับต้นสังกัดแล้ว`);
+      flash(
+        r.is_borrowed
+          ? `ส่งคืน "${r.name}" กลับต้นสังกัดแล้ว`
+          : `"${r.name}" เสร็จภารกิจ กลับพร้อมใช้แล้ว`,
+      );
     } finally {
       setBusyId(null);
     }
@@ -368,6 +372,13 @@ export function MobileOfficerPage() {
                         ถูกยืมใช้งานโดย: {r.borrowed_by_org}
                       </div>
                     )}
+                    {!r.is_borrowed &&
+                      r.status === "in_use" &&
+                      r.borrowed_issue_title && (
+                        <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-900">
+                          กำลังปฏิบัติงานในพื้นที่: {r.borrowed_issue_title}
+                        </div>
+                      )}
 
                     {r.can_manage && r.category !== "water_source" && (
                       <div className="space-y-2">
@@ -407,6 +418,16 @@ export function MobileOfficerPage() {
                             <IconCheck size={14} />
                             <span>ส่งคืนต้นสังกัดแล้ว</span>
                           </button>
+                        ) : r.status === "in_use" && r.borrowed_issue_id ? (
+                          <button
+                            type="button"
+                            disabled={busyId === r.id}
+                            onClick={() => handleReturn(r)}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white"
+                          >
+                            <IconCheck size={14} />
+                            <span>เสร็จภารกิจ / กลับพร้อมใช้</span>
+                          </button>
                         ) : (
                           <button
                             type="button"
@@ -414,7 +435,7 @@ export function MobileOfficerPage() {
                             className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 py-2.5 text-xs font-medium text-amber-900"
                           >
                             <IconSwap size={14} />
-                            <span>ส่งไปช่วยพื้นที่อื่น / ให้ยืม</span>
+                            <span>ส่งช่วยพื้นที่ / ให้ยืม</span>
                           </button>
                         )}
                       </div>

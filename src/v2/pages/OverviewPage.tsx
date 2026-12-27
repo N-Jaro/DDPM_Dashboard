@@ -139,7 +139,11 @@ export function OverviewPage() {
 
   const handleReturnResource = async (res: ResourceRecord) => {
     await api.returnResource(res.id);
-    flash(`ส่งคืน "${res.name}" กลับต้นสังกัดเรียบร้อย`);
+    flash(
+      res.is_borrowed
+        ? `ส่งคืน "${res.name}" กลับต้นสังกัดเรียบร้อย`
+        : `"${res.name}" เสร็จภารกิจ กลับสู่สถานะพร้อมใช้แล้ว`,
+    );
     loadAll();
   };
 
@@ -620,6 +624,14 @@ export function OverviewPage() {
                           ถูกยืมใช้งานโดย: {selectedResource.borrowed_by_org}
                         </div>
                       )}
+                      {!selectedResource.is_borrowed &&
+                        selectedResource.status === "in_use" &&
+                        selectedResource.borrowed_issue_title && (
+                          <div className="pt-1 text-sky-800 font-medium">
+                            กำลังปฏิบัติงานในพื้นที่:{" "}
+                            {selectedResource.borrowed_issue_title}
+                          </div>
+                        )}
                     </div>
 
                     {selectedResource.owner_contact_phone && (
@@ -655,6 +667,16 @@ export function OverviewPage() {
                             ส่งคืนต้นสังกัด ({selectedResource.owner_name})
                           </span>
                         </button>
+                      ) : selectedResource.status === "in_use" &&
+                        selectedResource.borrowed_issue_id ? (
+                        <button
+                          type="button"
+                          onClick={() => handleReturnResource(selectedResource)}
+                          className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white hover:bg-emerald-700"
+                        >
+                          <IconCheck size={15} />
+                          <span>เสร็จภารกิจ / กลับพร้อมใช้</span>
+                        </button>
                       ) : (
                         <button
                           type="button"
@@ -664,7 +686,7 @@ export function OverviewPage() {
                           className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2.5 text-xs font-medium text-white hover:bg-amber-700"
                         >
                           <IconSwap size={15} />
-                          <span>ส่งไปช่วยพื้นที่อื่น / ให้ยืม</span>
+                          <span>ส่งช่วยพื้นที่ / ให้ยืม</span>
                         </button>
                       ))}
                   </>

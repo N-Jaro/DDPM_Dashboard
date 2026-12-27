@@ -53,11 +53,39 @@ const statusSchema = z.object({
 const borrowSchema = z.object({
   target_district_code: z.string().min(1),
   target_subdistrict_code: z.string().nullable().optional(),
-  borrowed_by_org: z.string().min(2),
+  borrowed_by_org: z.string().optional().default(""),
   issue_id: z.number().int().positive().nullable().optional(),
   expected_return_at: z.string().nullable().optional(),
   note: z.string().optional().default(""),
 });
+
+function isWithinOwnerBoundary(
+  resource: {
+    owner_level: string;
+    owner_district_code: string | null;
+    owner_subdistrict_code: string | null;
+  },
+  targetDistrictCode: string,
+  targetSubdistrictCode: string | null | undefined,
+): boolean {
+  // DEMO QUESTION (confirm with DDPM officer):
+  // Province-level resources dispatched to an Amphoe/Tambon currently count as "borrowed".
+  if (resource.owner_level === "province") return false;
+  if (resource.owner_level === "amphoe") {
+    return Boolean(
+      resource.owner_district_code &&
+        targetDistrictCode === resource.owner_district_code,
+    );
+  }
+  if (resource.owner_level === "tambon") {
+    return Boolean(
+      resource.owner_subdistrict_code &&
+        targetSubdistrictCode &&
+        targetSubdistrictCode === resource.owner_subdistrict_code,
+    );
+  }
+  return false;
+}
 
 resourcesRouter.get("/", requireAuth, async (req, res) => {
   const user = req.user!;
@@ -285,12 +313,26 @@ resourcesRouter.patch("/:id/status", requireAuth, async (req, res) => {
   const nextNotes =
     parsed.data.notes !== undefined ? parsed.data.notes : resource.notes;
 
-  const updated = await pool.query(
-    `UPDATE resources
-     SET status = $1, notes = $2, updated_by = $3, updated_at = NOW()
-     WHERE id = $4 RETURNING *`,
-    [nextStatus, nextNotes, user.id, resource.id],
-  );
+  const updated =
+    nextStatus === "available" && !resource.is_borrowed && resource.borrowed_issue_id
+      ? await pool.query(
+          `UPDATE resources
+           SET status = $1,
+               borrowed_issue_id = NULL,
+               current_district_code = owner_district_code,
+               current_subdistrict_code = owner_subdistrict_code,
+               notes = $2,
+               updated_by = $3,
+               updated_at = NOW()
+           WHERE id = $4 RETURNING *`,
+          [nextStatus, nextNotes, user.id, resource.id],
+        )
+      : await pool.query(
+          `UPDATE resources
+           SET status = $1, notes = $2, updated_by = $3, updated_at = NOW()
+           WHERE id = $4 RETURNING *`,
+          [nextStatus, nextNotes, user.id, resource.id],
+        );
 
   await pool.query(
     `INSERT INTO resource_assignments (resource_id, action, from_district_code, from_subdistrict_code, to_district_code, to_subdistrict_code, note, acted_by)
@@ -427,9 +469,15 @@ resourcesRouter.post("/:id/borrow", requireAuth, async (req, res) => {
   }
 
   const d = parsed.data;
+  const sameBoundary = isWithinOwnerBoundary(
+    resource,
+    d.target_district_code,
+    d.target_subdistrict_code,
+  );
+
   let lat = resource.latitude;
   let lng = resource.longitude;
-  let locLabel = d.borrowed_by_org;
+  let locLabel = d.borrowed_by_org?.trim() || resource.owner_name;
 
   if (d.target_subdistrict_code) {
     const subRes = await pool.query(
@@ -475,41 +523,52 @@ resourcesRouter.post("/:id/borrow", requireAuth, async (req, res) => {
          VALUES ($1, 'in_progress', $2, $3)`,
         [
           d.issue_id,
-          `ส่งทรัพยากร "${resource.name}" (สังกัด ${resource.owner_name}) เข้าช่วยเหลือ`,
+          sameBoundary
+            ? `ส่งทรัพยากรในสังกัด "${resource.name}" (${resource.owner_name}) เข้าช่วยเหลือ`
+            : `ยืมทรัพยากร "${resource.name}" (สังกัด ${resource.owner_name}) เข้าช่วยเหลือ`,
           user.id,
         ],
       );
     }
   }
 
+  const borrowerOrg = sameBoundary
+    ? null
+    : d.borrowed_by_org?.trim() || locLabel;
+
   const updated = await pool.query(
     `UPDATE resources
-     SET status = 'borrowed',
-         is_borrowed = TRUE,
-         current_district_code = $1,
-         current_subdistrict_code = $2,
-         current_location_label = $3,
-         borrowed_by_org = $4,
-         borrowed_issue_id = $5,
-         borrowed_at = NOW(),
-         expected_return_at = $6,
-         latitude = $7,
-         longitude = $8,
-         notes = $9,
-         updated_by = $10,
+     SET status = $1,
+         is_borrowed = $2,
+         current_district_code = $3,
+         current_subdistrict_code = $4,
+         current_location_label = $5,
+         borrowed_by_org = $6,
+         borrowed_issue_id = $7,
+         borrowed_at = CASE WHEN $2 THEN NOW() ELSE NULL END,
+         expected_return_at = $8,
+         latitude = $9,
+         longitude = $10,
+         notes = $11,
+         updated_by = $12,
          updated_at = NOW()
-     WHERE id = $11
+     WHERE id = $13
      RETURNING *`,
     [
+      sameBoundary ? "in_use" : "borrowed",
+      !sameBoundary,
       d.target_district_code,
       d.target_subdistrict_code || null,
       locLabel,
-      d.borrowed_by_org,
+      borrowerOrg,
       d.issue_id || null,
-      d.expected_return_at || null,
+      sameBoundary ? null : d.expected_return_at || null,
       lat,
       lng,
-      d.note || `ให้ยืมใช้งานที่ ${locLabel}`,
+      d.note ||
+        (sameBoundary
+          ? `กำลังปฏิบัติงานในพื้นที่ ${locLabel}`
+          : `ให้ยืมใช้งานที่ ${locLabel}`),
       user.id,
       resource.id,
     ],
@@ -521,21 +580,28 @@ resourcesRouter.post("/:id/borrow", requireAuth, async (req, res) => {
       from_district_code, from_subdistrict_code,
       to_district_code, to_subdistrict_code,
       borrowed_by_org, note, acted_by
-    ) VALUES ($1,$2,'borrow',$3,$4,$5,$6,$7,$8,$9)`,
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [
       resource.id,
       d.issue_id || null,
+      sameBoundary ? "assign" : "borrow",
       resource.current_district_code,
       resource.current_subdistrict_code,
       d.target_district_code,
       d.target_subdistrict_code || null,
-      d.borrowed_by_org,
-      d.note || `ยืมไปช่วยพื้นที่ ${locLabel}`,
+      borrowerOrg,
+      d.note ||
+        (sameBoundary
+          ? `ส่งลงพื้นที่ในเขตสังกัด ${locLabel}`
+          : `ยืมไปช่วยพื้นที่ ${locLabel}`),
       user.id,
     ],
   );
 
-  res.json({ resource: updated.rows[0] });
+  res.json({
+    resource: updated.rows[0],
+    mode: sameBoundary ? "dispatch" : "borrow",
+  });
 });
 
 resourcesRouter.post("/:id/return", requireAuth, async (req, res) => {
@@ -584,6 +650,7 @@ resourcesRouter.post("/:id/return", requireAuth, async (req, res) => {
     }
   }
 
+  const wasBorrowed = Boolean(resource.is_borrowed);
   const updated = await pool.query(
     `UPDATE resources
      SET status = 'available',
@@ -597,12 +664,21 @@ resourcesRouter.post("/:id/return", requireAuth, async (req, res) => {
          expected_return_at = NULL,
          latitude = $2,
          longitude = $3,
-         notes = 'ส่งคืนต้นสังกัดเรียบร้อย พร้อมใช้งาน',
-         updated_by = $4,
+         notes = $4,
+         updated_by = $5,
          updated_at = NOW()
-     WHERE id = $5
+     WHERE id = $6
      RETURNING *`,
-    [homeLabel, lat, lng, user.id, resource.id],
+    [
+      homeLabel,
+      lat,
+      lng,
+      wasBorrowed
+        ? "ส่งคืนต้นสังกัดเรียบร้อย พร้อมใช้งาน"
+        : "เสร็จภารกิจในพื้นที่ กลับสู่สถานะพร้อมใช้งาน",
+      user.id,
+      resource.id,
+    ],
   );
 
   await pool.query(
@@ -618,7 +694,9 @@ resourcesRouter.post("/:id/return", requireAuth, async (req, res) => {
       resource.current_subdistrict_code,
       resource.owner_district_code,
       resource.owner_subdistrict_code,
-      `ส่งคืนต้นสังกัด ${resource.owner_name}`,
+      wasBorrowed
+        ? `ส่งคืนต้นสังกัด ${resource.owner_name}`
+        : `เสร็จภารกิจ กลับฐาน ${resource.owner_name}`,
       user.id,
     ],
   );

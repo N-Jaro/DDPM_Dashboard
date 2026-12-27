@@ -33,7 +33,9 @@ export function BorrowResourceModal({
   const [targetDistrictCode, setTargetDistrictCode] = useState(
     resource.owner_district_code || "",
   );
-  const [targetSubdistrictCode, setTargetSubdistrictCode] = useState("");
+  const [targetSubdistrictCode, setTargetSubdistrictCode] = useState(
+    resource.owner_subdistrict_code || "",
+  );
   const [borrowedByOrg, setBorrowedByOrg] = useState("");
   const [expectedReturnAt, setExpectedReturnAt] = useState("");
   const [note, setNote] = useState("");
@@ -63,15 +65,32 @@ export function BorrowResourceModal({
     if (hit) {
       setTargetDistrictCode(hit.district_code);
       setTargetSubdistrictCode(hit.subdistrict_code);
-      setBorrowedByOrg(`อบต.${hit.subdistrict_name.replace(/^ต\./, "")} อ.${hit.district_name}`);
+      setBorrowedByOrg(
+        `อบต.${hit.subdistrict_name.replace(/^ต\./, "")} อ.${hit.district_name}`,
+      );
     }
   }, [issueId]);
+
+  const isProvinceOwned = resource.owner_level === "province";
+  const isSameBoundary =
+    !isProvinceOwned &&
+    ((resource.owner_level === "amphoe" &&
+      Boolean(resource.owner_district_code) &&
+      targetDistrictCode === resource.owner_district_code) ||
+      (resource.owner_level === "tambon" &&
+        Boolean(resource.owner_subdistrict_code) &&
+        Boolean(targetSubdistrictCode) &&
+        targetSubdistrictCode === resource.owner_subdistrict_code));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!targetDistrictCode || !borrowedByOrg.trim()) {
-      setError("กรุณาเลือกอำเภอปลายทางและระบุหน่วยงานที่ขอยืม");
+    if (!targetDistrictCode) {
+      setError("กรุณาเลือกอำเภอปลายทาง");
+      return;
+    }
+    if (!isSameBoundary && !borrowedByOrg.trim()) {
+      setError("กรุณาระบุหน่วยงานที่ขอยืม");
       return;
     }
     setSubmitting(true);
@@ -79,15 +98,23 @@ export function BorrowResourceModal({
       await api.borrowResource(resource.id, {
         target_district_code: targetDistrictCode,
         target_subdistrict_code: targetSubdistrictCode || null,
-        borrowed_by_org: borrowedByOrg.trim(),
+        borrowed_by_org: isSameBoundary
+          ? resource.owner_name
+          : borrowedByOrg.trim(),
         issue_id: issueId ? Number(issueId) : null,
-        expected_return_at: expectedReturnAt || null,
+        expected_return_at: isSameBoundary ? null : expectedReturnAt || null,
         note: note.trim(),
       });
       onSuccess();
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "บันทึกการให้ยืมไม่สำเร็จ");
+      setError(
+        err instanceof Error
+          ? err.message
+          : isSameBoundary
+            ? "บันทึกการส่งลงพื้นที่ไม่สำเร็จ"
+            : "บันทึกการให้ยืมไม่สำเร็จ",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +126,9 @@ export function BorrowResourceModal({
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              ส่งไปช่วยพื้นที่อื่น / ให้ยืมทรัพยากร
+              {isSameBoundary
+                ? "ส่งทรัพยากรลงพื้นที่ (ในเขตสังกัด)"
+                : "ส่งไปช่วยพื้นที่อื่น / ให้ยืมทรัพยากร"}
             </h2>
             <p className="text-sm text-slate-500">{resource.name}</p>
           </div>
@@ -114,13 +143,42 @@ export function BorrowResourceModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          {/* Ownership Reminder */}
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            <strong>สังกัดเจ้าของเดิม (ไม่เปลี่ยนมือ):</strong> {resource.owner_name}
-            <div className="text-xs text-amber-800 mt-0.5">
-              เมื่อส่งไปใช้งานในพื้นที่อื่น ระบบจะแสดงสถานะ "ถูกยืมไปช่วยพื้นที่อื่น" และสามารถกดส่งคืนต้นสังกัดได้ใน 1 คลิก
+          {/* Ownership / Dispatch Mode Banner */}
+          {isSameBoundary ? (
+            <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+              <strong>ปฏิบัติงานในเขตสังกัดตนเอง:</strong> {resource.owner_name}
+              <div className="text-xs text-sky-800 mt-0.5">
+                พื้นที่ปลายทางอยู่ในเขตความรับผิดชอบของท่าน ระบบจะแสดงสถานะ{" "}
+                <strong>"กำลังใช้งาน"</strong> (ไม่นับเป็นการยืมข้ามพื้นที่)
+                และกดเสร็จภารกิจเพื่อกลับพร้อมใช้ได้ใน 1 คลิก
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <strong>สังกัดเจ้าของเดิม (ไม่เปลี่ยนมือ):</strong>{" "}
+                {resource.owner_name}
+                <div className="text-xs text-amber-800 mt-0.5">
+                  เมื่อส่งไปใช้งานข้ามพื้นที่ ระบบจะแสดงสถานะ
+                  "ถูกยืมไปช่วยพื้นที่อื่น" และสามารถกดส่งคืนต้นสังกัดได้ใน 1
+                  คลิก
+                </div>
+              </div>
+
+              {isProvinceOwned && (
+                <div className="rounded-xl border border-dashed border-indigo-300 bg-indigo-50/80 px-3.5 py-2.5 text-xs text-indigo-950">
+                  <span className="inline-block rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white mr-1.5">
+                    DEMO NOTE
+                  </span>
+                  <strong>ถามเจ้าหน้าที่ ปภ.:</strong>{" "}
+                  ทรัพยากรระดับจังหวัดที่ส่งช่วยอำเภอ/ตำบล
+                  ปัจจุบันตั้งค่าให้นับเป็น <strong>"ถูกยืมข้ามพื้นที่"</strong>{" "}
+                  — ยืนยันหน้างานว่าควรนับเป็น "ยืม" หรือ
+                  "ส่งปฏิบัติงานในจังหวัด"
+                </div>
+              )}
+            </div>
+          )}
 
           {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
@@ -138,11 +196,13 @@ export function BorrowResourceModal({
                 onChange={(e) => setIssueId(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900"
               >
-                <option value="">— ไม่เชื่อมโยง / เลือกพื้นที่ปลายทางเอง —</option>
+                <option value="">
+                  — ไม่เชื่อมโยง / เลือกพื้นที่ปลายทางเอง —
+                </option>
                 {activeIssues.map((iss) => (
                   <option key={iss.id} value={iss.id}>
-                    [น้ำเหลือ {iss.water_days_remaining} วัน] {iss.subdistrict_name} อ.
-                    {iss.district_name} — {iss.title}
+                    [น้ำเหลือ {iss.water_days_remaining} วัน]{" "}
+                    {iss.subdistrict_name} อ.{iss.district_name} — {iss.title}
                   </option>
                 ))}
               </select>
@@ -188,32 +248,36 @@ export function BorrowResourceModal({
             </div>
           </div>
 
-          <div>
-            <label className="mb-1 block text-sm font-semibold text-slate-700">
-              หน่วยงาน / ผู้รับยืมไปใช้งาน
-            </label>
-            <input
-              type="text"
-              required
-              value={borrowedByOrg}
-              onChange={(e) => setBorrowedByOrg(e.target.value)}
-              placeholder="เช่น อบต.ดงเค็ง อ.หนองสองห้อง"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          {!isSameBoundary && (
             <div>
               <label className="mb-1 block text-sm font-semibold text-slate-700">
-                กำหนดส่งคืน (ไม่บังคับ)
+                หน่วยงาน / ผู้รับยืมไปใช้งาน
               </label>
               <input
-                type="date"
-                value={expectedReturnAt}
-                onChange={(e) => setExpectedReturnAt(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                type="text"
+                required
+                value={borrowedByOrg}
+                onChange={(e) => setBorrowedByOrg(e.target.value)}
+                placeholder="เช่น อบต.ดงเค็ง อ.หนองสองห้อง"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
               />
             </div>
+          )}
+
+          <div className={isSameBoundary ? "" : "grid grid-cols-2 gap-3"}>
+            {!isSameBoundary && (
+              <div>
+                <label className="mb-1 block text-sm font-semibold text-slate-700">
+                  กำหนดส่งคืน (ไม่บังคับ)
+                </label>
+                <input
+                  type="date"
+                  value={expectedReturnAt}
+                  onChange={(e) => setExpectedReturnAt(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                />
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-sm font-semibold text-slate-700">
                 หมายเหตุสั้นๆ
@@ -223,7 +287,7 @@ export function BorrowResourceModal({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="เช่น ช่วยเติมน้ำประปาหมู่บ้าน"
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
               />
             </div>
           </div>
@@ -239,9 +303,17 @@ export function BorrowResourceModal({
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-amber-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+              className={`rounded-xl px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50 ${
+                isSameBoundary
+                  ? "bg-[#0F2942] hover:bg-[#173a5c]"
+                  : "bg-amber-600 hover:bg-amber-700"
+              }`}
             >
-              {submitting ? "กำลังบันทึก..." : "ยืนยันส่งไปช่วย / ให้ยืม"}
+              {submitting
+                ? "กำลังบันทึก..."
+                : isSameBoundary
+                  ? "ยืนยันส่งลงพื้นที่"
+                  : "ยืนยันส่งไปช่วย / ให้ยืม"}
             </button>
           </div>
         </form>
