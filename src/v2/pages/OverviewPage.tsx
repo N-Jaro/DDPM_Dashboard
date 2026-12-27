@@ -733,9 +733,18 @@ export function OverviewPage() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-medium text-slate-900 truncate">
-                          {iss.subdistrict_name} อ.{iss.district_name}
-                        </span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-slate-900 truncate">
+                            {iss.village_name
+                              ? `${iss.village_name} · ${iss.subdistrict_name}`
+                              : `${iss.subdistrict_name} อ.${iss.district_name}`}
+                          </div>
+                          {iss.village_name && (
+                            <div className="text-[11px] text-slate-400 truncate">
+                              อ.{iss.district_name}
+                            </div>
+                          )}
+                        </div>
                         <span
                           className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                             iss.water_days_remaining < 7

@@ -137,6 +137,7 @@ export function DroughtMap({
   const boundariesRef = useRef<BoundaryCollection | null>(null);
   const [boundariesLoaded, setBoundariesLoaded] = useState(false);
   const [hoverArea, setHoverArea] = useState<string>("");
+  const [mapZoom, setMapZoom] = useState<number>(KHON_KAEN_ZOOM);
 
   // Build exact boundary centroid lookup (subdistrictCode -> [lng,lat], districtCode -> [lng,lat])
   const centroids = useMemo(() => {
@@ -295,6 +296,10 @@ export function DroughtMap({
       new maplibregl.NavigationControl({ showCompass: false }),
       "top-right",
     );
+
+    map.on("zoomend", () => {
+      setMapZoom(map.getZoom());
+    });
 
     map.on("load", async () => {
       mapReadyRef.current = true;
@@ -698,11 +703,20 @@ export function DroughtMap({
       }
     }
 
-    // 3. Drought Issue Pills
+    // 3. Zoom-Aware Mooban / Tambon Drought Issue Pins
+    // Province zoom (< 10.2): group 2+ issues in the same Tambon into 1 Tambon summary pill (click zooms in!)
+    // Tambon/Amphoe zoom (>= 10.2): show every individual Mooban pin at its true village GPS
     if (showIssues) {
+      const bySub = new Map<string, DroughtIssue[]>();
       for (const issue of issues) {
         if (!Number.isFinite(issue.latitude) || !Number.isFinite(issue.longitude))
           continue;
+        const list = bySub.get(issue.subdistrict_code) || [];
+        list.push(issue);
+        bySub.set(issue.subdistrict_code, list);
+      }
+
+      const renderSingleIssue = (issue: DroughtIssue, lng: number, lat: number) => {
         const isResolved = issue.status === "resolved";
         const bg = isResolved
           ? "#059669"
@@ -713,9 +727,12 @@ export function DroughtMap({
               : "#0284C7";
 
         const isSelected = selectedIssueId === issue.id;
+        const mooMatch = issue.village_name.match(/(?:หมู่|ม\.?)\s*\d+/);
+        const shortPrefix = mapZoom >= 10.2 && mooMatch ? `${mooMatch[0]} · ` : "";
+
         const el = document.createElement("button");
         el.type = "button";
-        el.title = `${issue.subdistrict_name} อ.${issue.district_name} — น้ำเหลือ ${issue.water_days_remaining} วัน`;
+        el.title = `${issue.village_name ? issue.village_name + " · " : ""}${issue.subdistrict_name} อ.${issue.district_name} — น้ำเหลือ ${issue.water_days_remaining} วัน`;
         el.style.padding = "5px 11px";
         el.style.borderRadius = "9999px";
         el.style.backgroundColor = bg;
@@ -732,7 +749,7 @@ export function DroughtMap({
         el.style.whiteSpace = "nowrap";
         el.textContent = isResolved
           ? "แก้ไขแล้ว"
-          : `เหลือ ${issue.water_days_remaining} วัน`;
+          : `${shortPrefix}เหลือ ${issue.water_days_remaining} วัน`;
 
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -740,9 +757,65 @@ export function DroughtMap({
         });
 
         const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([issue.longitude, issue.latitude])
+          .setLngLat([lng, lat])
           .addTo(map);
         markersRef.current.push(marker);
+      };
+
+      for (const [subCode, list] of bySub.entries()) {
+        if (list.length >= 2 && mapZoom < 10.2) {
+          // Cluster multiple Mooban issues into 1 clean Tambon pill at province zoom
+          const minDays = Math.min(...list.map((i) => i.water_days_remaining));
+          const bg =
+            minDays < 7 ? "#DC2626" : minDays <= 15 ? "#D97706" : "#0284C7";
+          const center = centroids.subCenters.get(subCode);
+          const avgLng =
+            center?.lng ??
+            list.reduce((s, i) => s + i.longitude, 0) / list.length;
+          const avgLat =
+            center?.lat ??
+            list.reduce((s, i) => s + i.latitude, 0) / list.length;
+
+          const el = document.createElement("button");
+          el.type = "button";
+          el.title = `${list[0].subdistrict_name} อ.${list[0].district_name} — ${list.length} หมู่บ้าน (คลิกเพื่อซูมดูรายหมู่บ้าน)`;
+          el.style.padding = "5px 11px";
+          el.style.borderRadius = "9999px";
+          el.style.backgroundColor = bg;
+          el.style.color = "#FFFFFF";
+          el.style.fontWeight = "600";
+          el.style.fontSize = "12px";
+          el.style.border = "2px solid #FFFFFF";
+          el.style.boxShadow =
+            "0 0 0 3px rgba(220,38,38,0.22), 0 3px 10px rgba(15,23,42,0.35)";
+          el.style.cursor = "pointer";
+          el.style.whiteSpace = "nowrap";
+          el.textContent = `${list.length} หมู่บ้าน · ต่ำสุด ${minDays} วัน`;
+
+          el.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            map.flyTo({ center: [avgLng, avgLat], zoom: 11.6, duration: 550 });
+          });
+
+          const marker = new maplibregl.Marker({ element: el })
+            .setLngLat([avgLng, avgLat])
+            .addTo(map);
+          markersRef.current.push(marker);
+        } else {
+          // Render individual Mooban pins (with tiny offset only if two issues share exact coords)
+          const seen = new Map<string, number>();
+          for (const issue of list) {
+            const cKey = `${issue.latitude.toFixed(4)},${issue.longitude.toFixed(4)}`;
+            const dup = seen.get(cKey) || 0;
+            seen.set(cKey, dup + 1);
+            const offset = dup === 0 ? 0 : 0.003 * dup;
+            renderSingleIssue(
+              issue,
+              issue.longitude + offset,
+              issue.latitude + offset * 0.6,
+            );
+          }
+        }
       }
     }
   }, [
@@ -754,6 +827,8 @@ export function DroughtMap({
     selectedIssueId,
     selectedResourceId,
     selectedHubKey,
+    mapZoom,
+    centroids,
     onSelectIssue,
     onSelectResource,
     onSelectHub,

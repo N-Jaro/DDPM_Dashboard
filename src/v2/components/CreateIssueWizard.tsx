@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
-import type { DistrictItem, SubdistrictItem } from "../types";
+import type { DistrictItem, SubdistrictItem, VillageItem } from "../types";
 import { compressImageToDataUrl } from "../utils/geo";
 import { IconCamera, IconCheck, IconMapPin, IconX } from "./Icons";
 
@@ -20,6 +20,8 @@ export function CreateIssueWizard({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [districts, setDistricts] = useState<DistrictItem[]>([]);
   const [subdistricts, setSubdistricts] = useState<SubdistrictItem[]>([]);
+  const [villages, setVillages] = useState<VillageItem[]>([]);
+  const [selectedVillageId, setSelectedVillageId] = useState<string>("");
 
   const [districtCode, setDistrictCode] = useState(user?.districtCode || "");
   const [subdistrictCode, setSubdistrictCode] = useState(
@@ -62,6 +64,37 @@ export function CreateIssueWizard({
       }
     });
   }, [districtCode]);
+
+  useEffect(() => {
+    if (!subdistrictCode) {
+      setVillages([]);
+      setSelectedVillageId("");
+      return;
+    }
+    api
+      .getVillages(subdistrictCode)
+      .then((r) => {
+        setVillages(r.villages);
+        setSelectedVillageId("");
+      })
+      .catch(() => setVillages([]));
+  }, [subdistrictCode]);
+
+  const handleSelectVillage = (vid: string) => {
+    setSelectedVillageId(vid);
+    const v = villages.find((item) => item.id === vid);
+    if (v) {
+      setVillageName(`${v.villageName} ${v.villageNo}`.trim());
+      setLat(v.latitude);
+      setLng(v.longitude);
+      setGpsStatus(`ใช้พิกัดจริงของ ${v.villageName} ${v.villageNo} อัตโนมัติ ✓`);
+    } else if (vid === "") {
+      setVillageName("");
+      setLat(undefined);
+      setLng(undefined);
+      setGpsStatus("");
+    }
+  };
 
   const selectedDistrict = districts.find((d) => d.code === districtCode);
   const selectedSub = subdistricts.find((s) => s.code === subdistrictCode);
@@ -229,15 +262,32 @@ export function CreateIssueWizard({
 
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-                  หมู่บ้าน / ชุมชน (ไม่บังคับ)
+                  หมู่บ้าน (เลือกจากรายชื่อในตำบล — ปักหมุดพิกัดจริงให้อัตโนมัติ)
                 </label>
-                <input
-                  type="text"
-                  value={villageName}
-                  onChange={(e) => setVillageName(e.target.value)}
-                  placeholder="เช่น บ้านโนนชาด หมู่ 5"
-                  className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900"
-                />
+                {villages.length > 0 && (
+                  <select
+                    value={selectedVillageId}
+                    onChange={(e) => handleSelectVillage(e.target.value)}
+                    className="mb-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900"
+                  >
+                    <option value="">— เลือกหมู่บ้าน (มี {villages.length} หมู่บ้านในตำบลนี้) —</option>
+                    {villages.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.villageNo} {v.villageName}
+                      </option>
+                    ))}
+                    <option value="__custom">อื่นๆ (พิมพ์ชื่อหมู่บ้านเอง)</option>
+                  </select>
+                )}
+                {(villages.length === 0 || selectedVillageId === "__custom") && (
+                  <input
+                    type="text"
+                    value={villageName}
+                    onChange={(e) => setVillageName(e.target.value)}
+                    placeholder="เช่น บ้านโนนชาด หมู่ 5"
+                    className="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900"
+                  />
+                )}
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">

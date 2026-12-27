@@ -49,6 +49,16 @@ export interface SubdistrictItem {
   high_risk_villages: number;
 }
 
+export interface VillageItem {
+  id: string;
+  villageName: string;
+  villageNo: string;
+  subdistrictCode: string;
+  risk: string;
+  latitude: number;
+  longitude: number;
+}
+
 export type ResourceCategory =
   | "water_source"
   | "pump"

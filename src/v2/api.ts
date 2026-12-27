@@ -9,6 +9,7 @@ import type {
   ResourceStatus,
   SubdistrictItem,
   UserProfile,
+  VillageItem,
 } from "./types";
 
 const TOKEN_KEY = "ddpm_v2_token";
@@ -62,6 +63,11 @@ export const api = {
   getSubdistricts: (districtCode?: string) =>
     request<{ subdistricts: SubdistrictItem[] }>(
       `/api/areas/subdistricts${districtCode ? `?districtCode=${encodeURIComponent(districtCode)}` : ""}`,
+    ),
+
+  getVillages: (subdistrictCode: string) =>
+    request<{ villages: VillageItem[] }>(
+      `/api/areas/villages?subdistrictCode=${encodeURIComponent(subdistrictCode)}`,
     ),
 
   getSummary: (scope?: "all" | "my_area") =>

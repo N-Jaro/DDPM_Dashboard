@@ -1,8 +1,66 @@
+import fs from "fs";
+import path from "path";
 import { Router } from "express";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../middleware/auth.js";
 
 export const areasRouter = Router();
+
+interface CachedVillage {
+  id: string;
+  villageName: string;
+  villageNo: string;
+  subdistrictCode: string;
+  risk: string;
+  latitude: number;
+  longitude: number;
+}
+
+let cachedVillagesBySub: Map<string, CachedVillage[]> | null = null;
+
+function getVillagesBySub(): Map<string, CachedVillage[]> {
+  if (cachedVillagesBySub) return cachedVillagesBySub;
+  const candidates = [
+    process.env.DATA_DIR,
+    path.resolve(process.cwd(), "data"),
+    path.resolve(process.cwd(), "../public/data"),
+    path.resolve(process.cwd(), "public/data"),
+  ].filter(Boolean) as string[];
+
+  const map = new Map<string, CachedVillage[]>();
+  for (const dir of candidates) {
+    const p = path.join(dir, "village-risk-points.json");
+    if (!fs.existsSync(p)) continue;
+    const payload = JSON.parse(fs.readFileSync(p, "utf8")) as {
+      records: CachedVillage[];
+    };
+    for (const v of payload.records || []) {
+      const code = String(v.subdistrictCode || "").trim();
+      if (!code) continue;
+      const list = map.get(code) || [];
+      list.push({
+        id: v.id,
+        villageName: v.villageName,
+        villageNo: v.villageNo,
+        subdistrictCode: code,
+        risk: v.risk,
+        latitude: v.latitude,
+        longitude: v.longitude,
+      });
+      map.set(code, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => {
+        const na = parseInt(a.villageNo.replace(/\D/g, ""), 10) || 999;
+        const nb = parseInt(b.villageNo.replace(/\D/g, ""), 10) || 999;
+        return na - nb;
+      });
+    }
+    break;
+  }
+  cachedVillagesBySub = map;
+  return map;
+}
 
 areasRouter.get("/districts", requireAuth, async (_req, res) => {
   const { rows } = await pool.query(`
@@ -37,6 +95,16 @@ areasRouter.get("/subdistricts", requireAuth, async (req, res) => {
     params,
   );
   res.json({ subdistricts: rows });
+});
+
+areasRouter.get("/villages", requireAuth, (req, res) => {
+  const subdistrictCode = String(req.query.subdistrictCode || "").trim();
+  if (!subdistrictCode) {
+    res.json({ villages: [] });
+    return;
+  }
+  const villages = getVillagesBySub().get(subdistrictCode) || [];
+  res.json({ villages });
 });
 
 areasRouter.get("/summary", requireAuth, async (req, res) => {
