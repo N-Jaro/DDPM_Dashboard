@@ -43,6 +43,7 @@ export function ResourcesPage() {
     useState<ResourceRecord | null>(null);
   const [selectedHub, setSelectedHub] = useState<ResourceHub | null>(null);
   const [showIssuesOnMap, setShowIssuesOnMap] = useState(false);
+  const [showResourcesOnMap, setShowResourcesOnMap] = useState(true);
   const [borrowItem, setBorrowItem] = useState<ResourceRecord | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -303,9 +304,10 @@ export function ResourcesPage() {
               issues={issues}
               resources={resources}
               showIssues={showIssuesOnMap}
-              showResources={true}
+              showResources={showResourcesOnMap}
               activeIssueCount={issues.length}
               onToggleIssues={() => setShowIssuesOnMap((v) => !v)}
+              onToggleResources={() => setShowResourcesOnMap((v) => !v)}
               selectedResourceId={selectedResource?.id ?? null}
               selectedHubKey={selectedHub?.key ?? null}
               onSelectResource={(r) => {
