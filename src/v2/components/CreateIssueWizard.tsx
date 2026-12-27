@@ -182,9 +182,10 @@ export function CreateIssueWizard({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            aria-label="ปิดหน้าต่าง"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
           >
-            <IconX size={18} />
+            <IconX size={16} />
           </button>
         </div>
 

@@ -6,6 +6,7 @@ import type {
   ResourceRecord,
   SubdistrictItem,
 } from "../types";
+import { IconX } from "./Icons";
 
 interface BorrowResourceModalProps {
   resource: ResourceRecord;
@@ -105,9 +106,10 @@ export function BorrowResourceModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100"
+            aria-label="ปิดหน้าต่าง"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
           >
-            ปิด
+            <IconX size={16} />
           </button>
         </div>
 
