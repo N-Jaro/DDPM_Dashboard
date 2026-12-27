@@ -1,14 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useAuth } from "../AuthContext";
 import {
   RESOURCE_STATUS_META,
   type DroughtIssue,
-  type ResourceCategory,
   type ResourceRecord,
 } from "../types";
-import { findNearestAvailableResources } from "../utils/geo";
+import { haversineKm } from "../utils/geo";
+
+export interface ResourceHub {
+  key: string;
+  label: string;
+  districtCode: string | null;
+  subdistrictCode: string | null;
+  lat: number;
+  lng: number;
+  resources: ResourceRecord[];
+  availableCount: number;
+  borrowedInCount: number;
+  inUseCount: number;
+}
 
 interface DroughtMapProps {
   issues: DroughtIssue[];
@@ -17,8 +29,10 @@ interface DroughtMapProps {
   showResources?: boolean;
   selectedIssueId?: number | null;
   selectedResourceId?: string | null;
+  selectedHubKey?: string | null;
   onSelectIssue?: (issue: DroughtIssue) => void;
   onSelectResource?: (resource: ResourceRecord) => void;
+  onSelectHub?: (hub: ResourceHub) => void;
   heightClass?: string;
 }
 
@@ -29,6 +43,7 @@ interface BoundaryFeature {
     subdistrictCode: string;
     amphoeTh: string;
     tambonTh: string;
+    areaTone?: "critical" | "urgent" | "ready" | "normal";
   };
   geometry: {
     type: "Polygon" | "MultiPolygon";
@@ -44,7 +59,6 @@ interface BoundaryCollection {
 const KHON_KAEN_CENTER: [number, number] = [102.62, 16.25];
 const KHON_KAEN_ZOOM = 8.15;
 
-// Free OpenStreetMap tiles (zero API key) with muted executive saturation so boundaries & markers pop cleanly
 const CLEAN_EXECUTIVE_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {
@@ -71,20 +85,8 @@ const CLEAN_EXECUTIVE_STYLE: maplibregl.StyleSpecification = {
   ],
 };
 
-function getResourceSvg(category: ResourceCategory): string {
-  switch (category) {
-    case "water_source":
-      return `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5C12 2.5 5 10.2 5 15a7 7 0 0 0 14 0c0-4.8-7-12.5-7-12.5z"/></svg>`;
-    case "pump":
-      return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>`;
-    case "vehicle":
-      return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="14" height="11" rx="1"/><polygon points="15 8 19.5 8 23 11.5 23 15 15 15 15 8"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/></svg>`;
-    case "machine":
-      return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>`;
-    default:
-      return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/></svg>`;
-  }
-}
+const DROPLET_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5C12 2.5 5 10.2 5 15a7 7 0 0 0 14 0c0-4.8-7-12.5-7-12.5z"/></svg>`;
+const HUB_TRUCK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="14" height="11" rx="1"/><polygon points="15 8 19.5 8 23 11.5 23 15 15 15 15 8"/><circle cx="5.5" cy="18" r="2.2"/><circle cx="18.5" cy="18" r="2.2"/></svg>`;
 
 function computeFeaturesBounds(
   features: BoundaryFeature[],
@@ -121,8 +123,10 @@ export function DroughtMap({
   showResources = true,
   selectedIssueId = null,
   selectedResourceId = null,
+  selectedHubKey = null,
   onSelectIssue,
   onSelectResource,
+  onSelectHub,
   heightClass = "h-[540px]",
 }: DroughtMapProps) {
   const { user } = useAuth();
@@ -131,7 +135,115 @@ export function DroughtMap({
   const mapReadyRef = useRef(false);
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const boundariesRef = useRef<BoundaryCollection | null>(null);
+  const [boundariesLoaded, setBoundariesLoaded] = useState(false);
   const [hoverArea, setHoverArea] = useState<string>("");
+
+  // Build exact boundary centroid lookup (subdistrictCode -> [lng,lat], districtCode -> [lng,lat])
+  const centroids = useMemo(() => {
+    const subCenters = new Map<string, { lat: number; lng: number; label: string }>();
+    const distFeatures = new Map<string, BoundaryFeature[]>();
+    const data = boundariesRef.current;
+    if (!data) return { subCenters, distCenters: new Map<string, { lat: number; lng: number; label: string }>() };
+
+    for (const f of data.features) {
+      const b = computeFeaturesBounds([f]);
+      if (b) {
+        const c = b.getCenter();
+        subCenters.set(f.properties.subdistrictCode, {
+          lat: c.lat,
+          lng: c.lng,
+          label: `ต.${f.properties.tambonTh} อ.${f.properties.amphoeTh}`,
+        });
+      }
+      const list = distFeatures.get(f.properties.districtCode) || [];
+      list.push(f);
+      distFeatures.set(f.properties.districtCode, list);
+    }
+
+    const distCenters = new Map<string, { lat: number; lng: number; label: string }>();
+    for (const [dCode, feats] of distFeatures.entries()) {
+      const b = computeFeaturesBounds(feats);
+      if (b) {
+        const c = b.getCenter();
+        distCenters.set(dCode, {
+          lat: c.lat,
+          lng: c.lng,
+          label: `อ.${feats[0].properties.amphoeTh}`,
+        });
+      }
+    }
+    return { subCenters, distCenters };
+  }, [boundariesLoaded]);
+
+  // Separate fixed Water Sources from mobile Resource Hubs grouped by administrative boundary
+  const { waterSources, hubs } = useMemo(() => {
+    const ws: ResourceRecord[] = [];
+    const hubMap = new Map<string, ResourceHub>();
+
+    for (const r of resources) {
+      if (r.category === "water_source") {
+        ws.push(r);
+        continue;
+      }
+
+      // Group mobile equipment into 1 clean Hub per Amphoe (or Tambon if borrowed/tambon-owned)
+      const isSpecificTambon =
+        Boolean(r.current_subdistrict_code) &&
+        (r.is_borrowed || r.owner_level === "tambon");
+      const key = isSpecificTambon
+        ? `sub:${r.current_subdistrict_code}`
+        : r.current_district_code
+          ? `dist:${r.current_district_code}`
+          : r.owner_district_code
+            ? `dist:${r.owner_district_code}`
+            : `loc:${r.current_location_label}`;
+
+      let hub = hubMap.get(key);
+      if (!hub) {
+        const subCenter = r.current_subdistrict_code
+          ? centroids.subCenters.get(r.current_subdistrict_code)
+          : undefined;
+        const distCenter = (r.current_district_code || r.owner_district_code)
+          ? centroids.distCenters.get(
+              (r.current_district_code || r.owner_district_code)!,
+            )
+          : undefined;
+
+        const chosen = isSpecificTambon
+          ? subCenter || distCenter
+          : distCenter || subCenter;
+
+        const fallbackLabel = isSpecificTambon
+          ? r.current_subdistrict_name
+            ? `${r.current_subdistrict_name} อ.${r.current_district_name || ""}`
+            : r.current_location_label
+          : r.current_district_name
+            ? `อ.${r.current_district_name}`
+            : r.current_location_label;
+
+        hub = {
+          key,
+          label: chosen?.label || fallbackLabel,
+          districtCode: r.current_district_code || r.owner_district_code,
+          subdistrictCode: isSpecificTambon ? r.current_subdistrict_code : null,
+          lat: chosen?.lat ?? r.latitude,
+          lng: chosen?.lng ?? r.longitude,
+          resources: [],
+          availableCount: 0,
+          borrowedInCount: 0,
+          inUseCount: 0,
+        };
+        hubMap.set(key, hub);
+      }
+
+      hub.resources.push(r);
+      if (r.status === "available") hub.availableCount += 1;
+      if (r.is_borrowed) hub.borrowedInCount += 1;
+      if (r.status === "in_use") hub.inUseCount += 1;
+    }
+
+    return { waterSources: ws, hubs: [...hubMap.values()] };
+  }, [resources, centroids]);
 
   const focusUserArea = (
     map: maplibregl.Map,
@@ -170,6 +282,7 @@ export function DroughtMap({
     }
   };
 
+  // Initialize map + load Khon Kaen boundaries
   useEffect(() => {
     if (!containerRef.current) return;
     const map = new maplibregl.Map({
@@ -186,7 +299,6 @@ export function DroughtMap({
     map.on("load", async () => {
       mapReadyRef.current = true;
 
-      // 1. Load simplified Khon Kaen 199 tambon + 26 amphoe boundaries
       try {
         const resp = await fetch("/data/khon_kaen_boundaries.geojson");
         if (resp.ok) {
@@ -198,74 +310,57 @@ export function DroughtMap({
             data: data as unknown as maplibregl.GeoJSONSourceSpecification["data"],
           });
 
-          // Subtle fill for all tambons (enables hover detection)
+          // Choropleth fill colored by live drought/resource status
           map.addLayer({
             id: "kk-tambon-fill",
             type: "fill",
             source: "kk-boundaries",
             paint: {
-              "fill-color": "#0F2942",
-              "fill-opacity": 0.03,
+              "fill-color": [
+                "match",
+                ["get", "areaTone"],
+                "critical",
+                "#DC2626",
+                "urgent",
+                "#D97706",
+                "ready",
+                "#059669",
+                "#0F2942",
+              ],
+              "fill-opacity": [
+                "match",
+                ["get", "areaTone"],
+                "critical",
+                0.24,
+                "urgent",
+                0.18,
+                "ready",
+                0.13,
+                0.025,
+              ],
             },
           });
 
-          // Highlight user's responsible Amphoe or Tambon
+          // Highlight logged-in officer's boundary
           if (user?.role === "tambon_officer" && user.subdistrictCode) {
-            map.addLayer({
-              id: "kk-user-parent-amphoe",
-              type: "line",
-              source: "kk-boundaries",
-              filter: ["==", ["get", "districtCode"], user.districtCode || ""],
-              paint: {
-                "line-color": "#334155",
-                "line-width": 1.4,
-                "line-opacity": 0.65,
-              },
-            });
-            map.addLayer({
-              id: "kk-user-area-fill",
-              type: "fill",
-              source: "kk-boundaries",
-              filter: ["==", ["get", "subdistrictCode"], user.subdistrictCode],
-              paint: {
-                "fill-color": "#0F2942",
-                "fill-opacity": 0.14,
-              },
-            });
             map.addLayer({
               id: "kk-user-area-line",
               type: "line",
               source: "kk-boundaries",
               filter: ["==", ["get", "subdistrictCode"], user.subdistrictCode],
-              paint: {
-                "line-color": "#0F2942",
-                "line-width": 3,
-              },
+              paint: { "line-color": "#0F2942", "line-width": 3 },
             });
           } else if (user?.role === "amphoe_officer" && user.districtCode) {
             map.addLayer({
-              id: "kk-user-area-fill",
-              type: "fill",
-              source: "kk-boundaries",
-              filter: ["==", ["get", "districtCode"], user.districtCode],
-              paint: {
-                "fill-color": "#0F2942",
-                "fill-opacity": 0.11,
-              },
-            });
-            map.addLayer({
               id: "kk-user-area-line",
               type: "line",
               source: "kk-boundaries",
               filter: ["==", ["get", "districtCode"], user.districtCode],
-              paint: {
-                "line-color": "#0F2942",
-                "line-width": 2.4,
-              },
+              paint: { "line-color": "#0F2942", "line-width": 2.4 },
             });
           }
 
-          // Outlines for all 199 Tambons across Khon Kaen
+          // Clean Tambon outlines
           map.addLayer({
             id: "kk-tambon-outline",
             type: "line",
@@ -277,35 +372,35 @@ export function DroughtMap({
                 ["linear"],
                 ["zoom"],
                 7.5,
-                0.7,
+                0.65,
                 10,
-                1.2,
+                1.15,
                 12,
-                1.8,
+                1.7,
               ],
-              "line-opacity": 0.6,
+              "line-opacity": 0.55,
             },
           });
 
-          // Hover feedback for tambon / amphoe names
           map.on("mousemove", "kk-tambon-fill", (e) => {
             const props = e.features?.[0]?.properties as
               | { tambonTh?: string; amphoeTh?: string }
               | undefined;
             if (props?.tambonTh || props?.amphoeTh) {
-              setHoverArea(`ต.${props.tambonTh || ""} · อ.${props.amphoeTh || ""}`);
+              setHoverArea(
+                `ต.${props.tambonTh || ""} · อ.${props.amphoeTh || ""}`,
+              );
             }
           });
           map.on("mouseleave", "kk-tambon-fill", () => setHoverArea(""));
 
-          // Start map centered directly on user's responsible area!
           focusUserArea(map, data, false);
+          setBoundariesLoaded(true);
         }
       } catch {
-        // fallback if boundary file unavailable
+        // ignore
       }
 
-      // 2. Connector lines source (nearest resources / borrowed origin)
       map.addSource("connector-lines", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -316,7 +411,7 @@ export function DroughtMap({
         source: "connector-lines",
         paint: {
           "line-color": ["get", "color"],
-          "line-width": 2.5,
+          "line-width": ["get", "width"],
           "line-dasharray": [3, 2],
           "line-opacity": 0.9,
         },
@@ -324,7 +419,6 @@ export function DroughtMap({
     });
 
     mapRef.current = map;
-
     return () => {
       mapReadyRef.current = false;
       map.remove();
@@ -332,73 +426,148 @@ export function DroughtMap({
     };
   }, [user?.role, user?.districtCode, user?.subdistrictCode]);
 
-  // Draw dashed connector lines
+  // Update choropleth polygon shading whenever issues/resources change
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    const data = boundariesRef.current;
+    if (!map || !data || !mapReadyRef.current) return;
+    const src = map.getSource("kk-boundaries") as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (!src) return;
 
-    const updateLines = () => {
-      const src = map.getSource("connector-lines") as
-        | maplibregl.GeoJSONSource
-        | undefined;
-      if (!src) return;
+    const criticalSubs = new Set<string>();
+    const urgentSubs = new Set<string>();
+    for (const iss of issues) {
+      if (iss.status === "resolved") continue;
+      if (iss.water_days_remaining < 7) criticalSubs.add(iss.subdistrict_code);
+      else if (iss.water_days_remaining <= 15) urgentSubs.add(iss.subdistrict_code);
+    }
 
-      const features: Array<{
-        type: "Feature";
-        properties: { color: string };
-        geometry: { type: "LineString"; coordinates: [number, number][] };
-      }> = [];
-
-      if (selectedIssueId) {
-        const issue = issues.find((i) => i.id === selectedIssueId);
-        if (issue) {
-          const nearest = findNearestAvailableResources(issue, resources, 3);
-          for (const item of nearest) {
-            features.push({
-              type: "Feature",
-              properties: { color: "#059669" },
-              geometry: {
-                type: "LineString",
-                coordinates: [
-                  [issue.longitude, issue.latitude],
-                  [item.resource.longitude, item.resource.latitude],
-                ],
-              },
-            });
-          }
-        }
+    const readySubs = new Set<string>();
+    const readyDists = new Set<string>();
+    for (const r of resources) {
+      if (r.status === "available") {
+        if (r.current_subdistrict_code) readySubs.add(r.current_subdistrict_code);
+        else if (r.current_district_code) readyDists.add(r.current_district_code);
       }
+    }
 
-      if (selectedResourceId) {
-        const res = resources.find((r) => r.id === selectedResourceId);
+    const updated: BoundaryCollection = {
+      type: "FeatureCollection",
+      features: data.features.map((f) => {
+        const sub = f.properties.subdistrictCode;
+        const dist = f.properties.districtCode;
+        let areaTone: "critical" | "urgent" | "ready" | "normal" = "normal";
+        if (criticalSubs.has(sub)) areaTone = "critical";
+        else if (urgentSubs.has(sub)) areaTone = "urgent";
+        else if (readySubs.has(sub) || readyDists.has(dist)) areaTone = "ready";
+        return {
+          ...f,
+          properties: { ...f.properties, areaTone },
+        };
+      }),
+    };
+    src.setData(updated as unknown as maplibregl.GeoJSONSourceSpecification["data"]);
+  }, [issues, resources, boundariesLoaded]);
+
+  // Draw center-to-center flow lines:
+  // 1. Active cross-boundary borrows (amber dashed: Owner Hub -> Current Location)
+  // 2. Selected Issue -> Top 3 nearest available Hubs (emerald dashed)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReadyRef.current) return;
+    const src = map.getSource("connector-lines") as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    if (!src) return;
+
+    const features: Array<{
+      type: "Feature";
+      properties: { color: string; width: number };
+      geometry: { type: "LineString"; coordinates: [number, number][] };
+    }> = [];
+
+    // Active borrow flow lines
+    if (showResources) {
+      for (const r of resources) {
+        if (!r.is_borrowed) continue;
+        const fromCenter =
+          (r.owner_subdistrict_code &&
+            centroids.subCenters.get(r.owner_subdistrict_code)) ||
+          (r.owner_district_code &&
+            centroids.distCenters.get(r.owner_district_code));
+        const toCenter =
+          (r.current_subdistrict_code &&
+            centroids.subCenters.get(r.current_subdistrict_code)) ||
+          (r.current_district_code &&
+            centroids.distCenters.get(r.current_district_code));
+        const fromLng = fromCenter?.lng ?? r.owner_lng;
+        const fromLat = fromCenter?.lat ?? r.owner_lat;
+        const toLng = toCenter?.lng ?? r.longitude;
+        const toLat = toCenter?.lat ?? r.latitude;
+
         if (
-          res &&
-          res.is_borrowed &&
-          res.owner_lat !== undefined &&
-          res.owner_lng !== undefined
+          fromLng !== undefined &&
+          fromLat !== undefined &&
+          (Math.abs(fromLng - toLng) > 0.005 || Math.abs(fromLat - toLat) > 0.005)
         ) {
           features.push({
             type: "Feature",
-            properties: { color: "#D97706" },
+            properties: { color: "#D97706", width: 2.2 },
             geometry: {
               type: "LineString",
               coordinates: [
-                [res.owner_lng, res.owner_lat],
-                [res.longitude, res.latitude],
+                [fromLng, fromLat],
+                [toLng, toLat],
               ],
             },
           });
         }
       }
+    }
 
-      src.setData({ type: "FeatureCollection", features });
-    };
+    // Selected issue -> top 3 nearest hubs with available resources
+    if (selectedIssueId) {
+      const issue = issues.find((i) => i.id === selectedIssueId);
+      if (issue) {
+        const nearestHubs = hubs
+          .filter((h) => h.availableCount > 0)
+          .map((h) => ({
+            hub: h,
+            km: haversineKm(issue.latitude, issue.longitude, h.lat, h.lng),
+          }))
+          .sort((a, b) => a.km - b.km)
+          .slice(0, 3);
 
-    if (mapReadyRef.current) updateLines();
-    else map.once("load", updateLines);
-  }, [selectedIssueId, selectedResourceId, issues, resources]);
+        for (const { hub } of nearestHubs) {
+          features.push({
+            type: "Feature",
+            properties: { color: "#059669", width: 3 },
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [hub.lng, hub.lat],
+                [issue.longitude, issue.latitude],
+              ],
+            },
+          });
+        }
+      }
+    }
 
-  // Render category-icon resource pins + drought issue pills
+    src.setData({ type: "FeatureCollection", features });
+  }, [
+    selectedIssueId,
+    issues,
+    resources,
+    hubs,
+    showResources,
+    centroids,
+    boundariesLoaded,
+  ]);
+
+  // Render Boundary Hub Badges + Fixed Water Sources + Drought Issue Pills
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -409,84 +578,123 @@ export function DroughtMap({
     const selectedIssue = selectedIssueId
       ? issues.find((i) => i.id === selectedIssueId)
       : null;
-    const nearestIds = new Map<string, number>();
+
+    const nearestHubDist = new Map<string, number>();
     if (selectedIssue) {
-      for (const n of findNearestAvailableResources(selectedIssue, resources, 3)) {
-        nearestIds.set(n.resource.id, n.distanceKm);
-      }
+      hubs
+        .filter((h) => h.availableCount > 0)
+        .map((h) => ({
+          key: h.key,
+          km: haversineKm(
+            selectedIssue.latitude,
+            selectedIssue.longitude,
+            h.lat,
+            h.lng,
+          ),
+        }))
+        .sort((a, b) => a.km - b.km)
+        .slice(0, 3)
+        .forEach((x) => nearestHubDist.set(x.key, x.km));
     }
 
     if (showResources) {
-      const coordCount = new Map<string, number>();
-      for (const r of resources) {
-        if (!Number.isFinite(r.latitude) || !Number.isFinite(r.longitude)) continue;
-        const key = `${r.latitude.toFixed(3)},${r.longitude.toFixed(3)}`;
-        const idx = coordCount.get(key) || 0;
-        coordCount.set(key, idx + 1);
-        const angle = idx * 1.1;
-        const radius = idx === 0 ? 0 : 0.0055 * Math.sqrt(idx);
-        const lat = r.latitude + Math.sin(angle) * radius;
-        const lng = r.longitude + Math.cos(angle) * radius;
-
-        const meta = RESOURCE_STATUS_META[r.status];
-        const nearDist = nearestIds.get(r.id);
-        const isSelected = selectedResourceId === r.id;
+      // 1. Clean Boundary Resource Hubs (1 badge per Amphoe/Tambon!)
+      for (const hub of hubs) {
+        const nearKm = nearestHubDist.get(hub.key);
+        const isSel = selectedHubKey === hub.key;
+        const hasAvail = hub.availableCount > 0;
+        const hasBorrowed = hub.borrowedInCount > 0;
 
         const el = document.createElement("button");
         el.type = "button";
-        el.title = `${r.name} (${meta.label}) · เจ้าของ: ${r.owner_name}`;
+        el.title = `${hub.label} — พร้อมใช้ ${hub.availableCount} / ทั้งหมด ${hub.resources.length} รายการ`;
+        el.style.display = "inline-flex";
+        el.style.alignItems = "center";
+        el.style.gap = "5px";
+        el.style.padding = "4px 9px";
+        el.style.borderRadius = "10px";
+        el.style.backgroundColor = nearKm !== undefined
+          ? "#047857"
+          : isSel
+            ? "#0F2942"
+            : "#FFFFFF";
+        el.style.color =
+          nearKm !== undefined || isSel ? "#FFFFFF" : "#0F2942";
+        el.style.fontSize = "11px";
+        el.style.fontWeight = "600";
+        el.style.border =
+          nearKm !== undefined
+            ? "2px solid #FFFFFF"
+            : hasBorrowed
+              ? "2px solid #D97706"
+              : hasAvail
+                ? "1.5px solid #059669"
+                : "1.5px solid #94A3B8";
+        el.style.boxShadow =
+          nearKm !== undefined
+            ? "0 0 0 3px rgba(5,150,105,0.28), 0 3px 8px rgba(15,23,42,0.28)"
+            : "0 2px 6px rgba(15,23,42,0.2)";
+        el.style.cursor = "pointer";
+        el.style.whiteSpace = "nowrap";
 
-        if (nearDist !== undefined) {
-          el.style.display = "inline-flex";
-          el.style.alignItems = "center";
-          el.style.gap = "4px";
-          el.style.padding = "4px 9px";
-          el.style.borderRadius = "9999px";
-          el.style.backgroundColor = "#047857";
-          el.style.color = "#FFFFFF";
-          el.style.fontSize = "11px";
-          el.style.fontWeight = "600";
-          el.style.border = "2px solid #FFFFFF";
-          el.style.boxShadow =
-            "0 0 0 3px rgba(5,150,105,0.3), 0 3px 8px rgba(15,23,42,0.3)";
-          el.style.cursor = "pointer";
-          el.style.whiteSpace = "nowrap";
-          el.innerHTML = `${getResourceSvg(r.category)}<span>${nearDist} กม.</span>`;
-        } else {
-          const size = isSelected ? 32 : r.is_borrowed ? 28 : 25;
-          el.style.width = `${size}px`;
-          el.style.height = `${size}px`;
-          el.style.borderRadius =
-            r.category === "water_source" ? "9999px" : "8px";
-          el.style.backgroundColor = meta.dot;
-          el.style.color = "#FFFFFF";
-          el.style.display = "flex";
-          el.style.alignItems = "center";
-          el.style.justifyContent = "center";
-          el.style.border = isSelected
-            ? "2.5px solid #0F2942"
-            : r.is_borrowed
-              ? "2.5px solid #FEF3C7"
-              : "2px solid #FFFFFF";
-          el.style.boxShadow = r.is_borrowed
-            ? "0 0 0 3px rgba(217,119,6,0.35), 0 2px 6px rgba(15,23,42,0.35)"
-            : "0 2px 5px rgba(15,23,42,0.3)";
-          el.style.cursor = "pointer";
-          el.innerHTML = getResourceSvg(r.category);
-        }
+        const badgeColor = hasBorrowed
+          ? "#D97706"
+          : hasAvail
+            ? "#059669"
+            : "#64748B";
+        const countLabel =
+          nearKm !== undefined
+            ? `${hub.availableCount} พร้อมใช้ · ${nearKm} กม.`
+            : `${hub.availableCount}/${hub.resources.length}`;
+
+        el.innerHTML = `<span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:${nearKm !== undefined || isSel ? "rgba(255,255,255,0.2)" : badgeColor};color:#fff;">${HUB_TRUCK_SVG}</span><span>${countLabel}</span>`;
 
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          onSelectResource?.(r);
+          onSelectHub?.(hub);
         });
 
         const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([lng, lat])
+          .setLngLat([hub.lng, hub.lat])
+          .addTo(map);
+        markersRef.current.push(marker);
+      }
+
+      // 2. Physical Water Sources (stay at true GPS coordinates)
+      for (const ws of waterSources) {
+        if (!Number.isFinite(ws.latitude) || !Number.isFinite(ws.longitude))
+          continue;
+        const meta = RESOURCE_STATUS_META[ws.status];
+        const isSel = selectedResourceId === ws.id;
+        const el = document.createElement("button");
+        el.type = "button";
+        el.title = `${ws.name} (${meta.label}) · ${ws.owner_name}`;
+        el.style.width = isSel ? "28px" : "24px";
+        el.style.height = isSel ? "28px" : "24px";
+        el.style.borderRadius = "9999px";
+        el.style.backgroundColor = "#0284C7";
+        el.style.color = "#FFFFFF";
+        el.style.display = "flex";
+        el.style.alignItems = "center";
+        el.style.justifyContent = "center";
+        el.style.border = isSel ? "2.5px solid #0F2942" : "2px solid #FFFFFF";
+        el.style.boxShadow = "0 2px 6px rgba(15,23,42,0.3)";
+        el.style.cursor = "pointer";
+        el.innerHTML = DROPLET_SVG;
+
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onSelectResource?.(ws);
+        });
+
+        const marker = new maplibregl.Marker({ element: el })
+          .setLngLat([ws.longitude, ws.latitude])
           .addTo(map);
         markersRef.current.push(marker);
       }
     }
 
+    // 3. Drought Issue Pills
     if (showIssues) {
       for (const issue of issues) {
         if (!Number.isFinite(issue.latitude) || !Number.isFinite(issue.longitude))
@@ -535,16 +743,19 @@ export function DroughtMap({
     }
   }, [
     issues,
-    resources,
+    hubs,
+    waterSources,
     showIssues,
     showResources,
     selectedIssueId,
     selectedResourceId,
+    selectedHubKey,
     onSelectIssue,
     onSelectResource,
+    onSelectHub,
   ]);
 
-  // Fly to selected issue/resource
+  // Smooth pan to selected item
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -553,21 +764,21 @@ export function DroughtMap({
       if (hit) {
         map.flyTo({
           center: [hit.longitude, hit.latitude],
+          zoom: Math.max(map.getZoom(), 9.8),
+          duration: 500,
+        });
+      }
+    } else if (selectedHubKey) {
+      const hub = hubs.find((h) => h.key === selectedHubKey);
+      if (hub) {
+        map.flyTo({
+          center: [hub.lng, hub.lat],
           zoom: Math.max(map.getZoom(), 10.2),
           duration: 500,
         });
       }
-    } else if (selectedResourceId) {
-      const hit = resources.find((r) => r.id === selectedResourceId);
-      if (hit) {
-        map.flyTo({
-          center: [hit.longitude, hit.latitude],
-          zoom: Math.max(map.getZoom(), 10.5),
-          duration: 500,
-        });
-      }
     }
-  }, [selectedIssueId, selectedResourceId, issues, resources]);
+  }, [selectedIssueId, selectedHubKey, issues, hubs]);
 
   const isLocalOfficer =
     user?.role === "tambon_officer" || user?.role === "amphoe_officer";
@@ -578,7 +789,7 @@ export function DroughtMap({
     >
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Top-Left: Area Hover Readout + Quick Focus Buttons */}
+      {/* Top-Left: Focus Controls + Hover Area Name */}
       <div className="absolute top-3 left-3 flex flex-wrap items-center gap-2">
         {isLocalOfficer && (
           <button
@@ -607,48 +818,24 @@ export function DroughtMap({
         )}
       </div>
 
-      {/* Bottom-Left: Crisp Icon + Status Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[calc(100%-24px)] space-y-1.5 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2.5 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-700 text-white" dangerouslySetInnerHTML={{ __html: getResourceSvg("water_source") }} />
-            แหล่งน้ำ
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-slate-700 text-white" dangerouslySetInnerHTML={{ __html: getResourceSvg("pump") }} />
-            เครื่องสูบน้ำ
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-slate-700 text-white" dangerouslySetInnerHTML={{ __html: getResourceSvg("vehicle") }} />
-            รถน้ำ/ยานพาหนะ
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-slate-700 text-white" dangerouslySetInnerHTML={{ __html: getResourceSvg("machine") }} />
-            เครื่องจักรกล
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-1.5">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
-            พร้อมใช้
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
-            ใช้งานในพื้นที่
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
-            ถูกยืมช่วยพื้นที่อื่น
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
-            ซ่อมบำรุง
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
-            วิกฤต (&lt;7 วัน)
-          </span>
-        </div>
+      {/* Bottom-Left: Compact Management Legend */}
+      <div className="pointer-events-none absolute bottom-3 left-3 max-w-[calc(100%-24px)] flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur">
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
+          พื้นที่วิกฤต (&lt;7 วัน)
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
+          เร่งด่วน / เส้นยืมช่วย
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded bg-emerald-600" />
+          ศูนย์ทรัพยากร (พร้อมใช้/ทั้งหมด)
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
+          แหล่งน้ำ
+        </span>
       </div>
     </div>
   );

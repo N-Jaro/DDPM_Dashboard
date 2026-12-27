@@ -3,7 +3,7 @@ import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
-import { DroughtMap } from "../components/DroughtMap";
+import { DroughtMap, type ResourceHub } from "../components/DroughtMap";
 import {
   IconAlert,
   IconCheck,
@@ -46,6 +46,7 @@ export function OverviewPage() {
   const [selectedIssue, setSelectedIssue] = useState<DroughtIssue | null>(null);
   const [selectedResource, setSelectedResource] =
     useState<ResourceRecord | null>(null);
+  const [selectedHub, setSelectedHub] = useState<ResourceHub | null>(null);
   const [showCreateIssue, setShowCreateIssue] = useState(false);
   const [borrowTarget, setBorrowTarget] = useState<{
     resource: ResourceRecord;
@@ -333,13 +334,21 @@ export function OverviewPage() {
             showResources={showResources}
             selectedIssueId={selectedIssue?.id ?? null}
             selectedResourceId={selectedResource?.id ?? null}
+            selectedHubKey={selectedHub?.key ?? null}
             onSelectIssue={(iss) => {
               setSelectedResource(null);
+              setSelectedHub(null);
               setSelectedIssue(iss);
             }}
             onSelectResource={(res) => {
               setSelectedIssue(null);
+              setSelectedHub(null);
               setSelectedResource(res);
+            }}
+            onSelectHub={(hub) => {
+              setSelectedIssue(null);
+              setSelectedResource(null);
+              setSelectedHub(hub);
             }}
             heightClass="h-[560px]"
           />
@@ -513,6 +522,67 @@ export function OverviewPage() {
                     <span>ยืนยันแก้ไขปัญหาเรียบร้อยแล้ว</span>
                   </button>
                 )}
+            </div>
+          )}
+
+          {selectedHub && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                    ศูนย์ทรัพยากรประจำพื้นที่
+                  </span>
+                  <h3 className="mt-1.5 text-base font-semibold text-slate-900">
+                    {selectedHub.label}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    พร้อมใช้ {selectedHub.availableCount} · ใช้งานอยู่{" "}
+                    {selectedHub.inUseCount} · ยืมเข้ามา{" "}
+                    {selectedHub.borrowedInCount} (ทั้งหมด{" "}
+                    {selectedHub.resources.length} รายการ)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedHub(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                >
+                  <IconX size={16} />
+                </button>
+              </div>
+
+              <div className="divide-y divide-slate-100 max-h-[260px] overflow-y-auto rounded-xl border border-slate-100">
+                {selectedHub.resources.map((r) => {
+                  const meta = RESOURCE_STATUS_META[r.status];
+                  return (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 p-2.5 text-xs hover:bg-slate-50"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedHub(null);
+                          setSelectedResource(r);
+                        }}
+                        className="min-w-0 text-left"
+                      >
+                        <div className="font-medium text-slate-900 truncate">
+                          {r.name}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          เจ้าของ: {r.owner_name}
+                        </div>
+                      </button>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.bg} ${meta.text}`}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 

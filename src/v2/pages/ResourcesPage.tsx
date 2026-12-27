@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
-import { DroughtMap } from "../components/DroughtMap";
+import { DroughtMap, type ResourceHub } from "../components/DroughtMap";
 import {
   IconCheck,
   IconClock,
@@ -40,6 +40,7 @@ export function ResourcesPage() {
   const [issues, setIssues] = useState<DroughtIssue[]>([]);
   const [selectedResource, setSelectedResource] =
     useState<ResourceRecord | null>(null);
+  const [selectedHub, setSelectedHub] = useState<ResourceHub | null>(null);
   const [borrowItem, setBorrowItem] = useState<ResourceRecord | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -290,21 +291,44 @@ export function ResourcesPage() {
               showIssues={true}
               showResources={true}
               selectedResourceId={selectedResource?.id ?? null}
-              onSelectResource={(r) => setSelectedResource(r)}
+              selectedHubKey={selectedHub?.key ?? null}
+              onSelectResource={(r) => {
+                setSelectedHub(null);
+                setSelectedResource(r);
+              }}
+              onSelectHub={(hub) => {
+                setSelectedResource(null);
+                setSelectedHub(hub);
+              }}
               heightClass="h-[460px]"
             />
           </div>
           <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden flex flex-col max-h-[460px]">
-            <div className="border-b border-slate-100 px-4 py-3.5">
-              <div className="text-sm font-semibold text-slate-900">
-                ทรัพยากรบนแผนที่ ({resources.length})
+            <div className="border-b border-slate-100 px-4 py-3.5 flex items-center justify-between gap-2">
+              <div>
+                <div className="text-sm font-semibold text-slate-900">
+                  {selectedHub
+                    ? `${selectedHub.label} (${selectedHub.resources.length})`
+                    : `ทรัพยากรบนแผนที่ (${resources.length})`}
+                </div>
+                <div className="text-xs text-slate-500">
+                  {selectedHub
+                    ? `พร้อมใช้ ${selectedHub.availableCount} รายการ`
+                    : "คลิกที่ศูนย์ทรัพยากรบนแผนที่เพื่อดูรายการประจำพื้นที่"}
+                </div>
               </div>
-              <div className="text-xs text-slate-500">
-                คลิกเพื่อดูตำแหน่งและเส้นประเชื่อมกลับต้นสังกัด
-              </div>
+              {selectedHub && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedHub(null)}
+                  className="text-xs font-medium text-[#0F2942] hover:underline shrink-0"
+                >
+                  ดูทั้งหมด
+                </button>
+              )}
             </div>
             <div className="divide-y divide-slate-100 overflow-y-auto">
-              {resources.map((r) => {
+              {(selectedHub ? selectedHub.resources : resources).map((r) => {
                 const meta = RESOURCE_STATUS_META[r.status];
                 return (
                   <button
