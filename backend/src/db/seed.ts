@@ -80,19 +80,9 @@ export async function runMigrationsAndSeed(): Promise<void> {
     "SELECT COUNT(*)::int AS cnt FROM districts",
   );
   if (distCheck[0].cnt > 0) {
-    // Idempotent backfill for water source volumes on existing DB
-    await pool.query(`
-      UPDATE resources
-      SET water_capacity_m3 = 45000, water_current_m3 = 8100, water_percent = 18
-      WHERE id = 'WS-KK-401508-01' AND water_percent IS NULL
-    `);
-    await pool.query(`
-      UPDATE resources
-      SET water_capacity_m3 = 12000, water_current_m3 = 9600, water_percent = 80
-      WHERE id = 'WS-KK-BANPHAI-01' AND water_percent IS NULL
-    `);
     await seedExtendedDemoData();
-    console.log("[seed] Database already seeded — ensured extended demo data.");
+    await repairDemoDataIntegrity();
+    console.log("[seed] Database already seeded — ensured extended demo data & integrity.");
     return;
   }
 
@@ -467,20 +457,20 @@ export async function runMigrationsAndSeed(): Promise<void> {
         category: "vehicle",
         kind: "รถบรรทุกน้ำ",
         spec: "ถังสแตนเลส 12,000 ลิตร พร้อมปั๊มส่งน้ำ",
-        status: "borrowed",
+        status: "in_use",
         owner_level: "amphoe",
         owner_name: `ที่ทำการปกครองอำเภอ${distBanPhai.name}`,
         owner_district_code: distBanPhai.code,
-        owner_subdistrict_code: subBanPhai.code,
+        owner_subdistrict_code: null,
         current_district_code: distBanPhai.code,
         current_subdistrict_code: subBanPhai2.code,
         current_location_label: `${subBanPhai2.name} อ.${distBanPhai.name}`,
-        is_borrowed: true,
-        borrowed_by_org: `อบต.${subBanPhai2.name.replace(/^ต\./, "")}`,
+        is_borrowed: false,
+        borrowed_by_org: null,
         borrowed_issue_id: issueIds[1],
         latitude: subBanPhai2.latSum / subBanPhai2.count + 0.005,
         longitude: subBanPhai2.lngSum / subBanPhai2.count + 0.003,
-        notes: "ส่งไปช่วยเติมน้ำถังกลางบ้านหนองแวง หมู่ 3",
+        notes: "กำลังปฏิบัติงานในเขต อ.บ้านไผ่ (ช่วยเติมน้ำถังกลางบ้านหนองแวง หมู่ 3)",
       },
       {
         id: "PUMP-KK-BANPHAI-02",
@@ -583,33 +573,23 @@ export async function runMigrationsAndSeed(): Promise<void> {
       );
     }
 
-    // 5. Import subset of real v1 equipment register (first 60 relevant drought items so map stays fast & crisp)
+    // 5. Import drought-relevant subset of real v1 equipment register preserving true owners
     const droughtRelevant = equipmentPayload
-      .filter((e) =>
-        /สูบ|น้ำ|ขุด|ตัก|แทรคเตอร์|เกรด|บรรทุก/.test(e.kind || e.name),
+      .filter(
+        (e) =>
+          /สูบ|น้ำ|ขุด|ตัก|แทรคเตอร์|เกรด|บรรทุก/.test(e.kind || e.name) &&
+          !/กระเช้า|บันได|ดับเพลิง|กู้ภัย|เรือ/.test(`${e.kind} ${e.name}`),
       )
       .slice(0, 60);
 
     const allDistricts = [...districtMap.values()];
     for (let i = 0; i < droughtRelevant.length; i++) {
       const e = droughtRelevant[i];
-      // Match district from areaName if possible, else distribute across Khon Kaen amphoes
       const matchedDist =
         allDistricts.find((d) => (e.areaName || "").includes(d.name)) ||
-        allDistricts[i % allDistricts.length];
+        distMueang;
       const matchedSub = findSub(matchedDist.code);
-      const isAmphoeOwned = i % 3 === 1;
-      const isTambonOwned = i % 3 === 2;
-      const ownerLevel = isTambonOwned
-        ? "tambon"
-        : isAmphoeOwned
-          ? "amphoe"
-          : "province";
-      const ownerName = isTambonOwned
-        ? `อบต.${matchedSub.name.replace(/^ต\./, "")}`
-        : isAmphoeOwned
-          ? `อ.${matchedDist.name}`
-          : e.owner || "สำนักงาน ปภ. จังหวัดขอนแก่น";
+      const ownerName = e.owner?.trim() || "สำนักงาน ปภ. จังหวัดขอนแก่น";
 
       await client.query(
         `INSERT INTO resources (
@@ -617,7 +597,7 @@ export async function runMigrationsAndSeed(): Promise<void> {
           owner_level, owner_name, owner_district_code, owner_subdistrict_code,
           current_district_code, current_subdistrict_code, current_location_label,
           is_borrowed, latitude, longitude, notes, updated_by
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,FALSE,$14,$15,$16,$17)
+        ) VALUES ($1,$2,$3,$4,$5,$6,'province',$7,$8,NULL,$8,$9,$10,FALSE,$11,$12,$13,$14)
         ON CONFLICT (id) DO NOTHING`,
         [
           e.id,
@@ -626,10 +606,7 @@ export async function runMigrationsAndSeed(): Promise<void> {
           e.kind,
           e.spec || "",
           mapStatus(e.status),
-          ownerLevel,
           ownerName,
-          matchedDist.code,
-          isTambonOwned ? matchedSub.code : null,
           matchedDist.code,
           matchedSub.code,
           `${matchedSub.name} อ.${matchedDist.name}`,
@@ -653,6 +630,7 @@ export async function runMigrationsAndSeed(): Promise<void> {
   }
 
   await seedExtendedDemoData();
+  await repairDemoDataIntegrity();
 }
 
 async function seedExtendedDemoData(): Promise<void> {
@@ -872,6 +850,100 @@ async function seedExtendedDemoData(): Promise<void> {
         cs.center_lng,
         eq.borrowed ? `ส่งช่วยพื้นที่ อ.${cd.name_th}` : "พร้อมสนับสนุนทุกพื้นที่",
         adminId,
+      ],
+    );
+  }
+}
+
+async function repairDemoDataIntegrity(): Promise<void> {
+  const dataDir = resolveDataDir();
+  const equipmentPayload = JSON.parse(
+    fs.readFileSync(path.join(dataDir, "equipment-register-demo.json"), "utf8"),
+  ) as RawEquipmentRecord[];
+
+  // 1. Restore real owners for imported v1 equipment (fixes scrambled DDPM6 / DOH-KK1 owners)
+  // and remove non-drought fire/ladder trucks from drought register
+  for (const e of equipmentPayload) {
+    if (/กระเช้า|บันได|ดับเพลิง|กู้ภัย|เรือ/.test(`${e.kind} ${e.name}`)) {
+      await pool.query("DELETE FROM resources WHERE id = $1", [e.id]);
+      continue;
+    }
+    const trueOwner = e.owner?.trim() || "สำนักงาน ปภ. จังหวัดขอนแก่น";
+    await pool.query(
+      `UPDATE resources
+       SET owner_level = 'province',
+           owner_name = $1,
+           owner_subdistrict_code = NULL
+       WHERE id = $2`,
+      [trueOwner, e.id],
+    );
+  }
+
+  // 2. Fix contradictory Ban Non Chat pond volume (align with 7-day drought shortage)
+  await pool.query(`
+    UPDATE resources
+    SET water_capacity_m3 = 1800,
+        water_current_m3 = 120,
+        water_percent = 7,
+        spec = 'ความจุ 1,800 ลบ.ม. (ระดับน้ำต่ำกว่าท่อสูบ ใช้งานไม่ได้)',
+        notes = 'น้ำเหลือก้นสระ ~120 ลบ.ม. ต่ำกว่าหัวท่อสูบและขุ่น ไม่สามารถผลิตประปาได้ ต้องใช้รถน้ำเสริม'
+    WHERE id = 'WS-KK-401508-01'
+  `);
+  await pool.query(`
+    UPDATE resources
+    SET water_capacity_m3 = 12000, water_current_m3 = 9600, water_percent = 80
+    WHERE id = 'WS-KK-BANPHAI-01' AND water_percent IS NULL
+  `);
+
+  // 3. Fix Ban Phai truck working inside its own Amphoe (in_use, NOT borrowed)
+  await pool.query(`
+    UPDATE resources
+    SET status = 'in_use',
+        is_borrowed = FALSE,
+        borrowed_by_org = NULL,
+        owner_subdistrict_code = NULL,
+        notes = 'กำลังปฏิบัติงานในเขต อ.บ้านไผ่ (ช่วยเติมน้ำถังกลางบ้านหนองแวง หมู่ 3)'
+    WHERE id = 'WT-KK-BANPHAI-01'
+      AND owner_district_code = current_district_code
+  `);
+
+  // 4. Ensure realistic assignment history exists for every borrowed or active-mission resource
+  const { rows: adminRows } = await pool.query(
+    "SELECT id FROM users WHERE username = 'admin' LIMIT 1",
+  );
+  const adminId: number | null = adminRows[0]?.id ?? null;
+
+  const { rows: activeRes } = await pool.query(`
+    SELECT r.*
+    FROM resources r
+    WHERE (r.is_borrowed = TRUE OR (r.status = 'in_use' AND r.borrowed_issue_id IS NOT NULL))
+      AND NOT EXISTS (
+        SELECT 1 FROM resource_assignments ra WHERE ra.resource_id = r.id
+      )
+  `);
+
+  for (const r of activeRes) {
+    await pool.query(
+      `INSERT INTO resource_assignments (
+        resource_id, issue_id, action,
+        from_district_code, from_subdistrict_code,
+        to_district_code, to_subdistrict_code,
+        borrowed_by_org, note, acted_by, created_at
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, COALESCE($11, NOW() - INTERVAL '2 days'))`,
+      [
+        r.id,
+        r.borrowed_issue_id,
+        r.is_borrowed ? "borrow" : "assign",
+        r.owner_district_code,
+        r.owner_subdistrict_code,
+        r.current_district_code,
+        r.current_subdistrict_code,
+        r.borrowed_by_org,
+        r.is_borrowed
+          ? `อนุมัติส่งช่วยพื้นที่ ${r.current_location_label} (ผู้รับ: ${r.borrowed_by_org || r.current_location_label})`
+          : `ส่งลงพื้นที่ในเขตสังกัด ${r.current_location_label}`,
+        adminId,
+        r.borrowed_at,
       ],
     );
   }

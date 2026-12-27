@@ -108,8 +108,10 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
     ...row,
     can_manage: canManageArea(user, row.district_code, row.subdistrict_code),
     can_verify:
-      user.role === "admin" ||
-      (user.role === "amphoe_officer" && user.districtCode === row.district_code),
+      row.created_by !== user.id &&
+      (user.role === "admin" ||
+        (user.role === "amphoe_officer" &&
+          user.districtCode === row.district_code)),
   }));
 
   res.json({ issues: enriched });
@@ -289,6 +291,13 @@ issuesRouter.post("/:id/verify", requireAuth, async (req, res) => {
   const issue = rows[0];
   if (!issue) {
     res.status(404).json({ error: "ไม่พบรายการแจ้งเหตุนี้" });
+    return;
+  }
+
+  if (issue.created_by === user.id) {
+    res
+      .status(403)
+      .json({ error: "ผู้แจ้งเหตุไม่สามารถกดยืนยันเรื่องที่ตนเองแจ้งได้" });
     return;
   }
 

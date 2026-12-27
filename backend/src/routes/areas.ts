@@ -136,23 +136,30 @@ areasRouter.get("/summary", requireAuth, async (req, res) => {
     pool.query(
       `SELECT
         COUNT(*)::int AS total_issues,
-        COUNT(*) FILTER (WHERE status != 'resolved')::int AS active_issues,
-        COUNT(*) FILTER (WHERE status != 'resolved' AND water_days_remaining < 7)::int AS critical_issues,
-        COUNT(*) FILTER (WHERE status = 'resolved')::int AS resolved_issues,
-        COALESCE(SUM(affected_households) FILTER (WHERE status != 'resolved'), 0)::int AS affected_households,
-        COALESCE(SUM(affected_people) FILTER (WHERE status != 'resolved'), 0)::int AS affected_people,
-        COALESCE(SUM(fragile_population) FILTER (WHERE status != 'resolved'), 0)::int AS fragile_population
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status != 'rejected')::int AS active_issues,
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status = 'verified')::int AS verified_active_issues,
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status = 'pending')::int AS pending_verify_issues,
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status != 'rejected' AND water_days_remaining < 7)::int AS critical_issues,
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status = 'verified' AND water_days_remaining < 7)::int AS verified_critical_issues,
+        COUNT(*) FILTER (WHERE status = 'resolved' AND verification_status != 'rejected')::int AS resolved_issues,
+        COALESCE(SUM(affected_households) FILTER (WHERE status != 'resolved' AND verification_status != 'rejected'), 0)::int AS affected_households,
+        COALESCE(SUM(affected_people) FILTER (WHERE status != 'resolved' AND verification_status != 'rejected'), 0)::int AS affected_people,
+        COALESCE(SUM(fragile_population) FILTER (WHERE status != 'resolved' AND verification_status != 'rejected'), 0)::int AS fragile_population,
+        COALESCE(SUM(affected_households) FILTER (WHERE status != 'resolved' AND verification_status = 'verified'), 0)::int AS verified_affected_households,
+        COALESCE(SUM(affected_people) FILTER (WHERE status != 'resolved' AND verification_status = 'verified'), 0)::int AS verified_affected_people,
+        COALESCE(SUM(fragile_population) FILTER (WHERE status != 'resolved' AND verification_status = 'verified'), 0)::int AS verified_fragile_population
        FROM drought_issues
        ${issueWhere.length ? "WHERE " + issueWhere.join(" AND ") : ""}`,
       issueParams,
     ),
     pool.query(
       `SELECT
-        COUNT(*)::int AS total_resources,
-        COUNT(*) FILTER (WHERE status = 'available')::int AS available_resources,
-        COUNT(*) FILTER (WHERE is_borrowed = TRUE)::int AS borrowed_resources,
-        COUNT(*) FILTER (WHERE status = 'in_use')::int AS in_use_resources,
-        COUNT(*) FILTER (WHERE status = 'maintenance')::int AS maintenance_resources
+        COUNT(*) FILTER (WHERE category != 'water_source')::int AS total_resources,
+        COUNT(*) FILTER (WHERE category != 'water_source' AND status = 'available')::int AS available_resources,
+        COUNT(*) FILTER (WHERE category != 'water_source' AND is_borrowed = TRUE)::int AS borrowed_resources,
+        COUNT(*) FILTER (WHERE category != 'water_source' AND status = 'in_use')::int AS in_use_resources,
+        COUNT(*) FILTER (WHERE category != 'water_source' AND status = 'maintenance')::int AS maintenance_resources,
+        COUNT(*) FILTER (WHERE category = 'water_source')::int AS water_sources_count
        FROM resources
        ${resWhere.length ? "WHERE " + resWhere.join(" AND ") : ""}`,
       resParams,

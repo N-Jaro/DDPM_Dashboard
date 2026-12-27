@@ -234,15 +234,17 @@ export function OverviewPage() {
           </span>
           <div className="min-w-0">
             <div className="text-[11px] font-medium text-slate-500">
-              จุดแจ้งเหตุที่ต้องดูแล
+              จุดภัยแล้ง (ยืนยันแล้ว)
             </div>
-            <div className="flex items-baseline gap-1.5">
+            <div className="flex flex-wrap items-baseline gap-1.5">
               <span className="text-lg font-semibold tabular-nums text-slate-900">
-                {summary?.issues.active_issues ?? 0}
+                {summary?.issues.verified_active_issues ?? 0}
               </span>
-              <span className="text-[11px] font-medium text-red-600">
-                (วิกฤต {summary?.issues.critical_issues ?? 0})
-              </span>
+              {(summary?.issues.pending_verify_issues ?? 0) > 0 && (
+                <span className="rounded bg-amber-50 px-1.5 py-0.2 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200">
+                  รอตรวจ {summary?.issues.pending_verify_issues}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -253,16 +255,16 @@ export function OverviewPage() {
           </span>
           <div className="min-w-0">
             <div className="text-[11px] font-medium text-slate-500">
-              ผู้ได้รับผลกระทบ
+              ผู้ได้รับผลกระทบ (ยืนยันแล้ว)
             </div>
             <div className="flex items-baseline gap-1.5 truncate">
               <span className="text-lg font-semibold tabular-nums text-slate-900">
-                {(summary?.issues.affected_people ?? 0).toLocaleString()}
+                {(summary?.issues.verified_affected_people ?? 0).toLocaleString()}
               </span>
               <span className="text-[11px] text-slate-500 truncate">
                 คน ·{" "}
                 <span className="font-medium text-red-600">
-                  เปราะบาง {summary?.issues.fragile_population ?? 0}
+                  เปราะบาง {summary?.issues.verified_fragile_population ?? 0}
                 </span>
               </span>
             </div>
@@ -275,14 +277,14 @@ export function OverviewPage() {
           </span>
           <div className="min-w-0">
             <div className="text-[11px] font-medium text-slate-500">
-              ทรัพยากรพร้อมใช้
+              เครื่องจักร/รถน้ำพร้อมใช้
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-lg font-semibold tabular-nums text-slate-900">
                 {summary?.resources.available_resources ?? 0}
               </span>
               <span className="text-[11px] text-slate-500">
-                / {summary?.resources.total_resources ?? 0} รายการ
+                / {summary?.resources.total_resources ?? 0} คัน·เครื่อง
               </span>
             </div>
           </div>
@@ -764,16 +766,23 @@ export function OverviewPage() {
                                 ? `${iss.village_name} · ${iss.subdistrict_name}`
                                 : `${iss.subdistrict_name} อ.${iss.district_name}`}
                             </span>
-                            <span
-                              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${iss.status === "in_progress"
-                                  ? "bg-white/90 text-amber-800 ring-1 ring-amber-200"
-                                  : "bg-white/90 text-red-700 ring-1 ring-red-200"
-                                }`}
-                            >
-                              {iss.status === "in_progress"
-                                ? "กำลังช่วย"
-                                : "รอช่วยเหลือ"}
-                            </span>
+                            {(iss.verification_status ?? "pending") ===
+                            "pending" ? (
+                              <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-amber-300">
+                                รอตรวจ
+                              </span>
+                            ) : (
+                              <span
+                                className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${iss.status === "in_progress"
+                                    ? "bg-white/90 text-amber-800 ring-1 ring-amber-200"
+                                    : "bg-white/90 text-emerald-800 ring-1 ring-emerald-200"
+                                  }`}
+                              >
+                                {iss.status === "in_progress"
+                                  ? "กำลังช่วย"
+                                  : "ยืนยันแล้ว"}
+                              </span>
+                            )}
                           </div>
 
                           <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">

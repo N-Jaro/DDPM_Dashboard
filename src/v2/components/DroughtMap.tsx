@@ -788,6 +788,8 @@ export function DroughtMap({
 
       const renderSingleIssue = (issue: DroughtIssue, lng: number, lat: number) => {
         const isResolved = issue.status === "resolved";
+        const isPendingVerify =
+          !isResolved && (issue.verification_status ?? "pending") === "pending";
         const bg = isResolved
           ? "#059669"
           : issue.water_days_remaining < 7
@@ -802,24 +804,28 @@ export function DroughtMap({
 
         const el = document.createElement("button");
         el.type = "button";
-        el.title = `${issue.village_name ? issue.village_name + " · " : ""}${issue.subdistrict_name} อ.${issue.district_name} — น้ำเหลือ ${issue.water_days_remaining} วัน`;
+        el.title = `${isPendingVerify ? "[รอโทรยืนยัน] " : ""}${issue.village_name ? issue.village_name + " · " : ""}${issue.subdistrict_name} อ.${issue.district_name} — น้ำเหลือ ${issue.water_days_remaining} วัน`;
         el.style.padding = "5px 11px";
         el.style.borderRadius = "9999px";
-        el.style.backgroundColor = bg;
-        el.style.color = "#FFFFFF";
-        el.style.fontWeight = "600";
+        el.style.backgroundColor = isPendingVerify ? "#FFFFFF" : bg;
+        el.style.color = isPendingVerify ? bg : "#FFFFFF";
+        el.style.fontWeight = "700";
         el.style.fontSize = "12px";
         el.style.border = isSelected
           ? "2.5px solid #0F2942"
-          : "2px solid #FFFFFF";
+          : isPendingVerify
+            ? `2px dashed ${bg}`
+            : "2px solid #FFFFFF";
         el.style.boxShadow = isSelected
           ? "0 0 0 4px rgba(15,41,66,0.25), 0 4px 12px rgba(15,23,42,0.35)"
-          : "0 2px 8px rgba(15,23,42,0.3)";
+          : "0 2px 8px rgba(15,23,42,0.26)";
         el.style.cursor = "pointer";
         el.style.whiteSpace = "nowrap";
         el.textContent = isResolved
           ? "แก้ไขแล้ว"
-          : `${shortPrefix}เหลือ ${issue.water_days_remaining} วัน`;
+          : isPendingVerify
+            ? `รอตรวจ · ${issue.water_days_remaining} วัน`
+            : `${shortPrefix}เหลือ ${issue.water_days_remaining} วัน`;
 
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -1095,17 +1101,6 @@ export function DroughtMap({
             className="rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white"
           >
             ทั้งจังหวัดขอนแก่น
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowConstituencies((v) => !v)}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-medium shadow-sm backdrop-blur transition ${
-              showConstituencies
-                ? "border-indigo-600 bg-indigo-600 text-white"
-                : "border-slate-200 bg-white/95 text-slate-700 hover:bg-white"
-            }`}
-          >
-            เขตเลือกตั้ง สส. (11 เขต)
           </button>
           {hoverArea && (
             <div className="pointer-events-none rounded-xl bg-[#0F2942]/90 px-3 py-1.5 text-xs font-medium text-white shadow-sm backdrop-blur">

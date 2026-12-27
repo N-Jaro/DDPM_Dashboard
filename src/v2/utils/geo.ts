@@ -30,6 +30,7 @@ export function findNearestAvailableResources(
   return resources
     .filter(
       (r) =>
+        r.category !== "water_source" &&
         r.status === "available" &&
         Number.isFinite(r.latitude) &&
         Number.isFinite(r.longitude),
@@ -64,24 +65,46 @@ export function formatLineDailySummary(
     minute: "2-digit",
   });
 
-  const active = issues.filter((i) => i.status !== "resolved");
+  const active = issues.filter(
+    (i) => i.status !== "resolved" && i.verification_status !== "rejected",
+  );
+  const verifiedActive = active.filter(
+    (i) => i.verification_status === "verified",
+  );
+  const pendingActive = active.filter(
+    (i) => (i.verification_status ?? "pending") === "pending",
+  );
   const overdue = resources.filter((r) => r.is_overdue);
+
+  const vCount = summary?.issues.verified_active_issues ?? verifiedActive.length;
+  const pCount = summary?.issues.pending_verify_issues ?? pendingActive.length;
+  const vCrit = summary?.issues.verified_critical_issues ?? 0;
+  const vHh = summary?.issues.verified_affected_households ?? 0;
+  const vPpl = summary?.issues.verified_affected_people ?? 0;
+  const vFragile = summary?.issues.verified_fragile_population ?? 0;
 
   const lines: string[] = [
     `📊 สรุปสถานการณ์ภัยแล้ง ปภ.จังหวัดขอนแก่น`,
     `📅 วันที่ ${dateStr} เวลา ${timeStr} น.`,
     `📍 ขอบเขต: ${scopeLabel}`,
     ``,
-    `🚨 จุดแจ้งเหตุที่ต้องดูแล: ${summary?.issues.active_issues ?? active.length} จุด (วิกฤต <7 วัน: ${summary?.issues.critical_issues ?? 0} จุด)`,
-    `👥 ผู้ได้รับผลกระทบ: ${(summary?.issues.affected_households ?? 0).toLocaleString()} ครัวเรือน / ${(summary?.issues.affected_people ?? 0).toLocaleString()} คน (กลุ่มเปราะบาง ${summary?.issues.fragile_population ?? 0} คน)`,
-    `🚒 ทรัพยากรพร้อมใช้: ${summary?.resources.available_resources ?? 0} รายการ | ถูกยืมช่วยพื้นที่อื่น: ${summary?.resources.borrowed_resources ?? 0} รายการ${overdue.length > 0 ? ` (ครบกำหนดคืน ${overdue.length})` : ""}`,
+    `✅ ยืนยันเหตุแล้ว: ${vCount} จุด (วิกฤต <7 วัน: ${vCrit} จุด)`,
+    `👥 ผู้ได้รับผลกระทบ (ยืนยันแล้ว): ${vHh.toLocaleString()} ครัวเรือน / ${vPpl.toLocaleString()} คน (เปราะบาง ${vFragile} คน)`,
+    ...(pCount > 0
+      ? [`⏳ อยู่ระหว่างรอโทรตรวจสอบเพิ่มเติม: ${pCount} จุด (ยังไม่รวมในยอดทางการ)`]
+      : []),
+    `🚒 เครื่องจักร/รถน้ำพร้อมใช้: ${summary?.resources.available_resources ?? 0}/${summary?.resources.total_resources ?? 0} รายการ | ส่งช่วย/ถูกยืมข้ามพื้นที่: ${summary?.resources.borrowed_resources ?? 0} รายการ${overdue.length > 0 ? ` (ครบกำหนดคืน ${overdue.length})` : ""}`,
   ];
 
   if (active.length > 0) {
     lines.push(``, `🔴 รายการจุดเร่งด่วน:`);
     active.slice(0, 6).forEach((iss, idx) => {
+      const tag =
+        (iss.verification_status ?? "pending") === "verified"
+          ? "[ยืนยันแล้ว]"
+          : "[รอตรวจ]";
       lines.push(
-        `${idx + 1}. ${iss.subdistrict_name} อ.${iss.district_name} — น้ำเหลือ ${iss.water_days_remaining} วัน (${iss.affected_households} ครัวเรือน, ${iss.affected_people} คน, เปราะบาง ${iss.fragile_population})`,
+        `${idx + 1}. ${tag} ${iss.village_name ? `${iss.village_name} ` : ""}${iss.subdistrict_name} อ.${iss.district_name} — น้ำเหลือ ${iss.water_days_remaining} วัน (${iss.affected_households} คร., ${iss.affected_people} คน, เปราะบาง ${iss.fragile_population})`,
       );
     });
   }

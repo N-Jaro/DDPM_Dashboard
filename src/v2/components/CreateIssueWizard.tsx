@@ -28,10 +28,10 @@ export function CreateIssueWizard({
     user?.subdistrictCode || "",
   );
   const [villageName, setVillageName] = useState("");
-  const [waterDays, setWaterDays] = useState<number>(7);
-  const [households, setHouseholds] = useState<number>(84);
-  const [people, setPeople] = useState<number>(230);
-  const [fragile, setFragile] = useState<number>(10);
+  const [waterDays, setWaterDays] = useState<string>("");
+  const [households, setHouseholds] = useState<string>("");
+  const [people, setPeople] = useState<string>("");
+  const [fragile, setFragile] = useState<string>("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [photoData, setPhotoData] = useState<string | null>(null);
@@ -44,23 +44,21 @@ export function CreateIssueWizard({
   useEffect(() => {
     api.getDistricts().then((r) => {
       setDistricts(r.districts);
-      if (!districtCode && r.districts[0]) {
-        setDistrictCode(r.districts[0].code);
-      }
     });
   }, []);
 
   useEffect(() => {
-    if (!districtCode) return;
+    if (!districtCode) {
+      setSubdistricts([]);
+      setSubdistrictCode("");
+      return;
+    }
     api.getSubdistricts(districtCode).then((r) => {
       setSubdistricts(r.subdistricts);
       if (user?.role === "tambon_officer" && user.subdistrictCode) {
         setSubdistrictCode(user.subdistrictCode);
-      } else if (
-        !r.subdistricts.some((s) => s.code === subdistrictCode) &&
-        r.subdistricts[0]
-      ) {
-        setSubdistrictCode(r.subdistricts[0].code);
+      } else if (!r.subdistricts.some((s) => s.code === subdistrictCode)) {
+        setSubdistrictCode("");
       }
     });
   }, [districtCode]);
@@ -82,6 +80,13 @@ export function CreateIssueWizard({
 
   const handleSelectVillage = (vid: string) => {
     setSelectedVillageId(vid);
+    if (vid === "__whole_tambon") {
+      setVillageName("ทั้งตำบล");
+      setLat(undefined);
+      setLng(undefined);
+      setGpsStatus("ใช้พิกัดกลางตำบล (ครอบคลุมทั้งตำบล)");
+      return;
+    }
     const v = villages.find((item) => item.id === vid);
     if (v) {
       setVillageName(`${v.villageName} ${v.villageNo}`.trim());
@@ -230,6 +235,7 @@ export function CreateIssueWizard({
                   onChange={(e) => setDistrictCode(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 disabled:bg-slate-100"
                 >
+                  <option value="">— เลือกอำเภอ —</option>
                   {districts.map((d) => (
                     <option key={d.code} value={d.code}>
                       อ.{d.name_th}
@@ -249,10 +255,11 @@ export function CreateIssueWizard({
                 </label>
                 <select
                   value={subdistrictCode}
-                  disabled={lockSubdistrict}
+                  disabled={lockSubdistrict || !districtCode}
                   onChange={(e) => setSubdistrictCode(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 disabled:bg-slate-100"
                 >
+                  <option value="">— เลือกตำบล —</option>
                   {subdistricts.map((s) => (
                     <option key={s.code} value={s.code}>
                       {s.name_th}
@@ -272,6 +279,7 @@ export function CreateIssueWizard({
                     className="mb-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900"
                   >
                     <option value="">— เลือกหมู่บ้าน (มี {villages.length} หมู่บ้านในตำบลนี้) —</option>
+                    <option value="__whole_tambon">ทั้งตำบล (กระทบหลายหมู่บ้าน)</option>
                     {villages.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.villageNo} {v.villageName}
@@ -326,9 +334,9 @@ export function CreateIssueWizard({
                     <button
                       key={d}
                       type="button"
-                      onClick={() => setWaterDays(d)}
+                      onClick={() => setWaterDays(String(d))}
                       className={`rounded-xl border px-3.5 py-2 text-xs font-medium ${
-                        waterDays === d
+                        waterDays === String(d)
                           ? "border-[#0F2942] bg-[#0F2942] text-white"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
@@ -341,8 +349,10 @@ export function CreateIssueWizard({
                   type="number"
                   min={0}
                   max={365}
+                  required
+                  placeholder="ระบุจำนวนวัน (เช่น 5)"
                   value={waterDays}
-                  onChange={(e) => setWaterDays(Number(e.target.value))}
+                  onChange={(e) => setWaterDays(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 px-4 py-3 text-lg font-bold text-slate-900"
                 />
               </div>
@@ -350,37 +360,43 @@ export function CreateIssueWizard({
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    ครัวเรือนที่เดือดร้อน
+                    ครัวเรือนที่เดือดร้อน *
                   </label>
                   <input
                     type="number"
                     min={0}
+                    required
+                    placeholder="กรอกจำนวน"
                     value={households}
-                    onChange={(e) => setHouseholds(Number(e.target.value))}
+                    onChange={(e) => setHouseholds(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    ประชากร (คน)
+                    ประชากร (คน) *
                   </label>
                   <input
                     type="number"
                     min={0}
+                    required
+                    placeholder="กรอกจำนวน"
                     value={people}
-                    onChange={(e) => setPeople(Number(e.target.value))}
+                    onChange={(e) => setPeople(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold text-slate-900"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-red-700">
-                    กลุ่มเปราะบาง (คน)
+                    กลุ่มเปราะบาง (คน) *
                   </label>
                   <input
                     type="number"
                     min={0}
+                    required
+                    placeholder="0 ถ้าไม่มี"
                     value={fragile}
-                    onChange={(e) => setFragile(Number(e.target.value))}
+                    onChange={(e) => setFragile(e.target.value)}
                     className="w-full rounded-xl border border-red-200 bg-red-50/40 px-3 py-2.5 text-base font-bold text-red-900"
                   />
                 </div>
@@ -469,33 +485,33 @@ export function CreateIssueWizard({
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${
-                      waterDays < 7
+                      Number(waterDays) < 7
                         ? "bg-red-600"
-                        : waterDays <= 15
+                        : Number(waterDays) <= 15
                           ? "bg-orange-600"
                           : "bg-yellow-600"
                     }`}
                   >
-                    น้ำเหลือ {waterDays} วัน
+                    น้ำเหลือ {waterDays || 0} วัน
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-white p-2.5 border border-slate-200">
                     <div className="text-lg font-bold text-slate-900">
-                      {households.toLocaleString()}
+                      {(Number(households) || 0).toLocaleString()}
                     </div>
                     <div className="text-xs text-slate-500">ครัวเรือน</div>
                   </div>
                   <div className="rounded-xl bg-white p-2.5 border border-slate-200">
                     <div className="text-lg font-bold text-slate-900">
-                      {people.toLocaleString()}
+                      {(Number(people) || 0).toLocaleString()}
                     </div>
                     <div className="text-xs text-slate-500">ประชากร (คน)</div>
                   </div>
                   <div className="rounded-xl bg-red-50 p-2.5 border border-red-200">
                     <div className="text-lg font-bold text-red-700">
-                      {fragile.toLocaleString()}
+                      {(Number(fragile) || 0).toLocaleString()}
                     </div>
                     <div className="text-xs text-red-700">กลุ่มเปราะบาง</div>
                   </div>
@@ -527,7 +543,11 @@ export function CreateIssueWizard({
             {step < 3 ? (
               <button
                 type="button"
-                disabled={!districtCode || !subdistrictCode}
+                disabled={
+                  step === 1
+                    ? !districtCode || !subdistrictCode || !villageName.trim()
+                    : waterDays === "" || households === "" || people === "" || fragile === ""
+                }
                 onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}
                 className="rounded-xl bg-[#0F2942] px-6 py-2.5 text-sm font-medium text-white shadow-xs hover:bg-[#173a5c] disabled:opacity-50"
               >

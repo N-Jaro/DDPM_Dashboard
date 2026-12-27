@@ -874,7 +874,7 @@ export function IssuesPage() {
                     วันที่แจ้ง{sortArrow("created_at")}
                   </button>
                 </th>
-                <th className="whitespace-nowrap px-3.5 py-3 text-right">
+                <th className="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-3.5 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                   จัดการ
                 </th>
               </tr>
@@ -1009,7 +1009,7 @@ export function IssuesPage() {
                       </td>
 
                       {/* Actions */}
-                      <td className="whitespace-nowrap px-3.5 py-3 align-top text-right">
+                      <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-3 align-top text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                         <div className="inline-flex flex-wrap justify-end gap-1.5">
                           {vKey === "pending" &&
                             iss.status !== "resolved" &&

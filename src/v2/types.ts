@@ -158,11 +158,17 @@ export interface DashboardSummary {
   issues: {
     total_issues: number;
     active_issues: number;
+    verified_active_issues?: number;
+    pending_verify_issues?: number;
     critical_issues: number;
+    verified_critical_issues?: number;
     resolved_issues: number;
     affected_households: number;
     affected_people: number;
     fragile_population: number;
+    verified_affected_households?: number;
+    verified_affected_people?: number;
+    verified_fragile_population?: number;
   };
   resources: {
     total_resources: number;
@@ -170,6 +176,7 @@ export interface DashboardSummary {
     borrowed_resources: number;
     in_use_resources: number;
     maintenance_resources: number;
+    water_sources_count?: number;
   };
 }
 
