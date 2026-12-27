@@ -40,6 +40,7 @@ interface DroughtMapProps {
   onSelectResource?: (resource: ResourceRecord) => void;
   onSelectHub?: (hub: ResourceHub) => void;
   heightClass?: string;
+  fillHeight?: boolean;
 }
 
 interface BoundaryFeature {
@@ -140,6 +141,7 @@ export function DroughtMap({
   onSelectResource,
   onSelectHub,
   heightClass = "h-[540px]",
+  fillHeight = false,
 }: DroughtMapProps) {
   const { user } = useAuth();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -889,8 +891,16 @@ export function DroughtMap({
     user?.role === "tambon_officer" || user?.role === "amphoe_officer";
 
   return (
-    <div className="w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-      <div className={`relative w-full bg-slate-100 ${heightClass}`}>
+    <div
+      className={`w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs ${
+        fillHeight ? "flex h-full flex-col" : ""
+      }`}
+    >
+      <div
+        className={`relative w-full bg-slate-100 ${
+          fillHeight ? "min-h-[420px] flex-1" : heightClass
+        }`}
+      >
         <div ref={containerRef} className="h-full w-full" />
 
         {/* Top-Left: Focus Controls + Hover Area Name */}

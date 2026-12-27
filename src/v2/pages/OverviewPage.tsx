@@ -301,10 +301,10 @@ export function OverviewPage() {
         </div>
       </div>
 
-      {/* Main Command Workspace: Full-Height Map + Docked Right Inspector */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Left: Expansive Map (Layer toggles now live inside map top-right) */}
-        <div className="lg:col-span-8">
+      {/* Main Command Workspace: Pixel-Equal Height Map + Docked Right Inspector (zero page scroll) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-[calc(100vh-190px)] lg:min-h-[520px]">
+        {/* Left: Expansive Map (fills exact grid height) */}
+        <div className="lg:col-span-8 lg:h-full">
           <DroughtMap
             issues={mapIssues}
             resources={resources}
@@ -334,12 +334,12 @@ export function OverviewPage() {
               setSelectedResource(null);
               setSelectedHub(hub);
             }}
-            heightClass="h-[520px] lg:h-[calc(100vh-225px)] lg:min-h-[540px]"
+            fillHeight
           />
         </div>
 
-        {/* Right: Single Docked Inspector Panel (Switches cleanly between Queue and Detail) */}
-        <div className="lg:col-span-4 flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden lg:h-[calc(100vh-172px)] lg:min-h-[595px]">
+        {/* Right: Docked Inspector Panel (exact same height as Map) */}
+        <div className="lg:col-span-4 flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden lg:h-full">
           {hasDetailOpen ? (
             <>
               {/* Clean Back Bar */}
