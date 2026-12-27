@@ -240,4 +240,20 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+
+  verifyIssue: (
+    id: number,
+    payload: {
+      decision: "verified" | "rejected";
+      water_days_remaining?: number;
+      affected_households?: number;
+      affected_people?: number;
+      fragile_population?: number;
+      note?: string;
+    },
+  ) =>
+    request<{ issue: DroughtIssue }>(`/api/issues/${id}/verify`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

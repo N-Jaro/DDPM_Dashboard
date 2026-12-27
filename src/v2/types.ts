@@ -142,11 +142,16 @@ export interface DroughtIssue {
   reporter_phone: string;
   resolved_at: string | null;
   resolution_note: string;
+  verification_status?: "pending" | "verified" | "rejected";
+  verified_at?: string | null;
+  verified_by_name?: string | null;
+  verification_note?: string;
   photo_data?: string | null;
   created_at: string;
   updated_at: string;
   assigned_resources: AssignedResourceSummary[];
   can_manage: boolean;
+  can_verify?: boolean;
 }
 
 export interface DashboardSummary {
@@ -260,6 +265,27 @@ export const ISSUE_STATUS_META: Record<
     label: "แก้ไขเรียบร้อยแล้ว",
     bg: "bg-emerald-50 border-emerald-200",
     text: "text-emerald-800",
+  },
+};
+
+export const VERIFICATION_STATUS_META: Record<
+  "pending" | "verified" | "rejected",
+  { label: string; bg: string; text: string }
+> = {
+  pending: {
+    label: "รอโทรยืนยัน",
+    bg: "bg-amber-50 border-amber-300",
+    text: "text-amber-900",
+  },
+  verified: {
+    label: "ยืนยันเหตุแล้ว",
+    bg: "bg-emerald-50 border-emerald-200",
+    text: "text-emerald-800",
+  },
+  rejected: {
+    label: "แจ้งซ้ำ / ยกเลิก",
+    bg: "bg-slate-100 border-slate-300",
+    text: "text-slate-600",
   },
 };
 

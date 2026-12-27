@@ -1,21 +1,38 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import {
   IconCheck,
+  IconClipboard,
   IconMapPin,
   IconPhone,
   IconPlus,
+  IconSearch,
   IconTruck,
+  IconX,
 } from "../components/Icons";
 import {
+  CATEGORY_LABELS,
   ISSUE_STATUS_META,
+  VERIFICATION_STATUS_META,
+  type DistrictItem,
   type DroughtIssue,
+  type ResourceCategory,
   type ResourceRecord,
 } from "../types";
 import { haversineKm } from "../utils/geo";
+
+type TabKey = "pending_verify" | "active" | "resolved" | "all";
+type SortField =
+  | "water_days_remaining"
+  | "district_name"
+  | "affected_people"
+  | "fragile_population"
+  | "verification_status"
+  | "created_at";
+type SortDir = "asc" | "desc";
 
 export function IssuesPage() {
   const { user, canWrite } = useAuth();
@@ -25,33 +42,204 @@ export function IssuesPage() {
   const [scope, setScope] = useState<"all" | "my_area">(
     isLocal ? "my_area" : "all",
   );
-  const [statusFilter, setStatusFilter] = useState<"active" | "all" | "resolved">(
-    "active",
-  );
+  const [tab, setTab] = useState<TabKey>("active");
+  const [search, setSearch] = useState("");
+  const [districtFilter, setDistrictFilter] = useState("all");
+  const [urgencyFilter, setUrgencyFilter] = useState<
+    "all" | "critical" | "urgent" | "watch"
+  >("all");
+  const [sortField, setSortField] = useState<SortField>("water_days_remaining");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+
   const [issues, setIssues] = useState<DroughtIssue[]>([]);
+  const [districts, setDistricts] = useState<DistrictItem[]>([]);
   const [resources, setResources] = useState<ResourceRecord[]>([]);
   const [showCreate, setShowCreate] = useState(false);
-  const [assignForIssue, setAssignForIssue] = useState<DroughtIssue | null>(
-    null,
-  );
-  const [selectedResourceId, setSelectedResourceId] = useState("");
+
+  // Verification modal state
+  const [verifyTarget, setVerifyTarget] = useState<DroughtIssue | null>(null);
+  const [verifyDays, setVerifyDays] = useState(0);
+  const [verifyHouseholds, setVerifyHouseholds] = useState(0);
+  const [verifyPeople, setVerifyPeople] = useState(0);
+  const [verifyFragile, setVerifyFragile] = useState(0);
+  const [verifyNote, setVerifyNote] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+
+  // Smart Nearest-Resource Picker modal state
+  const [pickerIssue, setPickerIssue] = useState<DroughtIssue | null>(null);
+  const [pickerCategory, setPickerCategory] = useState<
+    "all" | ResourceCategory
+  >("all");
+  const [pickerSearch, setPickerSearch] = useState("");
   const [borrowModal, setBorrowModal] = useState<{
     resource: ResourceRecord;
     issueId: number;
   } | null>(null);
 
+  const [toast, setToast] = useState("");
+  const flash = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2800);
+  };
+
   const load = useCallback(async () => {
-    const [issRes, resRes] = await Promise.all([
-      api.getIssues({ status: statusFilter, scope }),
+    const [issRes, resRes, distRes] = await Promise.all([
+      api.getIssues({ status: "all", scope }),
       api.getResources({ status: "available" }),
+      api.getDistricts(),
     ]);
     setIssues(issRes.issues);
-    setResources(resRes.resources.filter((r) => r.can_manage));
-  }, [statusFilter, scope]);
+    setResources(resRes.resources);
+    setDistricts(distRes.districts);
+  }, [scope]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const counts = useMemo(() => {
+    const pending = issues.filter(
+      (i) =>
+        (i.verification_status ?? "pending") === "pending" &&
+        i.status !== "resolved",
+    ).length;
+    const active = issues.filter(
+      (i) => i.status !== "resolved" && i.verification_status !== "rejected",
+    ).length;
+    const resolved = issues.filter((i) => i.status === "resolved").length;
+    return { pending, active, resolved, all: issues.length };
+  }, [issues]);
+
+  const filteredAndSorted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = issues.filter((i) => {
+      const vStatus = i.verification_status ?? "pending";
+      if (tab === "pending_verify") {
+        if (vStatus !== "pending" || i.status === "resolved") return false;
+      } else if (tab === "active") {
+        if (i.status === "resolved" || vStatus === "rejected") return false;
+      } else if (tab === "resolved") {
+        if (i.status !== "resolved") return false;
+      }
+
+      if (districtFilter !== "all" && i.district_code !== districtFilter) {
+        return false;
+      }
+      if (urgencyFilter === "critical" && i.water_days_remaining >= 7) {
+        return false;
+      }
+      if (
+        urgencyFilter === "urgent" &&
+        (i.water_days_remaining < 7 || i.water_days_remaining > 15)
+      ) {
+        return false;
+      }
+      if (urgencyFilter === "watch" && i.water_days_remaining <= 15) {
+        return false;
+      }
+      if (q) {
+        const hay = [
+          i.title,
+          i.village_name,
+          i.subdistrict_name,
+          i.district_name,
+          i.reporter_name,
+          i.reporter_phone,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const mult = sortDir === "asc" ? 1 : -1;
+    const verifyOrder: Record<string, number> = {
+      pending: 0,
+      verified: 1,
+      rejected: 2,
+    };
+
+    return [...list].sort((a, b) => {
+      switch (sortField) {
+        case "water_days_remaining":
+          return (a.water_days_remaining - b.water_days_remaining) * mult;
+        case "district_name":
+          return (
+            `${a.district_name}${a.subdistrict_name}${a.village_name}`.localeCompare(
+              `${b.district_name}${b.subdistrict_name}${b.village_name}`,
+              "th",
+            ) * mult
+          );
+        case "affected_people":
+          return (a.affected_people - b.affected_people) * mult;
+        case "fragile_population":
+          return (a.fragile_population - b.fragile_population) * mult;
+        case "verification_status":
+          return (
+            ((verifyOrder[a.verification_status ?? "pending"] ?? 0) -
+              (verifyOrder[b.verification_status ?? "pending"] ?? 0)) *
+            mult
+          );
+        case "created_at":
+          return (
+            (new Date(a.created_at).getTime() -
+              new Date(b.created_at).getTime()) *
+            mult
+          );
+        default:
+          return 0;
+      }
+    });
+  }, [issues, tab, districtFilter, urgencyFilter, search, sortField, sortDir]);
+
+  const toggleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir(
+        field === "affected_people" ||
+          field === "fragile_population" ||
+          field === "created_at"
+          ? "desc"
+          : "asc",
+      );
+    }
+  };
+
+  const openVerifyModal = (issue: DroughtIssue) => {
+    setVerifyTarget(issue);
+    setVerifyDays(issue.water_days_remaining);
+    setVerifyHouseholds(issue.affected_households);
+    setVerifyPeople(issue.affected_people);
+    setVerifyFragile(issue.fragile_population);
+    setVerifyNote(issue.verification_note || "");
+  };
+
+  const submitVerify = async (decision: "verified" | "rejected") => {
+    if (!verifyTarget) return;
+    setVerifyBusy(true);
+    try {
+      await api.verifyIssue(verifyTarget.id, {
+        decision,
+        water_days_remaining: verifyDays,
+        affected_households: verifyHouseholds,
+        affected_people: verifyPeople,
+        fragile_population: verifyFragile,
+        note: verifyNote.trim(),
+      });
+      setVerifyTarget(null);
+      await load();
+      flash(
+        decision === "verified"
+          ? "ยืนยันเหตุภัยแล้งเรียบร้อยแล้ว"
+          : "บันทึกเป็นแจ้งซ้ำ / ไม่พบเหตุแล้ว",
+      );
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
 
   const updateStatus = async (
     issue: DroughtIssue,
@@ -64,295 +252,821 @@ export function IssuesPage() {
           ? "ดำเนินการแก้ไขปัญหาภัยแล้งเสร็จสิ้น"
           : "รับเรื่องและกำลังดำเนินการช่วยเหลือ",
     });
-    load();
+    await load();
+    flash(
+      nextStatus === "resolved"
+        ? "ปิดเรื่องแก้ไขปัญหาเรียบร้อยแล้ว"
+        : "อัปเดตสถานะเป็นกำลังดำเนินการแล้ว",
+    );
   };
 
+  const handleExportCsv = () => {
+    const headers = [
+      "ID",
+      "น้ำคงเหลือ(วัน)",
+      "หัวข้อ",
+      "หมู่บ้าน",
+      "ตำบล",
+      "อำเภอ",
+      "ครัวเรือน",
+      "ประชาชน(คน)",
+      "กลุ่มเปราะบาง(คน)",
+      "การยืนยัน",
+      "สถานะ",
+      "ผู้แจ้งเหตุ",
+      "เบอร์โทรผู้แจ้ง",
+      "วันที่แจ้ง",
+    ];
+    const escape = (v: unknown) =>
+      `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filteredAndSorted.map((i) =>
+      [
+        i.id,
+        i.water_days_remaining,
+        i.title,
+        i.village_name,
+        i.subdistrict_name,
+        i.district_name,
+        i.affected_households,
+        i.affected_people,
+        i.fragile_population,
+        VERIFICATION_STATUS_META[i.verification_status ?? "pending"].label,
+        ISSUE_STATUS_META[i.status].label,
+        i.reporter_name,
+        i.reporter_phone,
+        new Date(i.created_at).toLocaleString("th-TH"),
+      ]
+        .map(escape)
+        .join(","),
+    );
+    const csv = "\uFEFF" + [headers.map(escape).join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ddpm-drought-issues-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    flash(`ส่งออกไฟล์ CSV (${filteredAndSorted.length} รายการ) แล้ว`);
+  };
+
+  const pickerResources = useMemo(() => {
+    if (!pickerIssue) return [];
+    const q = pickerSearch.trim().toLowerCase();
+    return resources
+      .filter((r) => r.category !== "water_source")
+      .filter((r) => pickerCategory === "all" || r.category === pickerCategory)
+      .filter((r) => {
+        if (!q) return true;
+        return [r.name, r.kind, r.owner_name, r.current_location_label]
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      })
+      .map((r) => ({
+        resource: r,
+        distanceKm:
+          Math.round(
+            haversineKm(
+              pickerIssue.latitude,
+              pickerIssue.longitude,
+              r.latitude,
+              r.longitude,
+            ) * 10,
+          ) / 10,
+      }))
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+  }, [pickerIssue, resources, pickerCategory, pickerSearch]);
+
+  const sortArrow = (field: SortField) =>
+    sortField === field ? (sortDir === "asc" ? " ▲" : " ▼") : " ↕";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4">
+      {toast && (
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-sm font-medium text-white shadow-xl">
+          <IconCheck size={16} className="text-emerald-400" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            จุดแจ้งเหตุภัยแล้ง
+            ตารางรับเรื่องและตรวจสอบจุดภัยแล้ง
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            ติดตามจำนวนวันน้ำคงเหลือ ผู้ได้รับผลกระทบ กลุ่มเปราะบาง และจัดส่งทรัพยากรช่วยเหลือ
+          <p className="mt-0.5 text-sm text-slate-500">
+            รับแจ้งเหตุจากพื้นที่ · โทรตรวจสอบยืนยันกับผู้แจ้ง · ค้นหาและส่งทรัพยากรที่ใกล้ที่สุด
           </p>
         </div>
-        {canWrite && (
+
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-[#0F2942] px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#173a5c]"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-xs transition hover:bg-slate-50"
           >
-            <IconPlus size={16} />
-            <span>แจ้งปัญหาภัยแล้งใหม่</span>
+            <IconClipboard size={14} className="text-slate-500" />
+            <span>ส่งออก CSV ({filteredAndSorted.length})</span>
           </button>
-        )}
-      </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-xs">
-        <div className="flex gap-1">
-          {[
-            { id: "active", label: "ยังไม่คลี่คลาย" },
-            { id: "all", label: "ทั้งหมด" },
-            { id: "resolved", label: "แก้ไขแล้ว" },
-          ].map((t) => (
+          {canWrite && (
             <button
-              key={t.id}
               type="button"
-              onClick={() =>
-                setStatusFilter(t.id as "active" | "all" | "resolved")
-              }
-              className={`rounded-xl px-4 py-2 text-xs font-medium transition ${
-                statusFilter === t.id
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
+              onClick={() => setShowCreate(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#173a5c]"
             >
-              {t.label}
+              <IconPlus size={15} />
+              <span>แจ้งปัญหาภัยแล้งใหม่</span>
             </button>
-          ))}
+          )}
         </div>
-
-        {isLocal && (
-          <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setScope("my_area")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
-                scope === "my_area"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600"
-              }`}
-            >
-              เฉพาะเขตของฉัน
-            </button>
-            <button
-              type="button"
-              onClick={() => setScope("all")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
-                scope === "all"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600"
-              }`}
-            >
-              ทั้งจังหวัด
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* Issue Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {issues.map((iss) => (
-          <div
-            key={iss.id}
-            className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
-          >
-            <div className="space-y-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${ISSUE_STATUS_META[iss.status].bg} ${ISSUE_STATUS_META[iss.status].text}`}
-                  >
-                    {ISSUE_STATUS_META[iss.status].label}
-                  </span>
-                  <h3 className="mt-2 text-base font-semibold text-slate-900">
-                    {iss.title}
-                  </h3>
-                  <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                    <IconMapPin size={13} />
-                    <span>
-                      {iss.subdistrict_name} อ.{iss.district_name}
-                      {iss.village_name ? ` · ${iss.village_name}` : ""}
-                    </span>
-                  </div>
-                </div>
-                <div
-                  className={`shrink-0 rounded-xl px-3.5 py-2 text-center ${
-                    iss.status === "resolved"
-                      ? "bg-emerald-50 text-emerald-700"
-                      : iss.water_days_remaining < 7
-                        ? "bg-red-50 text-red-700"
-                        : "bg-amber-50 text-amber-800"
+      {/* Demo Review Note */}
+      <div className="rounded-xl border border-dashed border-indigo-300 bg-indigo-50/70 px-3.5 py-2 text-xs text-indigo-950">
+        <span className="mr-1.5 inline-block rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+          DEMO NOTE
+        </span>
+        <strong>ยืนยันขั้นตอนกับเจ้าหน้าที่ ปภ.:</strong> รับแจ้งเหตุ →
+        โทรตรวจสอบผู้แจ้ง (แก้ไขตัวเลขหน้างานได้) → ยืนยันเหตุจริง →
+        กดส่งทรัพยากรใกล้จุดเกิดเหตุในหน้านี้ทันที (ปัจจุบันให้ ปภ.จังหวัด +
+        เจ้าหน้าที่อำเภอในเขต กดยืนยันได้)
+      </div>
+
+      {/* Filter & Search Toolbar */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Status / Verification Tabs */}
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                {
+                  id: "pending_verify",
+                  label: "รอโทรยืนยัน",
+                  count: counts.pending,
+                  highlight: counts.pending > 0,
+                },
+                {
+                  id: "active",
+                  label: "ยังไม่คลี่คลาย",
+                  count: counts.active,
+                  highlight: false,
+                },
+                {
+                  id: "resolved",
+                  label: "แก้ไขแล้ว",
+                  count: counts.resolved,
+                  highlight: false,
+                },
+                {
+                  id: "all",
+                  label: "ทั้งหมด",
+                  count: counts.all,
+                  highlight: false,
+                },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
+                  tab === t.id
+                    ? "bg-[#0F2942] text-white"
+                    : t.highlight
+                      ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                <span>{t.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                    tab === t.id
+                      ? "bg-white/20 text-white"
+                      : t.highlight
+                        ? "bg-amber-500 text-white"
+                        : "bg-white text-slate-700"
                   }`}
                 >
-                  <div className="text-xl font-semibold tabular-nums leading-none">
-                    {iss.water_days_remaining}
-                  </div>
-                  <div className="mt-1 text-[10px] font-medium">วันน้ำเหลือ</div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-xl bg-slate-50 p-2.5">
-                  <div className="text-base font-semibold tabular-nums text-slate-900">
-                    {iss.affected_households.toLocaleString()}
-                  </div>
-                  <div className="text-[11px] text-slate-500">ครัวเรือน</div>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-2.5">
-                  <div className="text-base font-semibold tabular-nums text-slate-900">
-                    {iss.affected_people.toLocaleString()}
-                  </div>
-                  <div className="text-[11px] text-slate-500">ประชากร (คน)</div>
-                </div>
-                <div className="rounded-xl bg-red-50/70 p-2.5">
-                  <div className="text-base font-semibold tabular-nums text-red-700">
-                    {iss.fragile_population.toLocaleString()}
-                  </div>
-                  <div className="text-[11px] text-red-700/80">กลุ่มเปราะบาง</div>
-                </div>
-              </div>
-
-              {iss.photo_data && (
-                <img
-                  src={iss.photo_data}
-                  alt="ภาพถ่ายหน้างาน"
-                  className="h-40 w-full rounded-xl object-cover border border-slate-200"
-                />
-              )}
-
-              {iss.description && (
-                <p className="text-xs leading-relaxed text-slate-600">
-                  {iss.description}
-                </p>
-              )}
-
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs">
-                <span className="text-slate-600 truncate">
-                  ผู้รายงาน:{" "}
-                  <strong className="font-medium text-slate-900">
-                    {iss.reporter_name}
-                  </strong>
+                  {t.count}
                 </span>
-                {iss.reporter_phone && (
-                  <a
-                    href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1 text-xs font-medium text-white"
+              </button>
+            ))}
+          </div>
+
+          {isLocal && (
+            <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setScope("my_area")}
+                className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                  scope === "my_area"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600"
+                }`}
+              >
+                เขตของฉัน
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope("all")}
+                className={`rounded-lg px-3 py-1 text-xs font-medium ${
+                  scope === "all"
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-600"
+                }`}
+              >
+                ทั้งจังหวัด
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Search + District + Urgency */}
+        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+          <div className="relative md:col-span-6">
+            <IconSearch
+              size={15}
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาหมู่บ้าน, ตำบล, อำเภอ, ชื่อเรื่อง, หรือชื่อ/เบอร์ผู้แจ้ง..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-2 pr-3 pl-9 text-sm focus:border-slate-400 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <select
+              value={districtFilter}
+              onChange={(e) => setDistrictFilter(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+            >
+              <option value="all">ทุกอำเภอ (26 อำเภอ)</option>
+              {districts.map((d) => (
+                <option key={d.code} value={d.code}>
+                  อ.{d.name_th}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-3">
+            <select
+              value={urgencyFilter}
+              onChange={(e) =>
+                setUrgencyFilter(
+                  e.target.value as "all" | "critical" | "urgent" | "watch",
+                )
+              }
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
+            >
+              <option value="all">ทุกระดับความเร่งด่วน</option>
+              <option value="critical">วิกฤต (น้ำเหลือ &lt; 7 วัน)</option>
+              <option value="urgent">เร่งด่วน (7–15 วัน)</option>
+              <option value="watch">เฝ้าระวัง (&gt; 15 วัน)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Sortable Data Table */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600">
+              <tr>
+                <th className="whitespace-nowrap px-3.5 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("water_days_remaining")}
+                    className="hover:text-slate-900"
                   >
-                    <IconPhone size={12} />
-                    <span>{iss.reporter_phone}</span>
+                    น้ำเหลือ{sortArrow("water_days_remaining")}
+                  </button>
+                </th>
+                <th className="px-3.5 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("district_name")}
+                    className="hover:text-slate-900"
+                  >
+                    พื้นที่ / จุดแจ้งเหตุ{sortArrow("district_name")}
+                  </button>
+                </th>
+                <th className="whitespace-nowrap px-3.5 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("affected_people")}
+                    className="hover:text-slate-900"
+                  >
+                    ผู้ได้รับผลกระทบ{sortArrow("affected_people")}
+                  </button>
+                </th>
+                <th className="whitespace-nowrap px-3.5 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("fragile_population")}
+                    className="hover:text-slate-900"
+                  >
+                    เปราะบาง{sortArrow("fragile_population")}
+                  </button>
+                </th>
+                <th className="whitespace-nowrap px-3.5 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("verification_status")}
+                    className="hover:text-slate-900"
+                  >
+                    การยืนยัน / สถานะ{sortArrow("verification_status")}
+                  </button>
+                </th>
+                <th className="whitespace-nowrap px-3.5 py-3">
+                  ผู้แจ้งเหตุ (โทรตรวจ)
+                </th>
+                <th className="whitespace-nowrap px-3.5 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("created_at")}
+                    className="hover:text-slate-900"
+                  >
+                    วันที่แจ้ง{sortArrow("created_at")}
+                  </button>
+                </th>
+                <th className="whitespace-nowrap px-3.5 py-3 text-right">
+                  จัดการ
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {filteredAndSorted.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-6 py-12 text-center text-sm text-slate-400"
+                  >
+                    ไม่พบรายการแจ้งเหตุที่ตรงกับเงื่อนไขการค้นหา
+                  </td>
+                </tr>
+              ) : (
+                filteredAndSorted.map((iss) => {
+                  const vKey = iss.verification_status ?? "pending";
+                  const vMeta = VERIFICATION_STATUS_META[vKey];
+                  const sMeta = ISSUE_STATUS_META[iss.status];
+                  const dayTone =
+                    iss.water_days_remaining < 7
+                      ? "bg-red-600 text-white"
+                      : iss.water_days_remaining <= 15
+                        ? "bg-amber-500 text-white"
+                        : "bg-sky-600 text-white";
+
+                  return (
+                    <tr
+                      key={iss.id}
+                      className={`transition hover:bg-slate-50/80 ${
+                        vKey === "pending" && iss.status !== "resolved"
+                          ? "bg-amber-50/25"
+                          : ""
+                      }`}
+                    >
+                      {/* Water Days */}
+                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                        <span
+                          className={`inline-flex min-w-[54px] items-center justify-center rounded-lg px-2 py-1 text-xs font-bold tabular-nums shadow-xs ${dayTone}`}
+                        >
+                          {iss.water_days_remaining} วัน
+                        </span>
+                      </td>
+
+                      {/* Location + Title */}
+                      <td className="max-w-[280px] px-3.5 py-3 align-top">
+                        <div className="font-semibold text-slate-900 leading-snug">
+                          {iss.village_name
+                            ? `${iss.village_name} · ${iss.subdistrict_name}`
+                            : iss.subdistrict_name}{" "}
+                          <span className="font-medium text-slate-600">
+                            อ.{iss.district_name}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
+                          {iss.title}
+                        </div>
+                        {iss.assigned_resources.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1">
+                            {iss.assigned_resources.map((ar) => (
+                              <span
+                                key={ar.id}
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 ring-1 ring-emerald-200"
+                              >
+                                <IconTruck size={10} />
+                                {ar.name}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* People & Households */}
+                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                        <div className="font-bold tabular-nums text-slate-900">
+                          {iss.affected_people.toLocaleString()} คน
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {iss.affected_households.toLocaleString()} ครัวเรือน
+                        </div>
+                      </td>
+
+                      {/* Fragile */}
+                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                        <span className="font-bold tabular-nums text-red-700">
+                          {iss.fragile_population} คน
+                        </span>
+                      </td>
+
+                      {/* Verification & Status */}
+                      <td className="whitespace-nowrap px-3.5 py-3 align-top space-y-1">
+                        <div>
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${vMeta.bg} ${vMeta.text}`}
+                          >
+                            {vMeta.label}
+                          </span>
+                        </div>
+                        <div>
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${sMeta.bg} ${sMeta.text}`}
+                          >
+                            {sMeta.label}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Reporter + Direct Call */}
+                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                        <div className="font-medium text-slate-800">
+                          {iss.reporter_name}
+                        </div>
+                        {iss.reporter_phone && (
+                          <a
+                            href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                            className="mt-1 inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#0F2942] hover:bg-[#0F2942] hover:text-white transition"
+                          >
+                            <IconPhone size={11} />
+                            <span>{iss.reporter_phone}</span>
+                          </a>
+                        )}
+                      </td>
+
+                      {/* Created Date */}
+                      <td className="whitespace-nowrap px-3.5 py-3 align-top text-[11px] text-slate-500">
+                        {new Date(iss.created_at).toLocaleDateString("th-TH", {
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="whitespace-nowrap px-3.5 py-3 align-top text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-1.5">
+                          {vKey === "pending" &&
+                            iss.status !== "resolved" &&
+                            iss.can_verify && (
+                              <button
+                                type="button"
+                                onClick={() => openVerifyModal(iss)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-700"
+                              >
+                                <IconPhone size={12} />
+                                <span>โทรตรวจ / ยืนยัน</span>
+                              </button>
+                            )}
+
+                          {iss.status !== "resolved" && canWrite && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPickerCategory("all");
+                                setPickerSearch("");
+                                setPickerIssue(iss);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#173a5c]"
+                            >
+                              <IconTruck size={12} />
+                              <span>ส่งทรัพยากร</span>
+                            </button>
+                          )}
+
+                          {iss.status !== "resolved" && iss.can_manage && (
+                            <button
+                              type="button"
+                              onClick={() => updateStatus(iss, "resolved")}
+                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                            >
+                              <IconCheck size={12} />
+                              <span>แก้ไขแล้ว</span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Verify Phone Call Modal */}
+      {verifyTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs">
+          <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  โทรตรวจสอบและยืนยันเหตุภัยแล้ง
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {verifyTarget.village_name
+                    ? `${verifyTarget.village_name} · `
+                    : ""}
+                  {verifyTarget.subdistrict_name} อ.{verifyTarget.district_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVerifyTarget(null)}
+                aria-label="ปิดหน้าต่าง"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              {/* Direct Phone Call Box */}
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+                <div className="min-w-0">
+                  <div className="text-[11px] text-slate-500">
+                    ผู้แจ้งเหตุจากพื้นที่
+                  </div>
+                  <div className="text-sm font-semibold text-slate-900 truncate">
+                    {verifyTarget.reporter_name}
+                  </div>
+                  <div className="text-xs text-slate-600">
+                    {verifyTarget.title}
+                  </div>
+                </div>
+                {verifyTarget.reporter_phone && (
+                  <a
+                    href={`tel:${verifyTarget.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#173a5c]"
+                  >
+                    <IconPhone size={14} />
+                    <span>โทร {verifyTarget.reporter_phone}</span>
                   </a>
                 )}
               </div>
 
-              {iss.assigned_resources.length > 0 && (
-                <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-3 space-y-1">
-                  <div className="text-xs font-semibold text-amber-900">
-                    ทรัพยากรที่เข้าช่วยเหลือแล้ว ({iss.assigned_resources.length})
-                  </div>
-                  {iss.assigned_resources.map((ar) => (
-                    <div key={ar.id} className="text-xs text-amber-900/90">
-                      • {ar.name} ({ar.owner_name})
-                    </div>
-                  ))}
-                </div>
+              {verifyTarget.photo_data && (
+                <img
+                  src={verifyTarget.photo_data}
+                  alt="ภาพถ่ายหน้างาน"
+                  className="h-40 w-full rounded-xl border border-slate-200 object-cover"
+                />
               )}
-            </div>
 
-            {canWrite && iss.status !== "resolved" && (
-              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                {resources.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const sorted = [...resources].sort(
-                        (a, b) =>
-                          haversineKm(iss.latitude, iss.longitude, a.latitude, a.longitude) -
-                          haversineKm(iss.latitude, iss.longitude, b.latitude, b.longitude),
-                      );
-                      setAssignForIssue(iss);
-                      setSelectedResourceId(sorted[0].id);
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-amber-700"
-                  >
-                    <IconTruck size={14} />
-                    <span>ส่งทรัพยากรช่วย</span>
-                  </button>
-                )}
-                {iss.can_manage && iss.status === "open" && (
-                  <button
-                    type="button"
-                    onClick={() => updateStatus(iss, "in_progress")}
-                    className="rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#173a5c]"
-                  >
-                    เริ่มดำเนินการ
-                  </button>
-                )}
-                {iss.can_manage && (
-                  <button
-                    type="button"
-                    onClick={() => updateStatus(iss, "resolved")}
-                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-emerald-700"
-                  >
-                    <IconCheck size={14} />
-                    <span>แก้ไขแล้ว</span>
-                  </button>
-                )}
+              {/* Quick-Adjust Numbers During Phone Verification */}
+              <div>
+                <div className="mb-2 text-xs font-semibold text-slate-700">
+                  ตรวจสอบ / แก้ไขตัวเลขหลังโทรสอบถาม (ถ้ามีการเปลี่ยนแปลง)
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-500">
+                      น้ำเหลือ (วัน)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={verifyDays}
+                      onChange={(e) => setVerifyDays(Number(e.target.value))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-500">
+                      ครัวเรือน
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={verifyHouseholds}
+                      onChange={(e) =>
+                        setVerifyHouseholds(Number(e.target.value))
+                      }
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-slate-500">
+                      ประชาชน (คน)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={verifyPeople}
+                      onChange={(e) => setVerifyPeople(Number(e.target.value))}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-red-600">
+                      เปราะบาง (คน)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={verifyFragile}
+                      onChange={(e) => setVerifyFragile(Number(e.target.value))}
+                      className="w-full rounded-xl border border-red-300 px-3 py-2 text-sm font-semibold text-red-700"
+                    />
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
-        ))}
-      </div>
 
-      {/* Resource Picker Modal (Sorted by Distance) */}
-      {assignForIssue && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl space-y-4">
-            <div>
-              <h3 className="text-base font-semibold text-slate-900">
-                เลือกทรัพยากรที่จะส่งไปช่วย
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
-                เรียงจากใกล้จุดเกิดเหตุมากที่สุด · {assignForIssue.subdistrict_name} อ.
-                {assignForIssue.district_name}
-              </p>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  บันทึกผลการโทรตรวจสอบ
+                </label>
+                <input
+                  type="text"
+                  value={verifyNote}
+                  onChange={(e) => setVerifyNote(e.target.value)}
+                  placeholder="เช่น โทรยืนยันกับ อบต. แล้ว ขาดแคลนน้ำจริง ต้องการรถน้ำด่วน"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={verifyBusy}
+                  onClick={() => submitVerify("rejected")}
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                >
+                  แจ้งซ้ำ / ไม่พบเหตุ
+                </button>
+                <button
+                  type="button"
+                  disabled={verifyBusy}
+                  onClick={() => submitVerify("verified")}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  <IconCheck size={14} />
+                  <span>{verifyBusy ? "กำลังบันทึก..." : "ยืนยันเหตุจริง"}</span>
+                </button>
+              </div>
             </div>
-            <select
-              value={selectedResourceId}
-              onChange={(e) => setSelectedResourceId(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            >
-              {[...resources]
-                .map((r) => ({
-                  r,
-                  km: haversineKm(
-                    assignForIssue.latitude,
-                    assignForIssue.longitude,
-                    r.latitude,
-                    r.longitude,
-                  ),
-                }))
-                .sort((a, b) => a.km - b.km)
-                .map(({ r, km }) => (
-                  <option key={r.id} value={r.id}>
-                    [~{km} กม.] {r.name} ({r.owner_name})
-                  </option>
+          </div>
+        </div>
+      )}
+
+      {/* Smart Nearest-Resource Picker Modal */}
+      {pickerIssue && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs">
+          <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  เลือกทรัพยากรที่ใกล้ที่สุดเพื่อส่งช่วย
+                </h2>
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                  <IconMapPin size={12} />
+                  <span>
+                    {pickerIssue.village_name
+                      ? `${pickerIssue.village_name} · `
+                      : ""}
+                    {pickerIssue.subdistrict_name} อ.{pickerIssue.district_name}{" "}
+                    (น้ำเหลือ {pickerIssue.water_days_remaining} วัน)
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerIssue(null)}
+                aria-label="ปิดหน้าต่าง"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            {/* Picker Filters */}
+            <div className="space-y-2.5 border-b border-slate-100 bg-slate-50/70 px-5 py-3">
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "ทั้งหมด" },
+                    { id: "vehicle", label: "รถน้ำ / ยานพาหนะ" },
+                    { id: "pump", label: "เครื่องสูบน้ำ" },
+                    { id: "machine", label: "เครื่องจักรกล" },
+                  ] as const
+                ).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setPickerCategory(c.id)}
+                    className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                      pickerCategory === c.id
+                        ? "bg-[#0F2942] text-white"
+                        : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
                 ))}
-            </select>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAssignForIssue(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-700"
-              >
-                ยกเลิก
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const res = resources.find((r) => r.id === selectedResourceId);
-                  if (res) {
-                    setBorrowModal({ resource: res, issueId: assignForIssue.id });
-                  }
-                  setAssignForIssue(null);
-                }}
-                className="rounded-xl bg-[#0F2942] px-5 py-2 text-xs font-medium text-white"
-              >
-                ถัดไป
-              </button>
+              </div>
+              <div className="relative">
+                <IconSearch
+                  size={14}
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="text"
+                  value={pickerSearch}
+                  onChange={(e) => setPickerSearch(e.target.value)}
+                  placeholder="ค้นหาชื่อเครื่องจักร, รถน้ำ, หรือหน่วยงานเจ้าของ..."
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-3 pl-9 text-xs"
+                />
+              </div>
+            </div>
+
+            {/* Distance-Sorted List */}
+            <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto px-5 py-2">
+              {pickerResources.length === 0 ? (
+                <div className="py-10 text-center text-sm text-slate-400">
+                  ไม่พบทรัพยากรพร้อมใช้ที่ตรงกับคำค้นหา
+                </div>
+              ) : (
+                pickerResources.map(({ resource, distanceKm }) => (
+                  <div
+                    key={resource.id}
+                    className="flex items-center justify-between gap-3 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+                          ~{distanceKm} กม.
+                        </span>
+                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          {CATEGORY_LABELS[resource.category]}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-900">
+                          {resource.name}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        สังกัด: {resource.owner_name} ·{" "}
+                        {resource.current_location_label}
+                      </div>
+                    </div>
+
+                    {resource.can_manage ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const targetIssueId = pickerIssue.id;
+                          setPickerIssue(null);
+                          setBorrowModal({
+                            resource,
+                            issueId: targetIssueId,
+                          });
+                        }}
+                        className="shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                      >
+                        ส่งช่วย
+                      </button>
+                    ) : (
+                      resource.owner_contact_phone && (
+                        <a
+                          href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-medium text-white hover:bg-[#173a5c]"
+                        >
+                          <IconPhone size={12} />
+                          <span>โทรขอ ({resource.owner_contact_phone})</span>
+                        </a>
+                      )
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -371,7 +1085,10 @@ export function IssuesPage() {
           issues={issues}
           preselectedIssueId={borrowModal.issueId}
           onClose={() => setBorrowModal(null)}
-          onSuccess={load}
+          onSuccess={() => {
+            load();
+            flash("บันทึกการส่งทรัพยากรเข้าช่วยเหลือเรียบร้อยแล้ว");
+          }}
         />
       )}
     </div>

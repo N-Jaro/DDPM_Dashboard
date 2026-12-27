@@ -31,6 +31,15 @@ const updateIssueSchema = z.object({
   note: z.string().optional(),
 });
 
+const verifyIssueSchema = z.object({
+  decision: z.enum(["verified", "rejected"]),
+  water_days_remaining: z.number().int().min(0).max(365).optional(),
+  affected_households: z.number().int().min(0).optional(),
+  affected_people: z.number().int().min(0).optional(),
+  fragile_population: z.number().int().min(0).optional(),
+  note: z.string().optional().default(""),
+});
+
 function computeSeverity(waterDays: number): "critical" | "urgent" | "watch" {
   if (waterDays < 7) return "critical";
   if (waterDays <= 15) return "urgent";
@@ -46,7 +55,9 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
 
   if (status && status !== "all") {
     if (status === "active") {
-      where.push(`i.status != 'resolved'`);
+      where.push(`i.status != 'resolved' AND i.verification_status != 'rejected'`);
+    } else if (status === "pending_verify") {
+      where.push(`i.verification_status = 'pending' AND i.status != 'resolved'`);
     } else {
       params.push(status);
       where.push(`i.status = $${params.length}`);
@@ -70,6 +81,7 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
     `SELECT i.*,
             d.name_th AS district_name,
             s.name_th AS subdistrict_name,
+            vu.full_name AS verified_by_name,
             COALESCE(
               (SELECT json_agg(json_build_object(
                 'id', r.id, 'name', r.name, 'kind', r.kind,
@@ -81,6 +93,7 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
      FROM drought_issues i
      JOIN districts d ON d.code = i.district_code
      JOIN subdistricts s ON s.code = i.subdistrict_code
+     LEFT JOIN users vu ON vu.id = i.verified_by
      ${where.length ? "WHERE " + where.join(" AND ") : ""}
      ORDER BY
        CASE WHEN i.status = 'resolved' THEN 2 ELSE 1 END,
@@ -94,6 +107,9 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
   const enriched = rows.map((row) => ({
     ...row,
     can_manage: canManageArea(user, row.district_code, row.subdistrict_code),
+    can_verify:
+      user.role === "admin" ||
+      (user.role === "amphoe_officer" && user.districtCode === row.district_code),
   }));
 
   res.json({ issues: enriched });
@@ -254,6 +270,86 @@ issuesRouter.patch("/:id", requireAuth, async (req, res) => {
       ],
     );
   }
+
+  res.json({ issue: updated.rows[0] });
+});
+
+issuesRouter.post("/:id/verify", requireAuth, async (req, res) => {
+  const user = req.user!;
+  const parsed = verifyIssueSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "ข้อมูลการตรวจสอบไม่ถูกต้อง" });
+    return;
+  }
+
+  const { rows } = await pool.query(
+    "SELECT * FROM drought_issues WHERE id = $1",
+    [req.params.id],
+  );
+  const issue = rows[0];
+  if (!issue) {
+    res.status(404).json({ error: "ไม่พบรายการแจ้งเหตุนี้" });
+    return;
+  }
+
+  const canVerify =
+    user.role === "admin" ||
+    (user.role === "amphoe_officer" &&
+      user.districtCode === issue.district_code);
+  if (!canVerify) {
+    res
+      .status(403)
+      .json({ error: "เฉพาะผู้ดูแลระบบ (ปภ.) หรือเจ้าหน้าที่อำเภอในเขตเท่านั้นที่สามารถยืนยันเหตุได้" });
+    return;
+  }
+
+  const d = parsed.data;
+  const nextDays = d.water_days_remaining ?? issue.water_days_remaining;
+  const nextSeverity = computeSeverity(nextDays);
+  const isRejected = d.decision === "rejected";
+  const nextStatus = isRejected ? "resolved" : issue.status;
+  const defaultNote = isRejected
+    ? "โทรตรวจสอบแล้ว: แจ้งซ้ำหรือไม่พบเหตุ"
+    : "โทรตรวจสอบกับผู้แจ้งเหตุแล้ว ยืนยันเหตุจริง";
+  const noteText = d.note?.trim() || defaultNote;
+
+  const updated = await pool.query(
+    `UPDATE drought_issues
+     SET verification_status = $1,
+         verified_by = $2,
+         verified_at = NOW(),
+         verification_note = $3,
+         status = $4,
+         water_days_remaining = $5,
+         affected_households = $6,
+         affected_people = $7,
+         fragile_population = $8,
+         severity = $9,
+         resolved_at = CASE WHEN $10 THEN COALESCE(resolved_at, NOW()) ELSE resolved_at END,
+         resolution_note = CASE WHEN $10 THEN $3 ELSE resolution_note END,
+         updated_at = NOW()
+     WHERE id = $11
+     RETURNING *`,
+    [
+      d.decision,
+      user.id,
+      noteText,
+      nextStatus,
+      nextDays,
+      d.affected_households ?? issue.affected_households,
+      d.affected_people ?? issue.affected_people,
+      d.fragile_population ?? issue.fragile_population,
+      nextSeverity,
+      isRejected,
+      issue.id,
+    ],
+  );
+
+  await pool.query(
+    `INSERT INTO issue_updates (issue_id, status, note, acted_by)
+     VALUES ($1, $2, $3, $4)`,
+    [issue.id, nextStatus, noteText, user.id],
+  );
 
   res.json({ issue: updated.rows[0] });
 });

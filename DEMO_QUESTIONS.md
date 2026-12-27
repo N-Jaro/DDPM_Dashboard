@@ -10,3 +10,14 @@
 - **Where it is marked in UI:**
   - `BorrowResourceModal` displays a `DEMO NOTE` banner whenever dispatching a `province`-owned resource.
   - Code location: `backend/src/routes/resources.ts` (`isWithinOwnerBoundary`) and `src/v2/components/BorrowResourceModal.tsx`.
+
+## 2. Issue Verification & Resource Search Workflow
+- **Current behavior (for demo):**
+  - Issues page uses a **searchable, filterable, sortable table** with a dedicated **`รอโทรยืนยัน`** tab.
+  - Both **Admin (ปภ.จังหวัด)** and **Amphoe officers (within own district)** can click **`โทรตรวจ / ยืนยัน`** to call the reporter, optionally adjust reported numbers (`วันน้ำคงเหลือ / ครัวเรือน / คน / เปราะบาง`), and mark **`ยืนยันเหตุจริง`** or **`แจ้งซ้ำ / ไม่พบเหตุ`**.
+  - Unverified (`pending`) issues still appear on the Overview map so critical (<7 day) cases are not delayed while waiting for phone confirmation.
+  - Clicking **`ส่งทรัพยากร`** on an issue row opens a **Smart Nearest-Resource Picker** sorted by distance (`~กม.`) with category filter + search right inside the Issues page (while the Resources page remains full inventory management).
+- **Questions to ask the officer:**
+  > 1. ขั้นตอนรับแจ้งเหตุ → โทรตรวจสอบผู้แจ้ง → ยืนยันเหตุ → ส่งทรัพยากรใกล้จุดเกิดเหตุ สอดคล้องกับการปฏิบัติงานจริงของ ปภ. หรือไม่?
+  > 2. ผู้มีสิทธิ์กด "ยืนยันเหตุ" ควรเป็นเฉพาะ **ปภ.จังหวัด (Admin)** หรือให้ **เจ้าหน้าที่อำเภอ** ยืนยันในเขตอำเภอตนเองได้ด้วย?
+  > 3. จุดแจ้งเหตุที่ยัง "รอโทรยืนยัน" ควรแสดงบนแผนที่ภาพรวมทันที (ติดป้ายรอตรวจ) หรือรอให้ยืนยันก่อนจึงแสดงบนแผนที่?

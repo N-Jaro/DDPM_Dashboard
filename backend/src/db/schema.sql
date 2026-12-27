@@ -55,6 +55,13 @@ CREATE TABLE IF NOT EXISTS drought_issues (
 );
 
 ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS photo_data TEXT;
+ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS verified_by INTEGER REFERENCES users(id);
+ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
+ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS verification_note TEXT NOT NULL DEFAULT '';
+UPDATE drought_issues
+SET verification_status = 'verified', verified_at = COALESCE(verified_at, updated_at)
+WHERE status IN ('in_progress', 'resolved') AND verification_status = 'pending';
 
 CREATE TABLE IF NOT EXISTS resources (
   id TEXT PRIMARY KEY,
