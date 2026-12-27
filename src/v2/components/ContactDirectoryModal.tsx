@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { ROLE_LABELS, type OfficerContact } from "../types";
+import { IconCheck, IconPhone, IconSearch, IconX } from "./Icons";
 
 interface ContactDirectoryModalProps {
   onClose: () => void;
@@ -20,21 +21,23 @@ export function ContactDirectoryModal({ onClose }: ContactDirectoryModalProps) {
 
   const copyPhone = async (c: OfficerContact) => {
     try {
-      await navigator.clipboard.writeText(`${c.full_name} (${c.organization}) โทร ${c.phone}`);
+      await navigator.clipboard.writeText(
+        `${c.full_name} (${c.organization}) โทร ${c.phone}`,
+      );
       setCopiedId(c.id);
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
-      // ignore clipboard errors on insecure contexts
+      // ignore clipboard errors
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-sm">
-      <div className="w-full max-w-xl max-h-[88vh] flex flex-col rounded-2xl bg-white shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs">
+      <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              📞 สมุดติดต่อเจ้าหน้าที่ (จังหวัด / อำเภอ / ตำบล)
+            <h2 className="text-base font-semibold text-slate-900">
+              สมุดติดต่อเจ้าหน้าที่ (จังหวัด / อำเภอ / ตำบล)
             </h2>
             <p className="text-xs text-slate-500">
               โทรประสานงานตรงกับเจ้าหน้าที่พื้นที่ได้ทันทีใน 1 คลิก
@@ -43,38 +46,44 @@ export function ContactDirectoryModal({ onClose }: ContactDirectoryModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-500 hover:bg-slate-100"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
-            ปิด
+            <IconX size={18} />
           </button>
         </div>
 
         <div className="border-b border-slate-100 p-4">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="ค้นหาชื่อเจ้าหน้าที่, อำเภอ, ตำบล หรือหน่วยงาน..."
-            className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm"
-          />
+          <div className="relative">
+            <IconSearch
+              size={16}
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="ค้นหาชื่อเจ้าหน้าที่, อำเภอ, ตำบล หรือหน่วยงาน..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm focus:border-slate-400 focus:bg-white focus:outline-none"
+            />
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+        <div className="flex-1 divide-y divide-slate-100 overflow-y-auto px-4">
           {contacts.map((c) => (
             <div
               key={c.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3.5"
+              className="flex flex-wrap items-center justify-between gap-3 py-3.5"
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-900">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
                     {ROLE_LABELS[c.role]}
                   </span>
-                  <span className="text-sm font-bold text-slate-900">
+                  <span className="text-sm font-medium text-slate-900">
                     {c.full_name}
                   </span>
                 </div>
-                <div className="mt-0.5 text-xs text-slate-600">
+                <div className="mt-0.5 text-xs text-slate-500">
                   {c.organization}
                   {c.subdistrict_name
                     ? ` · ${c.subdistrict_name} อ.${c.district_name}`
@@ -89,16 +98,24 @@ export function ContactDirectoryModal({ onClose }: ContactDirectoryModalProps) {
                   <>
                     <a
                       href={`tel:${c.phone.replace(/[^0-9+]/g, "")}`}
-                      className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-medium text-white hover:bg-[#173a5c]"
                     >
-                      📞 {c.phone}
+                      <IconPhone size={13} />
+                      <span>{c.phone}</span>
                     </a>
                     <button
                       type="button"
                       onClick={() => copyPhone(c)}
-                      className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
-                      {copiedId === c.id ? "✓ คัดลอกแล้ว" : "คัดลอก"}
+                      {copiedId === c.id ? (
+                        <>
+                          <IconCheck size={13} className="text-emerald-600" />
+                          <span>คัดลอกแล้ว</span>
+                        </>
+                      ) : (
+                        <span>คัดลอก</span>
+                      )}
                     </button>
                   </>
                 ) : (

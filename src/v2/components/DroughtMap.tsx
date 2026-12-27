@@ -20,23 +20,29 @@ interface DroughtMapProps {
   heightClass?: string;
 }
 
-const KHON_KAEN_CENTER: [number, number] = [102.78, 16.38];
+// Centered to display all 26 amphoes of Khon Kaen cleanly (including Chum Phae, Ban Phai, Phon, Nong Song Hong)
+const KHON_KAEN_CENTER: [number, number] = [102.62, 16.25];
+const KHON_KAEN_ZOOM = 8.15;
 
-const LIGHT_MAP_STYLE: maplibregl.StyleSpecification = {
+// Clean Carto Positron light basemap — low visual noise so status markers stand out
+const CLEAN_EXECUTIVE_STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {
-    osm: {
+    carto: {
       type: "raster",
-      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tiles: [
+        "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+        "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+      ],
       tileSize: 256,
-      attribution: "© OpenStreetMap contributors",
+      attribution: "© OpenStreetMap · © CARTO",
     },
   },
   layers: [
     {
-      id: "osm-tiles",
+      id: "carto-tiles",
       type: "raster",
-      source: "osm",
+      source: "carto",
       minzoom: 0,
       maxzoom: 19,
     },
@@ -52,7 +58,7 @@ export function DroughtMap({
   selectedResourceId = null,
   onSelectIssue,
   onSelectResource,
-  heightClass = "h-[480px]",
+  heightClass = "h-[540px]",
 }: DroughtMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -63,11 +69,11 @@ export function DroughtMap({
     if (!containerRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: LIGHT_MAP_STYLE,
+      style: CLEAN_EXECUTIVE_STYLE,
       center: KHON_KAEN_CENTER,
-      zoom: 8.6,
+      zoom: KHON_KAEN_ZOOM,
     });
-    map.addControl(new maplibregl.NavigationControl(), "top-right");
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     map.on("load", () => {
       mapReadyRef.current = true;
       map.addSource("connector-lines", {
@@ -80,8 +86,8 @@ export function DroughtMap({
         source: "connector-lines",
         paint: {
           "line-color": ["get", "color"],
-          "line-width": 3,
-          "line-dasharray": [2, 2],
+          "line-width": 2.5,
+          "line-dasharray": [3, 2],
           "line-opacity": 0.9,
         },
       });
@@ -95,9 +101,7 @@ export function DroughtMap({
     };
   }, []);
 
-  // Draw dashed connector lines:
-  // - Selected Issue -> Top 3 nearest available resources (emerald)
-  // - Selected Borrowed Resource -> Owner's home coordinates (amber)
+  // Draw dashed connector lines
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -159,14 +163,11 @@ export function DroughtMap({
       src.setData({ type: "FeatureCollection", features });
     };
 
-    if (mapReadyRef.current) {
-      updateLines();
-    } else {
-      map.once("load", updateLines);
-    }
+    if (mapReadyRef.current) updateLines();
+    else map.once("load", updateLines);
   }, [selectedIssueId, selectedResourceId, issues, resources]);
 
-  // Render markers
+  // Render sleek, non-cluttered markers
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -179,66 +180,58 @@ export function DroughtMap({
       : null;
     const nearestIds = new Map<string, number>();
     if (selectedIssue) {
-      for (const n of findNearestAvailableResources(
-        selectedIssue,
-        resources,
-        3,
-      )) {
+      for (const n of findNearestAvailableResources(selectedIssue, resources, 3)) {
         nearestIds.set(n.resource.id, n.distanceKm);
       }
     }
 
     if (showResources) {
+      // Track overlapping coordinates and apply gentle spiral offset so pins stay clickable
+      const coordCount = new Map<string, number>();
       for (const r of resources) {
-        if (!Number.isFinite(r.latitude) || !Number.isFinite(r.longitude))
-          continue;
+        if (!Number.isFinite(r.latitude) || !Number.isFinite(r.longitude)) continue;
+        const key = `${r.latitude.toFixed(3)},${r.longitude.toFixed(3)}`;
+        const idx = coordCount.get(key) || 0;
+        coordCount.set(key, idx + 1);
+        const angle = idx * 0.9;
+        const radius = idx === 0 ? 0 : 0.004 * Math.sqrt(idx);
+        const lat = r.latitude + Math.sin(angle) * radius;
+        const lng = r.longitude + Math.cos(angle) * radius;
+
         const meta = RESOURCE_STATUS_META[r.status];
         const nearDist = nearestIds.get(r.id);
         const isSelected = selectedResourceId === r.id;
 
         const el = document.createElement("button");
         el.type = "button";
-        el.title = `${r.name} (เจ้าของ: ${r.owner_name})`;
+        el.title = `${r.name} · เจ้าของ: ${r.owner_name}`;
 
         if (nearDist !== undefined) {
-          // Highlight nearest available resource with distance pill
-          el.style.padding = "3px 8px";
+          el.style.padding = "4px 9px";
           el.style.borderRadius = "9999px";
-          el.style.backgroundColor = "#059669";
+          el.style.backgroundColor = "#047857";
           el.style.color = "#FFFFFF";
           el.style.fontSize = "11px";
-          el.style.fontWeight = "700";
+          el.style.fontWeight = "600";
           el.style.border = "2px solid #FFFFFF";
-          el.style.boxShadow = "0 0 0 3px rgba(5,150,105,0.35), 0 3px 8px rgba(0,0,0,0.3)";
+          el.style.boxShadow =
+            "0 0 0 3px rgba(5,150,105,0.28), 0 3px 8px rgba(15,23,42,0.28)";
           el.style.cursor = "pointer";
           el.style.whiteSpace = "nowrap";
-          el.textContent = `🚒 ${nearDist} กม.`;
+          el.textContent = `${nearDist} กม.`;
         } else {
-          el.style.width = isSelected || r.is_borrowed ? "28px" : "22px";
-          el.style.height = isSelected || r.is_borrowed ? "28px" : "22px";
-          el.style.borderRadius = "7px";
+          const size = isSelected ? 20 : r.is_borrowed ? 16 : 13;
+          el.style.width = `${size}px`;
+          el.style.height = `${size}px`;
+          el.style.borderRadius = "9999px";
           el.style.backgroundColor = meta.dot;
           el.style.border = isSelected
-            ? "3px solid #0F172A"
+            ? "3px solid #0F2942"
             : r.is_borrowed
-              ? "3px solid #FEF3C7"
+              ? "2.5px solid #FEF3C7"
               : "2px solid #FFFFFF";
-          el.style.boxShadow = "0 2px 6px rgba(15,23,42,0.35)";
+          el.style.boxShadow = "0 1px 4px rgba(15,23,42,0.35)";
           el.style.cursor = "pointer";
-          el.style.display = "flex";
-          el.style.alignItems = "center";
-          el.style.justifyContent = "center";
-          el.style.color = "#FFFFFF";
-          el.style.fontSize = "11px";
-          el.style.fontWeight = "700";
-          el.textContent =
-            r.category === "water_source"
-              ? "น้ำ"
-              : r.is_borrowed
-                ? "ยืม"
-                : r.category === "pump"
-                  ? "สูบ"
-                  : "รถ";
         }
 
         el.addEventListener("click", (ev) => {
@@ -247,7 +240,7 @@ export function DroughtMap({
         });
 
         const marker = new maplibregl.Marker({ element: el })
-          .setLngLat([r.longitude, r.latitude])
+          .setLngLat([lng, lat])
           .addTo(map);
         markersRef.current.push(marker);
       }
@@ -255,10 +248,7 @@ export function DroughtMap({
 
     if (showIssues) {
       for (const issue of issues) {
-        if (
-          !Number.isFinite(issue.latitude) ||
-          !Number.isFinite(issue.longitude)
-        )
+        if (!Number.isFinite(issue.latitude) || !Number.isFinite(issue.longitude))
           continue;
         const isResolved = issue.status === "resolved";
         const bg = isResolved
@@ -266,30 +256,31 @@ export function DroughtMap({
           : issue.water_days_remaining < 7
             ? "#DC2626"
             : issue.water_days_remaining <= 15
-              ? "#EA580C"
-              : "#CA8A04";
+              ? "#D97706"
+              : "#0284C7";
 
         const isSelected = selectedIssueId === issue.id;
         const el = document.createElement("button");
         el.type = "button";
-        el.title = `${issue.title} (น้ำเหลือ ${issue.water_days_remaining} วัน)`;
-        el.style.padding = "4px 9px";
+        el.title = `${issue.subdistrict_name} อ.${issue.district_name} — น้ำเหลือ ${issue.water_days_remaining} วัน`;
+        el.style.padding = "5px 11px";
         el.style.borderRadius = "9999px";
         el.style.backgroundColor = bg;
         el.style.color = "#FFFFFF";
-        el.style.fontWeight = "700";
+        el.style.fontWeight = "600";
         el.style.fontSize = "12px";
+        el.style.letterSpacing = "0.01em";
         el.style.border = isSelected
-          ? "3px solid #0F172A"
+          ? "2.5px solid #0F2942"
           : "2px solid #FFFFFF";
         el.style.boxShadow = isSelected
-          ? "0 0 0 4px rgba(220,38,38,0.3), 0 4px 12px rgba(0,0,0,0.35)"
-          : "0 3px 10px rgba(0,0,0,0.3)";
+          ? "0 0 0 4px rgba(15,41,66,0.22), 0 4px 12px rgba(15,23,42,0.32)"
+          : "0 2px 8px rgba(15,23,42,0.28)";
         el.style.cursor = "pointer";
         el.style.whiteSpace = "nowrap";
         el.textContent = isResolved
-          ? "✓ แก้ไขแล้ว"
-          : `💧 ${issue.water_days_remaining} วัน`;
+          ? "แก้ไขแล้ว"
+          : `เหลือ ${issue.water_days_remaining} วัน`;
 
         el.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -313,7 +304,7 @@ export function DroughtMap({
     onSelectResource,
   ]);
 
-  // Fly to selected issue or resource
+  // Smooth pan to selected item
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -322,7 +313,7 @@ export function DroughtMap({
       if (hit) {
         map.flyTo({
           center: [hit.longitude, hit.latitude],
-          zoom: Math.max(map.getZoom(), 10.2),
+          zoom: Math.max(map.getZoom(), 9.8),
           duration: 500,
         });
       }
@@ -331,7 +322,7 @@ export function DroughtMap({
       if (hit) {
         map.flyTo({
           center: [hit.longitude, hit.latitude],
-          zoom: Math.max(map.getZoom(), 10.5),
+          zoom: Math.max(map.getZoom(), 10.2),
           duration: 500,
         });
       }
@@ -340,25 +331,25 @@ export function DroughtMap({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 ${heightClass}`}
+      className={`relative w-full overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-100 shadow-xs ${heightClass}`}
     >
       <div ref={containerRef} className="h-full w-full" />
-      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-2 rounded-xl bg-white/95 px-3 py-2 text-xs font-medium text-slate-700 shadow-md backdrop-blur">
+      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-white/95 px-3.5 py-2 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur">
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-full bg-red-600" />
+          <span className="h-2.5 w-2.5 rounded-full bg-red-600" />
           วิกฤต (&lt;7 วัน)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-full bg-orange-600" />
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-600" />
           เร่งด่วน (7–15 วัน)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded bg-emerald-600" />
-          ทรัพยากรพร้อมใช้ / ใกล้สุด
+          <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+          ทรัพยากรพร้อมใช้
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded bg-amber-600" />
-          ถูกยืมไปช่วยพื้นที่อื่น
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-amber-200" />
+          ถูกยืมช่วยพื้นที่อื่น
         </span>
       </div>
     </div>

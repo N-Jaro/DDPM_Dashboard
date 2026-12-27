@@ -5,6 +5,16 @@ import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import {
+  IconAlert,
+  IconCheck,
+  IconList,
+  IconLogOut,
+  IconMap,
+  IconPlus,
+  IconSwap,
+  IconTruck,
+} from "../components/Icons";
+import {
   ISSUE_STATUS_META,
   RESOURCE_STATUS_META,
   ROLE_LABELS,
@@ -59,7 +69,7 @@ export function MobileOfficerPage() {
     try {
       await api.updateResourceStatus(r.id, status);
       await load();
-      flash(`อัปเดต "${r.name}" เป็น ${RESOURCE_STATUS_META[status].label} แล้ว`);
+      flash(`อัปเดต "${r.name}" เป็น ${RESOURCE_STATUS_META[status].label}`);
     } finally {
       setBusyId(null);
     }
@@ -85,7 +95,7 @@ export function MobileOfficerPage() {
         note: `อัปเดตวันน้ำคงเหลือจากมือถือเป็น ${nextDays} วัน`,
       });
       await load();
-      flash(`อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วันแล้ว ✓`);
+      flash(`อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วันแล้ว`);
     } finally {
       setBusyId(null);
     }
@@ -105,7 +115,7 @@ export function MobileOfficerPage() {
             : "เจ้าหน้าที่พื้นที่กำลังเข้าดำเนินการ",
       });
       await load();
-      flash("อัปเดตสถานะเรื่องแจ้งเหตุแล้ว ✓");
+      flash("อัปเดตสถานะเรื่องแจ้งเหตุแล้ว");
     } finally {
       setBusyId(null);
     }
@@ -114,28 +124,29 @@ export function MobileOfficerPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-slate-100 flex justify-center">
-      <div className="w-full max-w-md min-h-screen bg-slate-50 shadow-xl flex flex-col relative pb-24">
-        {/* Mobile Header */}
-        <header className="sticky top-0 z-20 bg-blue-800 px-4 py-4 text-white shadow">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-medium text-blue-200">
+    <div className="min-h-screen bg-slate-200/70 flex justify-center">
+      <div className="relative flex min-h-screen w-full max-w-md flex-col bg-[#F4F6F9] pb-24 shadow-2xl">
+        {/* Mobile Navy Header */}
+        <header className="sticky top-0 z-20 bg-[#0F2942] px-4 py-4 text-white shadow-md">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-amber-300">
                 ปภ. ขอนแก่น · แอปเจ้าหน้าที่พื้นที่
               </div>
-              <div className="text-base font-bold leading-snug">
+              <div className="mt-0.5 text-base font-semibold leading-snug truncate">
                 {boundaryText}
               </div>
-              <div className="text-[11px] text-blue-100">
-                {user.fullName} ({ROLE_LABELS[user.role]})
+              <div className="text-[11px] text-slate-300 truncate">
+                {user.fullName} · {ROLE_LABELS[user.role]}
               </div>
             </div>
-            <div className="flex flex-col items-end gap-1">
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
               <Link
                 to="/"
-                className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
               >
-                🖥️ หน้าเว็บหลัก
+                <IconMap size={12} />
+                <span>หน้าเว็บหลัก</span>
               </Link>
               <button
                 type="button"
@@ -143,22 +154,22 @@ export function MobileOfficerPage() {
                   logout();
                   navigate("/login");
                 }}
-                className="text-[11px] text-blue-200 underline"
+                className="inline-flex items-center gap-1 text-[11px] text-slate-300 hover:text-white"
               >
-                เปลี่ยนผู้ใช้
+                <IconLogOut size={12} />
+                <span>สลับผู้ใช้</span>
               </button>
             </div>
           </div>
         </header>
 
-        {/* Toast Feedback */}
         {toast && (
-          <div className="sticky top-[84px] z-20 mx-3 mt-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-center text-xs font-bold text-white shadow-lg">
-            {toast}
+          <div className="sticky top-[92px] z-20 mx-4 mt-2 flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+            <IconCheck size={14} className="text-emerald-400" />
+            <span>{toast}</span>
           </div>
         )}
 
-        {/* Main Content */}
         <div className="flex-1 p-4 space-y-4">
           {tab === "issues" && (
             <>
@@ -166,34 +177,35 @@ export function MobileOfficerPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(true)}
-                  className="w-full rounded-2xl bg-red-600 py-4 px-5 text-lg font-bold text-white shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0F2942] py-4 px-5 text-base font-semibold text-white shadow-md active:scale-[0.99] transition"
                 >
-                  🚨 + แจ้งปัญหาภัยแล้งใหม่
+                  <IconPlus size={18} />
+                  <span>แจ้งปัญหาภัยแล้งใหม่</span>
                 </button>
               ) : (
-                <div className="rounded-2xl bg-blue-50 border border-blue-200 p-3.5 text-xs text-blue-900">
-                  โหมดผู้บริหาร (ดูข้อมูลภาพรวม — สลับเป็นเจ้าหน้าที่ตำบล/อำเภอเพื่อทดสอบการแจ้งเหตุ)
+                <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs text-slate-600">
+                  โหมดผู้บริหาร (ดูข้อมูลภาพรวม — สลับเป็นเจ้าหน้าที่ตำบล/อำเภอเพื่อแจ้งเหตุ)
                 </div>
               )}
 
               <div>
-                <h2 className="text-base font-bold text-slate-900 mb-2">
+                <h2 className="mb-2.5 text-sm font-semibold text-slate-900">
                   เหตุที่กำลังดูแล ({activeIssues.length})
                 </h2>
                 {activeIssues.length === 0 ? (
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center text-sm font-semibold text-emerald-800">
-                    พื้นที่ของคุณยังไม่มีเหตุภัยแล้งค้างดำเนินการ ✓
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center text-sm font-medium text-emerald-800">
+                    พื้นที่ของคุณยังไม่มีเหตุภัยแล้งค้างดำเนินการ
                   </div>
                 ) : (
                   <div className="space-y-3">
                     {activeIssues.map((iss) => (
                       <div
                         key={iss.id}
-                        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+                        className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="text-base font-bold text-slate-900">
+                            <div className="text-sm font-semibold text-slate-900">
                               {iss.title}
                             </div>
                             <div className="text-xs text-slate-500">
@@ -202,10 +214,10 @@ export function MobileOfficerPage() {
                             </div>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${
+                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
                               iss.water_days_remaining < 7
-                                ? "bg-red-600"
-                                : "bg-orange-600"
+                                ? "bg-red-50 text-red-700 ring-1 ring-red-200"
+                                : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
                             }`}
                           >
                             เหลือ {iss.water_days_remaining} วัน
@@ -214,22 +226,22 @@ export function MobileOfficerPage() {
 
                         <div className="grid grid-cols-3 gap-2 text-center text-xs">
                           <div className="rounded-xl bg-slate-50 p-2">
-                            <div className="text-base font-bold text-slate-900">
+                            <div className="text-base font-semibold tabular-nums text-slate-900">
                               {iss.affected_households}
                             </div>
-                            <div className="text-slate-500">ครัวเรือน</div>
+                            <div className="text-[11px] text-slate-500">ครัวเรือน</div>
                           </div>
                           <div className="rounded-xl bg-slate-50 p-2">
-                            <div className="text-base font-bold text-slate-900">
+                            <div className="text-base font-semibold tabular-nums text-slate-900">
                               {iss.affected_people}
                             </div>
-                            <div className="text-slate-500">คน</div>
+                            <div className="text-[11px] text-slate-500">คน</div>
                           </div>
-                          <div className="rounded-xl bg-red-50 p-2">
-                            <div className="text-base font-bold text-red-700">
+                          <div className="rounded-xl bg-red-50/70 p-2">
+                            <div className="text-base font-semibold tabular-nums text-red-700">
                               {iss.fragile_population}
                             </div>
-                            <div className="text-red-700">เปราะบาง</div>
+                            <div className="text-[11px] text-red-700/80">เปราะบาง</div>
                           </div>
                         </div>
 
@@ -242,16 +254,16 @@ export function MobileOfficerPage() {
                         )}
 
                         {iss.can_manage && (
-                          <div className="flex items-center justify-between rounded-xl bg-red-50/70 border border-red-100 px-3 py-2 text-xs">
-                            <span className="font-bold text-red-900">
-                              ปรับวันน้ำคงเหลือด่วน:
+                          <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                            <span className="font-medium text-slate-700">
+                              ปรับวันน้ำคงเหลือ
                             </span>
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 disabled={busyId === iss.id}
                                 onClick={() => handleAdjustWaterDays(iss, -1)}
-                                className="rounded-lg bg-white border border-red-200 px-3 py-1.5 font-bold text-red-700"
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-1 font-medium text-slate-700"
                               >
                                 −1 วัน
                               </button>
@@ -259,7 +271,7 @@ export function MobileOfficerPage() {
                                 type="button"
                                 disabled={busyId === iss.id}
                                 onClick={() => handleAdjustWaterDays(iss, 1)}
-                                className="rounded-lg bg-white border border-red-200 px-3 py-1.5 font-bold text-red-700"
+                                className="rounded-lg border border-slate-300 bg-white px-3 py-1 font-medium text-slate-700"
                               >
                                 +1 วัน
                               </button>
@@ -276,7 +288,7 @@ export function MobileOfficerPage() {
                                 onClick={() =>
                                   handleIssueStatus(iss, "in_progress")
                                 }
-                                className="rounded-xl bg-blue-700 py-3 text-xs font-bold text-white"
+                                className="rounded-xl bg-[#0F2942] py-2.5 text-xs font-medium text-white"
                               >
                                 กำลังเข้าช่วย
                               </button>
@@ -285,11 +297,12 @@ export function MobileOfficerPage() {
                               type="button"
                               disabled={busyId === iss.id}
                               onClick={() => handleIssueStatus(iss, "resolved")}
-                              className={`rounded-xl bg-emerald-600 py-3 text-xs font-bold text-white ${
+                              className={`flex items-center justify-center gap-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white ${
                                 iss.status === "open" ? "" : "col-span-2"
                               }`}
                             >
-                              ✓ แก้ไขเรียบร้อยแล้ว
+                              <IconCheck size={14} />
+                              <span>แก้ไขแล้ว</span>
                             </button>
                           </div>
                         )}
@@ -304,7 +317,7 @@ export function MobileOfficerPage() {
           {tab === "resources" && (
             <div className="space-y-3">
               <div>
-                <h2 className="text-base font-bold text-slate-900">
+                <h2 className="text-sm font-semibold text-slate-900">
                   ทรัพยากรในเขตพื้นที่ ({resources.length})
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -317,40 +330,40 @@ export function MobileOfficerPage() {
                 return (
                   <div
                     key={r.id}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+                    className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-base font-bold text-slate-900">
+                        <div className="text-sm font-semibold text-slate-900">
                           {r.name}
                         </div>
-                        <div className="text-xs text-slate-600 mt-0.5">
-                          เจ้าของ: <strong>{r.owner_name}</strong>
+                        <div className="mt-0.5 text-xs text-slate-500">
+                          เจ้าของ: <span className="text-slate-700">{r.owner_name}</span>
                         </div>
                         <div className="text-xs text-slate-500">
-                          อยู่ปัจจุบัน: {r.current_location_label}
+                          ตำแหน่งปัจจุบัน: {r.current_location_label}
                         </div>
                       </div>
                       <span
-                        className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-bold ${meta.bg} ${meta.text}`}
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${meta.bg} ${meta.text}`}
                       >
                         {meta.label}
                       </span>
                     </div>
 
                     {r.is_borrowed && (
-                      <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-semibold text-amber-900">
-                        🔄 ถูกยืมไปช่วยงานโดย: {r.borrowed_by_org}
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+                        ถูกยืมใช้งานโดย: {r.borrowed_by_org}
                       </div>
                     )}
 
                     {r.can_manage && (
                       <div className="space-y-2">
                         {!r.is_borrowed && (
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="grid grid-cols-3 gap-1.5">
                             {(
                               [
-                                { st: "available", label: "✓ พร้อมใช้" },
+                                { st: "available", label: "พร้อมใช้" },
                                 { st: "in_use", label: "กำลังใช้" },
                                 { st: "maintenance", label: "ซ่อมบำรุง" },
                               ] as const
@@ -360,10 +373,10 @@ export function MobileOfficerPage() {
                                 type="button"
                                 disabled={busyId === r.id}
                                 onClick={() => handleResourceStatus(r, b.st)}
-                                className={`rounded-xl py-3 text-xs font-bold ${
+                                className={`rounded-xl py-2.5 text-xs font-medium ${
                                   r.status === b.st
-                                    ? "bg-slate-900 text-white"
-                                    : "bg-slate-100 text-slate-700"
+                                    ? "bg-[#0F2942] text-white"
+                                    : "bg-slate-100 text-slate-600"
                                 }`}
                               >
                                 {b.label}
@@ -377,17 +390,19 @@ export function MobileOfficerPage() {
                             type="button"
                             disabled={busyId === r.id}
                             onClick={() => handleReturn(r)}
-                            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white"
+                            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white"
                           >
-                            ✓ ส่งคืนต้นสังกัดแล้ว
+                            <IconCheck size={14} />
+                            <span>ส่งคืนต้นสังกัดแล้ว</span>
                           </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => setBorrowItem(r)}
-                            className="w-full rounded-xl bg-amber-600 py-3 text-sm font-bold text-white"
+                            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 py-2.5 text-xs font-medium text-amber-900"
                           >
-                            🔄 ส่งไปช่วยพื้นที่อื่น / ให้ยืม
+                            <IconSwap size={14} />
+                            <span>ส่งไปช่วยพื้นที่อื่น / ให้ยืม</span>
                           </button>
                         )}
                       </div>
@@ -400,31 +415,31 @@ export function MobileOfficerPage() {
 
           {tab === "track" && (
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-sm font-semibold text-slate-900">
                 ติดตามประวัติเหตุภัยแล้งทั้งหมด ({issues.length})
               </h2>
               {issues.map((iss) => (
                 <div
                   key={iss.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-2"
+                  className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${ISSUE_STATUS_META[iss.status].bg} ${ISSUE_STATUS_META[iss.status].text}`}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${ISSUE_STATUS_META[iss.status].bg} ${ISSUE_STATUS_META[iss.status].text}`}
                     >
                       {ISSUE_STATUS_META[iss.status].label}
                     </span>
-                    <span className="text-xs font-semibold text-slate-500">
+                    <span className="text-xs font-medium text-slate-500">
                       น้ำเหลือ {iss.water_days_remaining} วัน
                     </span>
                   </div>
-                  <div className="text-sm font-bold text-slate-900">
+                  <div className="text-sm font-semibold text-slate-900">
                     {iss.title}
                   </div>
-                  <div className="text-xs text-slate-600">
+                  <div className="text-xs text-slate-500">
                     {iss.subdistrict_name} อ.{iss.district_name} ·{" "}
                     {iss.affected_households} ครัวเรือน / {iss.affected_people} คน /
-                    เปราะบาง {iss.fragile_population} คน
+                    เปราะบาง {iss.fragile_population}
                   </div>
                   {iss.assigned_resources.length > 0 && (
                     <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
@@ -438,25 +453,25 @@ export function MobileOfficerPage() {
           )}
         </div>
 
-        {/* Sticky Bottom Navigation Bar (Thumb-Friendly) */}
-        <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 grid grid-cols-3 border-t border-slate-200 bg-white shadow-lg">
+        {/* Clean Bottom Tab Bar */}
+        <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-md -translate-x-1/2 grid-cols-3 border-t border-slate-200 bg-white shadow-lg">
           {[
-            { id: "issues", icon: "🚨", label: "แจ้งเหตุ" },
-            { id: "resources", icon: "🚒", label: "ทรัพยากร" },
-            { id: "track", icon: "📋", label: "ติดตาม" },
-          ].map((item) => (
+            { id: "issues", Icon: IconAlert, label: "แจ้งเหตุ" },
+            { id: "resources", Icon: IconTruck, label: "ทรัพยากร" },
+            { id: "track", Icon: IconList, label: "ติดตาม" },
+          ].map(({ id, Icon, label }) => (
             <button
-              key={item.id}
+              key={id}
               type="button"
-              onClick={() => setTab(item.id as MobileTab)}
-              className={`py-3 flex flex-col items-center justify-center gap-0.5 text-xs font-bold ${
-                tab === item.id
-                  ? "text-blue-700 border-t-2 border-blue-700 bg-blue-50/40"
+              onClick={() => setTab(id as MobileTab)}
+              className={`flex flex-col items-center justify-center gap-1 py-3 text-xs font-medium transition ${
+                tab === id
+                  ? "border-t-2 border-[#0F2942] bg-slate-50 text-[#0F2942]"
                   : "text-slate-500"
               }`}
             >
-              <span className="text-xl leading-none">{item.icon}</span>
-              <span>{item.label}</span>
+              <Icon size={19} />
+              <span>{label}</span>
             </button>
           ))}
         </nav>
@@ -467,7 +482,7 @@ export function MobileOfficerPage() {
             onClose={() => setShowCreate(false)}
             onCreated={() => {
               load();
-              flash("ส่งแจ้งปัญหาภัยแล้งขึ้นแผนที่เรียบร้อยแล้ว ✓");
+              flash("ส่งแจ้งปัญหาภัยแล้งขึ้นแผนที่เรียบร้อยแล้ว");
             }}
           />
         )}
@@ -479,7 +494,7 @@ export function MobileOfficerPage() {
             onClose={() => setBorrowItem(null)}
             onSuccess={() => {
               load();
-              flash("บันทึกการให้ยืมทรัพยากรเรียบร้อยแล้ว ✓");
+              flash("บันทึกการให้ยืมทรัพยากรเรียบร้อยแล้ว");
             }}
           />
         )}

@@ -3,6 +3,7 @@ import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import type { DistrictItem, SubdistrictItem } from "../types";
 import { compressImageToDataUrl } from "../utils/geo";
+import { IconCamera, IconCheck, IconMapPin, IconX } from "./Icons";
 
 interface CreateIssueWizardProps {
   onClose: () => void;
@@ -148,9 +149,9 @@ export function CreateIssueWizard({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
-            ปิด
+            <IconX size={18} />
           </button>
         </div>
 
@@ -165,9 +166,9 @@ export function CreateIssueWizard({
               key={s.n}
               className={`rounded-lg py-2 ${
                 step === s.n
-                  ? "bg-blue-700 text-white shadow-sm"
+                  ? "bg-[#0F2942] text-white shadow-xs"
                   : step > s.n
-                    ? "bg-emerald-100 text-emerald-800"
+                    ? "bg-emerald-50 text-emerald-800"
                     : "bg-white text-slate-400"
               }`}
             >
@@ -253,9 +254,10 @@ export function CreateIssueWizard({
                   <button
                     type="button"
                     onClick={handleUseGps}
-                    className="shrink-0 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
-                    📍 ใช้ GPS ฉัน
+                    <IconMapPin size={14} />
+                    <span>ใช้ GPS ปัจจุบัน</span>
                   </button>
                 </div>
               </div>
@@ -274,10 +276,10 @@ export function CreateIssueWizard({
                       key={d}
                       type="button"
                       onClick={() => setWaterDays(d)}
-                      className={`rounded-xl border px-3.5 py-2 text-sm font-semibold ${
+                      className={`rounded-xl border px-3.5 py-2 text-xs font-medium ${
                         waterDays === d
-                          ? "border-blue-700 bg-blue-700 text-white"
-                          : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                          ? "border-[#0F2942] bg-[#0F2942] text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
                       {d} วัน
@@ -362,8 +364,9 @@ export function CreateIssueWizard({
               <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3.5">
                 <label className="flex cursor-pointer items-center justify-between gap-2">
                   <div>
-                    <div className="text-sm font-semibold text-slate-800">
-                      📷 แนบภาพถ่ายหน้างาน (ไม่บังคับ)
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+                      <IconCamera size={15} className="text-slate-500" />
+                      <span>แนบภาพถ่ายหน้างาน (ไม่บังคับ)</span>
                     </div>
                     <div className="text-xs text-slate-500">
                       ถ่ายภาพแหล่งน้ำหรือถังประปา เพื่อให้ผู้บริหารเห็นความเร่งด่วนทันที
@@ -475,18 +478,19 @@ export function CreateIssueWizard({
                 type="button"
                 disabled={!districtCode || !subdistrictCode}
                 onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}
-                className="rounded-xl bg-blue-700 px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-50"
+                className="rounded-xl bg-[#0F2942] px-6 py-2.5 text-sm font-medium text-white shadow-xs hover:bg-[#173a5c] disabled:opacity-50"
               >
-                ถัดไป →
+                ถัดไป
               </button>
             ) : (
               <button
                 type="button"
                 disabled={submitting}
                 onClick={handleSubmit}
-                className="rounded-xl bg-emerald-600 px-6 py-3 text-base font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-medium text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
               >
-                {submitting ? "กำลังบันทึก..." : "✓ ยืนยันแจ้งปัญหาภัยแล้ง"}
+                <IconCheck size={16} />
+                <span>{submitting ? "กำลังบันทึก..." : "ยืนยันแจ้งปัญหาภัยแล้ง"}</span>
               </button>
             )}
           </div>

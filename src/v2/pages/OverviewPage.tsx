@@ -5,6 +5,20 @@ import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap } from "../components/DroughtMap";
 import {
+  IconAlert,
+  IconCheck,
+  IconClipboard,
+  IconClock,
+  IconMapPin,
+  IconPhone,
+  IconPlus,
+  IconPrinter,
+  IconSwap,
+  IconTruck,
+  IconUsers,
+  IconX,
+} from "../components/Icons";
+import {
   ISSUE_STATUS_META,
   RESOURCE_STATUS_META,
   type DashboardSummary,
@@ -51,7 +65,7 @@ export function OverviewPage() {
       const [sumRes, issRes, resRes] = await Promise.all([
         api.getSummary(scope),
         api.getIssues({ scope }),
-        api.getResources({ scope: "all" }), // Load all resources so nearest-distance matcher finds nearby amphoes too!
+        api.getResources({ scope: "all" }),
       ]);
       setSummary(sumRes);
       setIssues(issRes.issues);
@@ -85,7 +99,7 @@ export function OverviewPage() {
     );
     try {
       await navigator.clipboard.writeText(text);
-      flash("คัดลอกสรุปรายงานแล้ว! นำไปวางส่งในกลุ่ม LINE ได้เลย ✓");
+      flash("คัดลอกสรุปรายงานแล้ว นำไปวางส่งในกลุ่ม LINE ได้ทันที");
     } catch {
       window.prompt("คัดลอกข้อความด้านล่างเพื่อส่งใน LINE:", text);
     }
@@ -97,7 +111,7 @@ export function OverviewPage() {
       water_days_remaining: nextDays,
       note: `อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วัน`,
     });
-    flash(`อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วันแล้ว ✓`);
+    flash(`อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วันแล้ว`);
     loadAll();
   };
 
@@ -106,60 +120,46 @@ export function OverviewPage() {
       status: "resolved",
       note: "ดำเนินการช่วยเหลือและแก้ไขปัญหาเรียบร้อยแล้ว",
     });
-    flash("ปิดเคสแก้ไขเรียบร้อยแล้ว ✓");
+    flash("ปิดรายการแก้ไขเรียบร้อยแล้ว");
     loadAll();
   };
 
   const handleReturnResource = async (res: ResourceRecord) => {
     await api.returnResource(res.id);
-    flash(`ส่งคืน "${res.name}" กลับต้นสังกัดเรียบร้อย ✓`);
+    flash(`ส่งคืน "${res.name}" กลับต้นสังกัดเรียบร้อย`);
     loadAll();
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {toast && (
-        <div className="fixed top-20 right-5 z-50 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xl print:hidden">
-          {toast}
+        <div className="fixed top-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-[#0F2942] px-4 py-3 text-sm font-medium text-white shadow-xl print:hidden">
+          <IconCheck size={16} className="text-emerald-400" />
+          <span>{toast}</span>
         </div>
       )}
 
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Clean Single-Row Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             ภาพรวมสถานการณ์ภัยแล้งและทรัพยากร
           </h1>
-          <p className="text-sm text-slate-600">
-            กดที่จุดแจ้งเหตุบนแผนที่เพื่อดูทรัพยากรพร้อมใช้ที่อยู่ใกล้ที่สุด (ระยะทาง กม.) และโทรประสานเจ้าหน้าที่ได้ทันที
+          <p className="mt-1 text-sm text-slate-500">
+            เลือกจุดแจ้งเหตุบนแผนที่เพื่อดูทรัพยากรใกล้ที่สุดและประสานเจ้าหน้าที่พื้นที่
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 print:hidden">
-          <button
-            type="button"
-            onClick={handleCopyLineSummary}
-            className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
-          >
-            📋 คัดลอกสรุปส่ง LINE
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
-          >
-            🖨️ พิมพ์สรุป A4
-          </button>
-
           {isLocal && (
-            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
               <button
                 type="button"
                 onClick={() => setScope("my_area")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   scope === "my_area"
-                    ? "bg-blue-700 text-white"
-                    : "text-slate-600 hover:bg-slate-100"
+                    ? "bg-[#0F2942] text-white"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 เขตของฉัน
@@ -167,10 +167,10 @@ export function OverviewPage() {
               <button
                 type="button"
                 onClick={() => setScope("all")}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   scope === "all"
-                    ? "bg-blue-700 text-white"
-                    : "text-slate-600 hover:bg-slate-100"
+                    ? "bg-[#0F2942] text-white"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 ทั้งจังหวัด
@@ -178,55 +178,92 @@ export function OverviewPage() {
             </div>
           )}
 
+          <button
+            type="button"
+            onClick={handleCopyLineSummary}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-xs transition hover:bg-slate-50"
+          >
+            <IconClipboard size={15} className="text-slate-500" />
+            <span>คัดลอกสรุปส่ง LINE</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 shadow-xs transition hover:bg-slate-50"
+          >
+            <IconPrinter size={15} className="text-slate-500" />
+            <span>พิมพ์ A4</span>
+          </button>
+
           {canWrite && (
             <button
               type="button"
               onClick={() => setShowCreateIssue(true)}
-              className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-700"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#173a5c]"
             >
-              + แจ้งปัญหาภัยแล้ง
+              <IconPlus size={15} />
+              <span>แจ้งปัญหาภัยแล้ง</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* 4 Clear KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl border border-red-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500">
-            จุดแจ้งเหตุที่ต้องดูแล
+      {/* 4 Unified Neutral Executive KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">
+              จุดแจ้งเหตุที่ต้องดูแล
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <IconAlert size={18} />
+            </span>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-red-600">
+          <div className="mt-3 flex items-baseline gap-2.5">
+            <span className="text-3xl font-semibold tabular-nums text-slate-900">
               {summary?.issues.active_issues ?? 0}
             </span>
-            <span className="text-xs font-semibold text-red-700">
-              (วิกฤต &lt;7 วัน: {summary?.issues.critical_issues ?? 0})
+            <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">
+              วิกฤต &lt;7 วัน: {summary?.issues.critical_issues ?? 0}
             </span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-orange-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500">
-            ประชาชนที่ได้รับผลกระทบ
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">
+              ประชาชนที่ได้รับผลกระทบ
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <IconUsers size={18} />
+            </span>
           </div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">
-            {(summary?.issues.affected_people ?? 0).toLocaleString()} คน
+          <div className="mt-3 flex items-baseline gap-1.5">
+            <span className="text-3xl font-semibold tabular-nums text-slate-900">
+              {(summary?.issues.affected_people ?? 0).toLocaleString()}
+            </span>
+            <span className="text-sm text-slate-500">คน</span>
           </div>
-          <div className="text-xs text-slate-600">
+          <div className="mt-1 text-xs text-slate-500">
             {(summary?.issues.affected_households ?? 0).toLocaleString()} ครัวเรือน ·{" "}
-            <span className="font-semibold text-red-700">
+            <span className="font-medium text-red-600">
               เปราะบาง {summary?.issues.fragile_population ?? 0} คน
             </span>
           </div>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500">
-            ทรัพยากรพร้อมใช้งานทันที
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">
+              ทรัพยากรพร้อมใช้งานทันที
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <IconTruck size={18} />
+            </span>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-emerald-600">
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-3xl font-semibold tabular-nums text-slate-900">
               {summary?.resources.available_resources ?? 0}
             </span>
             <span className="text-xs text-slate-500">
@@ -235,49 +272,57 @@ export function OverviewPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm">
-          <div className="text-xs font-semibold text-slate-500">
-            ถูกยืมไปช่วยพื้นที่อื่น
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">
+              ถูกยืมไปช่วยพื้นที่อื่น
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+              <IconSwap size={18} />
+            </span>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-amber-600">
+          <div className="mt-3 flex items-baseline gap-2">
+            <span className="text-3xl font-semibold tabular-nums text-slate-900">
               {summary?.resources.borrowed_resources ?? 0}
             </span>
-            <span className="text-xs text-slate-500">รายการ (ยังคงสังกัดเดิม)</span>
+            <span className="text-xs text-slate-500">รายการ (คงสังกัดเดิม)</span>
           </div>
         </div>
       </div>
 
-      {/* Main Split: Map + Actionable Side Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* Main Split: Map + Right Actionable Queue */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="lg:col-span-8 space-y-3">
+          {/* Map Layer Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShowIssues((v) => !v)}
-                className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   showIssues
-                    ? "border-red-300 bg-red-50 text-red-800"
-                    : "border-slate-200 bg-white text-slate-500"
+                    ? "border-slate-300 bg-white text-slate-900 shadow-xs"
+                    : "border-transparent bg-slate-200/60 text-slate-500"
                 }`}
               >
-                {showIssues ? "✓ " : ""}จุดแจ้งเหตุภัยแล้ง ({issues.length})
+                <span className="h-2 w-2 rounded-full bg-red-600" />
+                <span>จุดแจ้งเหตุ ({issues.length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setShowResources((v) => !v)}
-                className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold ${
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                   showResources
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                    : "border-slate-200 bg-white text-slate-500"
+                    ? "border-slate-300 bg-white text-slate-900 shadow-xs"
+                    : "border-transparent bg-slate-200/60 text-slate-500"
                 }`}
               >
-                {showResources ? "✓ " : ""}ตำแหน่งทรัพยากร ({resources.length})
+                <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                <span>ทรัพยากร ({resources.length})</span>
               </button>
             </div>
             {loading && (
-              <span className="text-xs text-slate-500">กำลังอัปเดตข้อมูล...</span>
+              <span className="text-xs text-slate-400">กำลังอัปเดตข้อมูล...</span>
             )}
           </div>
 
@@ -296,37 +341,41 @@ export function OverviewPage() {
               setSelectedIssue(null);
               setSelectedResource(res);
             }}
-            heightClass="h-[540px]"
+            heightClass="h-[560px]"
           />
         </div>
 
-        {/* Right Panel */}
+        {/* Right Side Panel */}
         <div className="lg:col-span-4 space-y-4">
           {selectedIssue && (
-            <div className="rounded-2xl border-2 border-red-200 bg-white p-4 shadow-md space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span
-                    className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold ${ISSUE_STATUS_META[selectedIssue.status].bg} ${ISSUE_STATUS_META[selectedIssue.status].text}`}
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${ISSUE_STATUS_META[selectedIssue.status].bg} ${ISSUE_STATUS_META[selectedIssue.status].text}`}
                   >
                     {ISSUE_STATUS_META[selectedIssue.status].label}
                   </span>
-                  <h3 className="mt-1.5 text-base font-bold text-slate-900">
+                  <h3 className="mt-2 text-base font-semibold text-slate-900 leading-snug">
                     {selectedIssue.title}
                   </h3>
-                  <p className="text-xs text-slate-600">
-                    {selectedIssue.subdistrict_name} อ.{selectedIssue.district_name}
-                    {selectedIssue.village_name
-                      ? ` · ${selectedIssue.village_name}`
-                      : ""}
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                    <IconMapPin size={13} />
+                    <span>
+                      {selectedIssue.subdistrict_name} อ.
+                      {selectedIssue.district_name}
+                      {selectedIssue.village_name
+                        ? ` · ${selectedIssue.village_name}`
+                        : ""}
+                    </span>
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedIssue(null)}
-                  className="text-xs font-semibold text-slate-400 hover:text-slate-700"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                 >
-                  ปิด
+                  <IconX size={16} />
                 </button>
               </div>
 
@@ -338,20 +387,21 @@ export function OverviewPage() {
                 />
               )}
 
-              <div className="grid grid-cols-2 gap-2 text-center">
-                <div className="rounded-xl bg-red-50 p-2.5">
+              {/* Water & Impact Metrics */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl bg-red-50/70 p-3 text-center">
                   <div className="flex items-center justify-center gap-2">
                     {selectedIssue.can_manage &&
                       selectedIssue.status !== "resolved" && (
                         <button
                           type="button"
                           onClick={() => handleAdjustWaterDays(selectedIssue, -1)}
-                          className="h-6 w-6 rounded-full bg-white text-sm font-bold text-red-700 shadow-sm hover:bg-red-100"
+                          className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-semibold text-red-700 shadow-xs hover:bg-red-100"
                         >
                           −
                         </button>
                       )}
-                    <span className="text-xl font-bold text-red-700">
+                    <span className="text-xl font-semibold tabular-nums text-red-700">
                       {selectedIssue.water_days_remaining} วัน
                     </span>
                     {selectedIssue.can_manage &&
@@ -359,41 +409,42 @@ export function OverviewPage() {
                         <button
                           type="button"
                           onClick={() => handleAdjustWaterDays(selectedIssue, 1)}
-                          className="h-6 w-6 rounded-full bg-white text-sm font-bold text-red-700 shadow-sm hover:bg-red-100"
+                          className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-sm font-semibold text-red-700 shadow-xs hover:bg-red-100"
                         >
                           +
                         </button>
                       )}
                   </div>
-                  <div className="text-[11px] text-red-800">น้ำคงเหลือ</div>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-2.5">
-                  <div className="text-xl font-bold text-slate-900">
-                    {selectedIssue.affected_households} ครัวเรือน
+                  <div className="mt-0.5 text-[11px] text-red-700/80">
+                    น้ำคงเหลือ
                   </div>
-                  <div className="text-[11px] text-slate-600">
-                    {selectedIssue.affected_people} คน · เปราะบาง{" "}
-                    {selectedIssue.fragile_population}
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3 text-center">
+                  <div className="text-xl font-semibold tabular-nums text-slate-900">
+                    {selectedIssue.affected_households}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    ครัวเรือน ({selectedIssue.affected_people} คน · เปราะบาง{" "}
+                    {selectedIssue.fragile_population})
                   </div>
                 </div>
               </div>
 
-              {/* Direct Contact to Reporter */}
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs">
+              {/* Reporter Contact Strip */}
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 text-xs">
                 <div className="min-w-0">
-                  <div className="text-[11px] text-blue-700 font-semibold">
-                    เจ้าหน้าที่ผู้รายงานพื้นที่
-                  </div>
-                  <div className="font-bold text-slate-900 truncate">
+                  <div className="text-[11px] text-slate-500">ผู้รายงานพื้นที่</div>
+                  <div className="font-medium text-slate-900 truncate">
                     {selectedIssue.reporter_name}
                   </div>
                 </div>
                 {selectedIssue.reporter_phone && (
                   <a
                     href={`tel:${selectedIssue.reporter_phone.replace(/[^0-9+]/g, "")}`}
-                    className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#173a5c]"
                   >
-                    📞 {selectedIssue.reporter_phone}
+                    <IconPhone size={13} />
+                    <span>{selectedIssue.reporter_phone}</span>
                   </a>
                 )}
               </div>
@@ -401,21 +452,25 @@ export function OverviewPage() {
               {/* Nearest Available Resources by Distance */}
               {selectedIssue.status !== "resolved" &&
                 nearestForSelected.length > 0 && (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
-                    <div className="text-xs font-bold text-emerald-900">
-                      📍 ทรัพยากรพร้อมใช้ที่ใกล้ที่สุด (เรียงตามระยะทาง):
+                  <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3">
+                    <div className="text-xs font-semibold text-emerald-900">
+                      ทรัพยากรพร้อมใช้ที่ใกล้ที่สุด (เรียงตามระยะทาง)
                     </div>
                     {nearestForSelected.map(({ resource, distanceKm }) => (
                       <div
                         key={resource.id}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-white p-2 border border-emerald-100"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-emerald-100 bg-white p-2.5"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 truncate">
+                          <div className="text-xs font-medium text-slate-900 truncate">
                             {resource.name}
                           </div>
                           <div className="text-[11px] text-slate-500 truncate">
-                            ห่าง <strong className="text-emerald-700">~{distanceKm} กม.</strong> · เจ้าของ: {resource.owner_name}
+                            ห่าง{" "}
+                            <span className="font-semibold text-emerald-700">
+                              ~{distanceKm} กม.
+                            </span>{" "}
+                            · {resource.owner_name}
                           </div>
                         </div>
                         {canWrite && resource.can_manage ? (
@@ -427,7 +482,7 @@ export function OverviewPage() {
                                 issueId: selectedIssue.id,
                               })
                             }
-                            className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700"
+                            className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-amber-700"
                           >
                             ส่งช่วย
                           </button>
@@ -435,9 +490,10 @@ export function OverviewPage() {
                           resource.owner_contact_phone && (
                             <a
                               href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                              className="shrink-0 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-medium text-white"
                             >
-                              📞 โทรขอ
+                              <IconPhone size={12} />
+                              <span>โทรขอ</span>
                             </a>
                           )
                         )}
@@ -451,152 +507,168 @@ export function OverviewPage() {
                   <button
                     type="button"
                     onClick={() => handleResolveIssue(selectedIssue)}
-                    className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white transition hover:bg-emerald-700"
                   >
-                    ✓ ยืนยันแก้ไขปัญหาเรียบร้อยแล้ว
+                    <IconCheck size={15} />
+                    <span>ยืนยันแก้ไขปัญหาเรียบร้อยแล้ว</span>
                   </button>
                 )}
             </div>
           )}
 
           {selectedResource && (
-            <div className="rounded-2xl border-2 border-blue-200 bg-white p-4 shadow-md space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span
-                    className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-bold ${RESOURCE_STATUS_META[selectedResource.status].bg} ${RESOURCE_STATUS_META[selectedResource.status].text}`}
-                  >
-                    {RESOURCE_STATUS_META[selectedResource.status].label}
-                  </span>
-                  {selectedResource.is_overdue && (
-                    <span className="ml-1.5 inline-block rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                      ⏰ ครบกำหนดคืน
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${RESOURCE_STATUS_META[selectedResource.status].bg} ${RESOURCE_STATUS_META[selectedResource.status].text}`}
+                    >
+                      {RESOURCE_STATUS_META[selectedResource.status].label}
                     </span>
-                  )}
-                  <h3 className="mt-1.5 text-base font-bold text-slate-900">
+                    {selectedResource.is_overdue && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-medium text-white">
+                        <IconClock size={11} />
+                        ครบกำหนดคืน
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="mt-2 text-base font-semibold text-slate-900">
                     {selectedResource.name}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedResource(null)}
-                  className="text-xs font-semibold text-slate-400 hover:text-slate-700"
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                 >
-                  ปิด
+                  <IconX size={16} />
                 </button>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-700 bg-slate-50 rounded-xl p-3">
-                <div>
-                  <strong>สังกัดเจ้าของ:</strong> {selectedResource.owner_name}
+              <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">สังกัดเจ้าของ</span>
+                  <span className="font-medium text-slate-900 text-right">
+                    {selectedResource.owner_name}
+                  </span>
                 </div>
-                <div>
-                  <strong>ตำแหน่งปัจจุบัน:</strong>{" "}
-                  {selectedResource.current_location_label}
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">ตำแหน่งปัจจุบัน</span>
+                  <span className="font-medium text-slate-900 text-right">
+                    {selectedResource.current_location_label}
+                  </span>
                 </div>
                 {selectedResource.is_borrowed && (
-                  <div className="text-amber-800 font-semibold">
-                    🔄 ถูกยืมโดย: {selectedResource.borrowed_by_org}
+                  <div className="pt-1 text-amber-800 font-medium">
+                    ถูกยืมใช้งานโดย: {selectedResource.borrowed_by_org}
                   </div>
                 )}
               </div>
 
               {selectedResource.owner_contact_phone && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 text-xs">
                   <div className="min-w-0">
-                    <div className="text-[11px] text-blue-700 font-semibold">
-                      ผู้ดูแลทรัพยากร (ต้นสังกัด)
-                    </div>
-                    <div className="font-bold text-slate-900 truncate">
+                    <div className="text-[11px] text-slate-500">ผู้ดูแลต้นสังกัด</div>
+                    <div className="font-medium text-slate-900 truncate">
                       {selectedResource.owner_contact_name}
                     </div>
                   </div>
                   <a
                     href={`tel:${selectedResource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                    className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-medium text-white"
                   >
-                    📞 {selectedResource.owner_contact_phone}
+                    <IconPhone size={13} />
+                    <span>{selectedResource.owner_contact_phone}</span>
                   </a>
                 </div>
               )}
 
-              {selectedResource.can_manage && (
-                <div className="flex gap-2">
-                  {selectedResource.is_borrowed ? (
-                    <button
-                      type="button"
-                      onClick={() => handleReturnResource(selectedResource)}
-                      className="w-full rounded-xl bg-emerald-600 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-                    >
-                      ✓ ส่งคืนต้นสังกัด ({selectedResource.owner_name})
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBorrowTarget({ resource: selectedResource })
-                      }
-                      className="w-full rounded-xl bg-amber-600 py-2 text-xs font-bold text-white hover:bg-amber-700"
-                    >
-                      ส่งไปช่วยพื้นที่อื่น / ให้ยืม
-                    </button>
-                  )}
-                </div>
-              )}
+              {selectedResource.can_manage &&
+                (selectedResource.is_borrowed ? (
+                  <button
+                    type="button"
+                    onClick={() => handleReturnResource(selectedResource)}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white hover:bg-emerald-700"
+                  >
+                    <IconCheck size={15} />
+                    <span>ส่งคืนต้นสังกัด ({selectedResource.owner_name})</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setBorrowTarget({ resource: selectedResource })}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2.5 text-xs font-medium text-white hover:bg-amber-700"
+                  >
+                    <IconSwap size={15} />
+                    <span>ส่งไปช่วยพื้นที่อื่น / ให้ยืม</span>
+                  </button>
+                ))}
             </div>
           )}
 
-          {/* Urgent Issues Queue */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900">
-              จุดภัยแล้งเร่งด่วน ({activeIssues.length})
-            </h2>
-            <p className="text-xs text-slate-500">
-              กดเลือกเพื่อดูทรัพยากรใกล้สุด (กม.) และโทรหาเจ้าหน้าที่พื้นที่
-            </p>
+          {/* Urgent Issues Queue Card */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
+            <div className="border-b border-slate-100 px-5 py-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-slate-900">
+                  จุดภัยแล้งเร่งด่วน
+                </h2>
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                  {activeIssues.length} จุด
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                คลิกเพื่อซูมดูบนแผนที่และเทียบระยะทางทรัพยากร
+              </p>
+            </div>
 
-            <div className="mt-3 space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+            <div className="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
               {activeIssues.length === 0 ? (
-                <div className="rounded-xl bg-emerald-50 p-4 text-center text-sm font-medium text-emerald-800">
-                  ไม่มีจุดภัยแล้งค้างดำเนินการในขอบเขตนี้ ✓
+                <div className="p-6 text-center text-sm text-emerald-700">
+                  ไม่มีจุดภัยแล้งค้างดำเนินการในเขตนี้
                 </div>
               ) : (
-                activeIssues.map((iss) => (
-                  <button
-                    key={iss.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedResource(null);
-                      setSelectedIssue(iss);
-                    }}
-                    className={`w-full text-left rounded-xl border p-3 transition ${
-                      selectedIssue?.id === iss.id
-                        ? "border-red-400 bg-red-50/50"
-                        : "border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-900 line-clamp-1">
-                        {iss.subdistrict_name} อ.{iss.district_name}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold text-white ${
-                          iss.water_days_remaining < 7
-                            ? "bg-red-600"
-                            : "bg-orange-600"
-                        }`}
-                      >
-                        เหลือ {iss.water_days_remaining} วัน
-                      </span>
-                    </div>
-                    <div className="mt-1 text-xs text-slate-600">
-                      {iss.affected_households} ครัวเรือน · {iss.affected_people} คน ·{" "}
-                      <span className="font-semibold text-red-700">
-                        เปราะบาง {iss.fragile_population} คน
-                      </span>
-                    </div>
-                  </button>
-                ))
+                activeIssues.map((iss) => {
+                  const isSel = selectedIssue?.id === iss.id;
+                  return (
+                    <button
+                      key={iss.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedResource(null);
+                        setSelectedIssue(iss);
+                      }}
+                      className={`w-full px-5 py-3.5 text-left transition ${
+                        isSel
+                          ? "bg-slate-50 ring-1 ring-inset ring-slate-300"
+                          : "hover:bg-slate-50/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-slate-900 truncate">
+                          {iss.subdistrict_name} อ.{iss.district_name}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                            iss.water_days_remaining < 7
+                              ? "bg-red-50 text-red-700 ring-1 ring-red-200"
+                              : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                          }`}
+                        >
+                          เหลือ {iss.water_days_remaining} วัน
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        {iss.affected_households} ครัวเรือน ·{" "}
+                        {iss.affected_people} คน ·{" "}
+                        <span className="text-red-600 font-medium">
+                          เปราะบาง {iss.fragile_population}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })
               )}
             </div>
           </div>
