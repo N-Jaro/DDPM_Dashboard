@@ -21,3 +21,13 @@
   > 1. ขั้นตอนรับแจ้งเหตุ → โทรตรวจสอบผู้แจ้ง → ยืนยันเหตุ → ส่งทรัพยากรใกล้จุดเกิดเหตุ สอดคล้องกับการปฏิบัติงานจริงของ ปภ. หรือไม่?
   > 2. ผู้มีสิทธิ์กด "ยืนยันเหตุ" ควรเป็นเฉพาะ **ปภ.จังหวัด (Admin)** หรือให้ **เจ้าหน้าที่อำเภอ** ยืนยันในเขตอำเภอตนเองได้ด้วย?
   > 3. จุดแจ้งเหตุที่ยัง "รอโทรยืนยัน" ควรแสดงบนแผนที่ภาพรวมทันที (ติดป้ายรอตรวจ) หรือรอให้ยืนยันก่อนจึงแสดงบนแผนที่?
+
+## 3. Water Delivery Trip Log (บันทึกเที่ยวส่งน้ำ: เที่ยว / ลิตร) — Pilot Scope
+- **Current behavior (for demo):**
+  - System tracks that a truck/pump was dispatched (`กำลังใช้งาน` / `ออกภารกิจ` / `ถูกยืม`), but does not yet log individual water delivery trips (number of trips, litres delivered, fill point, photo, receiver's signature/name).
+- **Questions to ask the officer:**
+  > 1. การส่งน้ำแต่ละเที่ยว ต้องเก็บหลักฐานอะไรบ้างเพื่อใช้ตรวจสอบ/เบิกจ่าย (เช่น จำนวนเที่ยว, ปริมาณลิตร, จุดเติมน้ำ, ภาพถ่าย, ชื่อผู้รับ/ผู้ใหญ่บ้าน, เลขไมล์)?
+  > 2. ปกติคำนวณความต้องการน้ำกี่ลิตรต่อคนต่อวัน (เช่น 15 หรือ 50 ลิตร/คน/วัน) และส่งน้ำซ้ำทุกกี่วันในหมู่บ้านที่แล้งต่อเนื่อง?
+
+## 4. Infrastructure Note (Post-Demo / Before Field Pilot)
+- Enable **HTTPS on a public hostname** before field pilot so phone GPS, offline PWA service worker, 1-click LINE clipboard copy, and external links inside LINE messages work on officers' phones.
