@@ -49,9 +49,12 @@ CREATE TABLE IF NOT EXISTS drought_issues (
   created_by INTEGER REFERENCES users(id),
   resolved_at TIMESTAMPTZ,
   resolution_note TEXT NOT NULL DEFAULT '',
+  photo_data TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS photo_data TEXT;
 
 CREATE TABLE IF NOT EXISTS resources (
   id TEXT PRIMARY KEY,

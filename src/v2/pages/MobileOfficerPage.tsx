@@ -76,6 +76,21 @@ export function MobileOfficerPage() {
     }
   };
 
+  const handleAdjustWaterDays = async (iss: DroughtIssue, delta: number) => {
+    const nextDays = Math.max(0, iss.water_days_remaining + delta);
+    setBusyId(iss.id);
+    try {
+      await api.updateIssue(iss.id, {
+        water_days_remaining: nextDays,
+        note: `อัปเดตวันน้ำคงเหลือจากมือถือเป็น ${nextDays} วัน`,
+      });
+      await load();
+      flash(`อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วันแล้ว ✓`);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleIssueStatus = async (
     iss: DroughtIssue,
     status: DroughtIssue["status"],
@@ -217,6 +232,40 @@ export function MobileOfficerPage() {
                             <div className="text-red-700">เปราะบาง</div>
                           </div>
                         </div>
+
+                        {iss.photo_data && (
+                          <img
+                            src={iss.photo_data}
+                            alt="ภาพถ่ายหน้างาน"
+                            className="h-36 w-full rounded-xl object-cover border border-slate-200"
+                          />
+                        )}
+
+                        {iss.can_manage && (
+                          <div className="flex items-center justify-between rounded-xl bg-red-50/70 border border-red-100 px-3 py-2 text-xs">
+                            <span className="font-bold text-red-900">
+                              ปรับวันน้ำคงเหลือด่วน:
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={busyId === iss.id}
+                                onClick={() => handleAdjustWaterDays(iss, -1)}
+                                className="rounded-lg bg-white border border-red-200 px-3 py-1.5 font-bold text-red-700"
+                              >
+                                −1 วัน
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === iss.id}
+                                onClick={() => handleAdjustWaterDays(iss, 1)}
+                                className="rounded-lg bg-white border border-red-200 px-3 py-1.5 font-bold text-red-700"
+                              >
+                                +1 วัน
+                              </button>
+                            </div>
+                          </div>
+                        )}
 
                         {iss.can_manage && (
                           <div className="grid grid-cols-2 gap-2">

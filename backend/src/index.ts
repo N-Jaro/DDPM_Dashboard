@@ -11,7 +11,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 4001);
 
 app.use(cors());
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "6mb" }));
 
 app.get("/api/health", async (_req, res) => {
   try {

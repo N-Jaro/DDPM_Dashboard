@@ -76,6 +76,11 @@ export interface ResourceRecord {
   owner_district_name: string | null;
   owner_subdistrict_code: string | null;
   owner_subdistrict_name: string | null;
+  owner_lat?: number;
+  owner_lng?: number;
+  owner_contact_name?: string;
+  owner_contact_phone?: string;
+  is_overdue?: boolean;
   current_district_code: string | null;
   current_district_name: string | null;
   current_subdistrict_code: string | null;
@@ -123,6 +128,7 @@ export interface DroughtIssue {
   reporter_phone: string;
   resolved_at: string | null;
   resolution_note: string;
+  photo_data?: string | null;
   created_at: string;
   updated_at: string;
   assigned_resources: AssignedResourceSummary[];
@@ -146,6 +152,29 @@ export interface DashboardSummary {
     in_use_resources: number;
     maintenance_resources: number;
   };
+}
+
+export interface OfficerContact {
+  id: number;
+  full_name: string;
+  role: UserRole;
+  organization: string;
+  phone: string;
+  district_code: string | null;
+  district_name: string | null;
+  subdistrict_code: string | null;
+  subdistrict_name: string | null;
+}
+
+export interface ResourceHistoryItem {
+  id: number;
+  resource_id: string;
+  issue_id: number | null;
+  action: "assign" | "borrow" | "return" | "status_change";
+  borrowed_by_org: string | null;
+  note: string;
+  actor_name: string | null;
+  created_at: string;
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {

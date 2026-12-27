@@ -96,15 +96,38 @@ resourcesRouter.get("/", requireAuth, async (req, res) => {
     `SELECT r.*,
             od.name_th AS owner_district_name,
             os.name_th AS owner_subdistrict_name,
+            COALESCE(os.center_lat, od.center_lat, 16.4419) AS owner_lat,
+            COALESCE(os.center_lng, od.center_lng, 102.836) AS owner_lng,
             cd.name_th AS current_district_name,
             cs.name_th AS current_subdistrict_name,
-            di.title AS borrowed_issue_title
+            di.title AS borrowed_issue_title,
+            (r.is_borrowed = TRUE AND (
+              (r.expected_return_at IS NOT NULL AND r.expected_return_at < CURRENT_DATE)
+              OR (r.expected_return_at IS NULL AND r.borrowed_at < NOW() - INTERVAL '7 days')
+            )) AS is_overdue,
+            COALESCE(ou_sub.full_name, ou_dist.full_name, ou_admin.full_name, r.owner_name) AS owner_contact_name,
+            COALESCE(NULLIF(ou_sub.phone, ''), NULLIF(ou_dist.phone, ''), NULLIF(ou_admin.phone, ''), '043-246-700') AS owner_contact_phone
      FROM resources r
      LEFT JOIN districts od ON od.code = r.owner_district_code
      LEFT JOIN subdistricts os ON os.code = r.owner_subdistrict_code
      LEFT JOIN districts cd ON cd.code = r.current_district_code
      LEFT JOIN subdistricts cs ON cs.code = r.current_subdistrict_code
      LEFT JOIN drought_issues di ON di.id = r.borrowed_issue_id
+     LEFT JOIN LATERAL (
+       SELECT full_name, phone FROM users
+       WHERE role = 'tambon_officer' AND subdistrict_code = r.owner_subdistrict_code AND is_active = TRUE
+       LIMIT 1
+     ) ou_sub ON r.owner_subdistrict_code IS NOT NULL
+     LEFT JOIN LATERAL (
+       SELECT full_name, phone FROM users
+       WHERE role = 'amphoe_officer' AND district_code = r.owner_district_code AND is_active = TRUE
+       LIMIT 1
+     ) ou_dist ON r.owner_district_code IS NOT NULL
+     LEFT JOIN LATERAL (
+       SELECT full_name, phone FROM users
+       WHERE role = 'admin' AND is_active = TRUE
+       LIMIT 1
+     ) ou_admin ON TRUE
      ${where.length ? "WHERE " + where.join(" AND ") : ""}
      ORDER BY r.is_borrowed DESC, r.updated_at DESC`,
     params,

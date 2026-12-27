@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import type { DistrictItem, SubdistrictItem } from "../types";
+import { compressImageToDataUrl } from "../utils/geo";
 
 interface CreateIssueWizardProps {
   onClose: () => void;
@@ -30,6 +31,7 @@ export function CreateIssueWizard({
   const [fragile, setFragile] = useState<number>(10);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [photoData, setPhotoData] = useState<string | null>(null);
   const [lat, setLat] = useState<number | undefined>(undefined);
   const [lng, setLng] = useState<number | undefined>(undefined);
   const [gpsStatus, setGpsStatus] = useState("");
@@ -86,6 +88,17 @@ export function CreateIssueWizard({
     );
   };
 
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setPhotoData(dataUrl);
+    } catch {
+      setError("ไม่สามารถอ่านไฟล์รูปภาพได้ กรุณาลองใหม่");
+    }
+  };
+
   const handleSubmit = async () => {
     setError("");
     setSubmitting(true);
@@ -102,6 +115,7 @@ export function CreateIssueWizard({
         fragile_population: Math.max(0, Number(fragile) || 0),
         latitude: lat,
         longitude: lng,
+        photo_data: photoData,
       });
       onCreated();
       onClose();
@@ -343,6 +357,45 @@ export function CreateIssueWizard({
                   placeholder="เช่น ต้องการรถบรรทุกน้ำวันละ 2 เที่ยว หรือเครื่องสูบน้ำขนาด 8 นิ้ว"
                   className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base text-slate-900"
                 />
+              </div>
+
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3.5">
+                <label className="flex cursor-pointer items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-800">
+                      📷 แนบภาพถ่ายหน้างาน (ไม่บังคับ)
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      ถ่ายภาพแหล่งน้ำหรือถังประปา เพื่อให้ผู้บริหารเห็นความเร่งด่วนทันที
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">
+                    {photoData ? "เปลี่ยนรูป" : "ถ่าย/เลือกรูป"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handlePhotoChange}
+                    className="hidden"
+                  />
+                </label>
+                {photoData && (
+                  <div className="mt-2.5 relative">
+                    <img
+                      src={photoData}
+                      alt="ตัวอย่างภาพถ่าย"
+                      className="h-32 w-full rounded-xl object-cover border border-slate-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPhotoData(null)}
+                      className="absolute top-2 right-2 rounded-lg bg-slate-900/75 px-2.5 py-1 text-xs font-bold text-white"
+                    >
+                      ลบรูป
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

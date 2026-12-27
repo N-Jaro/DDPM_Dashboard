@@ -96,3 +96,38 @@ areasRouter.get("/summary", requireAuth, async (req, res) => {
     resources: resourceStats.rows[0],
   });
 });
+
+areasRouter.get("/contacts", requireAuth, async (req, res) => {
+  const { districtCode, search } = req.query;
+  const where: string[] = ["u.is_active = TRUE"];
+  const params: unknown[] = [];
+
+  if (districtCode && districtCode !== "all") {
+    params.push(districtCode);
+    where.push(`(u.district_code = $${params.length} OR u.district_code IS NULL)`);
+  }
+  if (typeof search === "string" && search.trim()) {
+    params.push(`%${search.trim()}%`);
+    where.push(
+      `(u.full_name ILIKE $${params.length} OR u.organization ILIKE $${params.length} OR COALESCE(d.name_th,'') ILIKE $${params.length} OR COALESCE(s.name_th,'') ILIKE $${params.length})`,
+    );
+  }
+
+  const { rows } = await pool.query(
+    `SELECT u.id, u.full_name, u.role, u.organization, u.phone,
+            u.district_code, d.name_th AS district_name,
+            u.subdistrict_code, s.name_th AS subdistrict_name
+     FROM users u
+     LEFT JOIN districts d ON d.code = u.district_code
+     LEFT JOIN subdistricts s ON s.code = u.subdistrict_code
+     WHERE ${where.join(" AND ")}
+     ORDER BY CASE u.role
+       WHEN 'admin' THEN 1
+       WHEN 'amphoe_officer' THEN 2
+       WHEN 'tambon_officer' THEN 3
+       WHEN 'executive' THEN 4
+     END, d.name_th NULLS FIRST, s.name_th NULLS FIRST`,
+    params,
+  );
+  res.json({ contacts: rows });
+});

@@ -3,6 +3,8 @@ import type {
   DemoAccount,
   DistrictItem,
   DroughtIssue,
+  OfficerContact,
+  ResourceHistoryItem,
   ResourceRecord,
   ResourceStatus,
   SubdistrictItem,
@@ -65,6 +67,22 @@ export const api = {
   getSummary: (scope?: "all" | "my_area") =>
     request<DashboardSummary>(
       `/api/areas/summary${scope === "my_area" ? "?scope=my_area" : ""}`,
+    ),
+
+  getContacts: (params?: { districtCode?: string; search?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.districtCode && params.districtCode !== "all")
+      qs.set("districtCode", params.districtCode);
+    if (params?.search) qs.set("search", params.search);
+    const q = qs.toString();
+    return request<{ contacts: OfficerContact[] }>(
+      `/api/areas/contacts${q ? `?${q}` : ""}`,
+    );
+  },
+
+  getResourceHistory: (id: string) =>
+    request<{ history: ResourceHistoryItem[] }>(
+      `/api/resources/${encodeURIComponent(id)}/history`,
     ),
 
   getResources: (params?: {
@@ -173,6 +191,7 @@ export const api = {
     longitude?: number;
     reporter_name?: string;
     reporter_phone?: string;
+    photo_data?: string | null;
   }) =>
     request<{ issue: DroughtIssue }>("/api/issues", {
       method: "POST",

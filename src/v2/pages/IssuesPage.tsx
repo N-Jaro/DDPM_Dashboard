@@ -8,6 +8,7 @@ import {
   type DroughtIssue,
   type ResourceRecord,
 } from "../types";
+import { haversineKm } from "../utils/geo";
 
 export function IssuesPage() {
   const { user, canWrite } = useAuth();
@@ -194,9 +195,31 @@ export function IssuesPage() {
                 </div>
               </div>
 
+              {iss.photo_data && (
+                <img
+                  src={iss.photo_data}
+                  alt="ภาพถ่ายหน้างาน"
+                  className="h-40 w-full rounded-xl object-cover border border-slate-200"
+                />
+              )}
+
               {iss.description && (
                 <p className="text-sm text-slate-700">{iss.description}</p>
               )}
+
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-blue-50/70 border border-blue-100 px-3 py-2 text-xs">
+                <span className="text-slate-700">
+                  ผู้รายงาน: <strong>{iss.reporter_name}</strong>
+                </span>
+                {iss.reporter_phone && (
+                  <a
+                    href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white"
+                  >
+                    📞 {iss.reporter_phone}
+                  </a>
+                )}
+              </div>
 
               {iss.assigned_resources.length > 0 && (
                 <div className="rounded-xl bg-amber-50 p-3 space-y-1">
@@ -266,11 +289,22 @@ export function IssuesPage() {
               onChange={(e) => setSelectedResourceId(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-sm"
             >
-              {resources.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} (สังกัด: {r.owner_name})
-                </option>
-              ))}
+              {[...resources]
+                .map((r) => ({
+                  r,
+                  km: haversineKm(
+                    assignForIssue.latitude,
+                    assignForIssue.longitude,
+                    r.latitude,
+                    r.longitude,
+                  ),
+                }))
+                .sort((a, b) => a.km - b.km)
+                .map(({ r, km }) => (
+                  <option key={r.id} value={r.id}>
+                    [~{km} กม.] {r.name} (สังกัด: {r.owner_name})
+                  </option>
+                ))}
             </select>
             <div className="flex justify-end gap-2">
               <button

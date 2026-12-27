@@ -11,9 +11,13 @@ import {
   type DroughtIssue,
   type ResourceRecord,
 } from "../types";
+import {
+  findNearestAvailableResources,
+  formatLineDailySummary,
+} from "../utils/geo";
 
 export function OverviewPage() {
-  const { user, canWrite } = useAuth();
+  const { user, canWrite, boundaryText } = useAuth();
   const isLocal =
     user?.role === "amphoe_officer" || user?.role === "tambon_officer";
 
@@ -34,6 +38,12 @@ export function OverviewPage() {
     issueId?: number | null;
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState("");
+
+  const flash = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2600);
+  };
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -41,21 +51,17 @@ export function OverviewPage() {
       const [sumRes, issRes, resRes] = await Promise.all([
         api.getSummary(scope),
         api.getIssues({ scope }),
-        api.getResources({ scope }),
+        api.getResources({ scope: "all" }), // Load all resources so nearest-distance matcher finds nearby amphoes too!
       ]);
       setSummary(sumRes);
       setIssues(issRes.issues);
       setResources(resRes.resources);
-      if (selectedIssue) {
-        const refreshed = issRes.issues.find((i) => i.id === selectedIssue.id);
-        setSelectedIssue(refreshed || null);
-      }
-      if (selectedResource) {
-        const refreshed = resRes.resources.find(
-          (r) => r.id === selectedResource.id,
-        );
-        setSelectedResource(refreshed || null);
-      }
+      setSelectedIssue((prev) =>
+        prev ? issRes.issues.find((i) => i.id === prev.id) || null : null,
+      );
+      setSelectedResource((prev) =>
+        prev ? resRes.resources.find((r) => r.id === prev.id) || null : null,
+      );
     } finally {
       setLoading(false);
     }
@@ -66,25 +72,58 @@ export function OverviewPage() {
   }, [loadAll]);
 
   const activeIssues = issues.filter((i) => i.status !== "resolved");
-  const availableResources = resources.filter(
-    (r) => r.status === "available" && r.can_manage,
-  );
+  const nearestForSelected = selectedIssue
+    ? findNearestAvailableResources(selectedIssue, resources, 3)
+    : [];
+
+  const handleCopyLineSummary = async () => {
+    const text = formatLineDailySummary(
+      summary,
+      issues,
+      resources,
+      scope === "my_area" ? boundaryText : "ทั้งจังหวัดขอนแก่น (26 อำเภอ)",
+    );
+    try {
+      await navigator.clipboard.writeText(text);
+      flash("คัดลอกสรุปรายงานแล้ว! นำไปวางส่งในกลุ่ม LINE ได้เลย ✓");
+    } catch {
+      window.prompt("คัดลอกข้อความด้านล่างเพื่อส่งใน LINE:", text);
+    }
+  };
+
+  const handleAdjustWaterDays = async (issue: DroughtIssue, delta: number) => {
+    const nextDays = Math.max(0, issue.water_days_remaining + delta);
+    await api.updateIssue(issue.id, {
+      water_days_remaining: nextDays,
+      note: `อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วัน`,
+    });
+    flash(`อัปเดตวันน้ำคงเหลือเป็น ${nextDays} วันแล้ว ✓`);
+    loadAll();
+  };
 
   const handleResolveIssue = async (issue: DroughtIssue) => {
     await api.updateIssue(issue.id, {
       status: "resolved",
       note: "ดำเนินการช่วยเหลือและแก้ไขปัญหาเรียบร้อยแล้ว",
     });
+    flash("ปิดเคสแก้ไขเรียบร้อยแล้ว ✓");
     loadAll();
   };
 
   const handleReturnResource = async (res: ResourceRecord) => {
     await api.returnResource(res.id);
+    flash(`ส่งคืน "${res.name}" กลับต้นสังกัดเรียบร้อย ✓`);
     loadAll();
   };
 
   return (
     <div className="space-y-5">
+      {toast && (
+        <div className="fixed top-20 right-5 z-50 rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xl print:hidden">
+          {toast}
+        </div>
+      )}
+
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -92,28 +131,43 @@ export function OverviewPage() {
             ภาพรวมสถานการณ์ภัยแล้งและทรัพยากร
           </h1>
           <p className="text-sm text-slate-600">
-            ดูจุดขาดแคลนน้ำและตำแหน่งทรัพยากรพร้อมใช้งานในจังหวัดขอนแก่นได้ในหน้าเดียว
+            กดที่จุดแจ้งเหตุบนแผนที่เพื่อดูทรัพยากรพร้อมใช้ที่อยู่ใกล้ที่สุด (ระยะทาง กม.) และโทรประสานเจ้าหน้าที่ได้ทันที
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <button
+            type="button"
+            onClick={handleCopyLineSummary}
+            className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+          >
+            📋 คัดลอกสรุปส่ง LINE
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+          >
+            🖨️ พิมพ์สรุป A4
+          </button>
+
           {isLocal && (
             <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
               <button
                 type="button"
                 onClick={() => setScope("my_area")}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                   scope === "my_area"
                     ? "bg-blue-700 text-white"
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                เขตพื้นที่ของฉัน
+                เขตของฉัน
               </button>
               <button
                 type="button"
                 onClick={() => setScope("all")}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold ${
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold ${
                   scope === "all"
                     ? "bg-blue-700 text-white"
                     : "text-slate-600 hover:bg-slate-100"
@@ -128,9 +182,9 @@ export function OverviewPage() {
             <button
               type="button"
               onClick={() => setShowCreateIssue(true)}
-              className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-700"
+              className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-700"
             >
-              + แจ้งปัญหาภัยแล้งใหม่
+              + แจ้งปัญหาภัยแล้ง
             </button>
           )}
         </div>
@@ -162,7 +216,7 @@ export function OverviewPage() {
           <div className="text-xs text-slate-600">
             {(summary?.issues.affected_households ?? 0).toLocaleString()} ครัวเรือน ·{" "}
             <span className="font-semibold text-red-700">
-              กลุ่มเปราะบาง {summary?.issues.fragile_population ?? 0} คน
+              เปราะบาง {summary?.issues.fragile_population ?? 0} คน
             </span>
           </div>
         </div>
@@ -197,7 +251,7 @@ export function OverviewPage() {
       {/* Main Split: Map + Actionable Side Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-8 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -233,6 +287,7 @@ export function OverviewPage() {
             showIssues={showIssues}
             showResources={showResources}
             selectedIssueId={selectedIssue?.id ?? null}
+            selectedResourceId={selectedResource?.id ?? null}
             onSelectIssue={(iss) => {
               setSelectedResource(null);
               setSelectedIssue(iss);
@@ -241,11 +296,11 @@ export function OverviewPage() {
               setSelectedIssue(null);
               setSelectedResource(res);
             }}
-            heightClass="h-[520px]"
+            heightClass="h-[540px]"
           />
         </div>
 
-        {/* Right Panel: Selected Card or Urgent Issues List */}
+        {/* Right Panel */}
         <div className="lg:col-span-4 space-y-4">
           {selectedIssue && (
             <div className="rounded-2xl border-2 border-red-200 bg-white p-4 shadow-md space-y-3">
@@ -275,10 +330,40 @@ export function OverviewPage() {
                 </button>
               </div>
 
+              {selectedIssue.photo_data && (
+                <img
+                  src={selectedIssue.photo_data}
+                  alt="ภาพถ่ายพื้นที่ภัยแล้ง"
+                  className="h-36 w-full rounded-xl object-cover border border-slate-200"
+                />
+              )}
+
               <div className="grid grid-cols-2 gap-2 text-center">
                 <div className="rounded-xl bg-red-50 p-2.5">
-                  <div className="text-xl font-bold text-red-700">
-                    {selectedIssue.water_days_remaining} วัน
+                  <div className="flex items-center justify-center gap-2">
+                    {selectedIssue.can_manage &&
+                      selectedIssue.status !== "resolved" && (
+                        <button
+                          type="button"
+                          onClick={() => handleAdjustWaterDays(selectedIssue, -1)}
+                          className="h-6 w-6 rounded-full bg-white text-sm font-bold text-red-700 shadow-sm hover:bg-red-100"
+                        >
+                          −
+                        </button>
+                      )}
+                    <span className="text-xl font-bold text-red-700">
+                      {selectedIssue.water_days_remaining} วัน
+                    </span>
+                    {selectedIssue.can_manage &&
+                      selectedIssue.status !== "resolved" && (
+                        <button
+                          type="button"
+                          onClick={() => handleAdjustWaterDays(selectedIssue, 1)}
+                          className="h-6 w-6 rounded-full bg-white text-sm font-bold text-red-700 shadow-sm hover:bg-red-100"
+                        >
+                          +
+                        </button>
+                      )}
                   </div>
                   <div className="text-[11px] text-red-800">น้ำคงเหลือ</div>
                 </div>
@@ -293,55 +378,84 @@ export function OverviewPage() {
                 </div>
               </div>
 
-              {selectedIssue.description && (
-                <p className="text-xs text-slate-700 bg-slate-50 rounded-xl p-3">
-                  {selectedIssue.description}
-                </p>
-              )}
-
-              {selectedIssue.assigned_resources.length > 0 && (
-                <div className="space-y-1">
-                  <div className="text-xs font-bold text-slate-700">
-                    ทรัพยากรที่ส่งเข้าช่วยแล้ว:
+              {/* Direct Contact to Reporter */}
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <div className="text-[11px] text-blue-700 font-semibold">
+                    เจ้าหน้าที่ผู้รายงานพื้นที่
                   </div>
-                  {selectedIssue.assigned_resources.map((ar) => (
-                    <div
-                      key={ar.id}
-                      className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"
-                    >
-                      🚒 {ar.name} <span className="text-amber-700">({ar.owner_name})</span>
-                    </div>
-                  ))}
+                  <div className="font-bold text-slate-900 truncate">
+                    {selectedIssue.reporter_name}
+                  </div>
                 </div>
-              )}
+                {selectedIssue.reporter_phone && (
+                  <a
+                    href={`tel:${selectedIssue.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                    className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                  >
+                    📞 {selectedIssue.reporter_phone}
+                  </a>
+                )}
+              </div>
 
-              {canWrite && selectedIssue.status !== "resolved" && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {availableResources[0] && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setBorrowTarget({
-                          resource: availableResources[0],
-                          issueId: selectedIssue.id,
-                        })
-                      }
-                      className="flex-1 rounded-xl bg-amber-600 px-3 py-2 text-xs font-bold text-white hover:bg-amber-700"
-                    >
-                      🚒 ส่งทรัพยากรช่วย
-                    </button>
-                  )}
-                  {selectedIssue.can_manage && (
-                    <button
-                      type="button"
-                      onClick={() => handleResolveIssue(selectedIssue)}
-                      className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-                    >
-                      ✓ แก้ไขแล้ว
-                    </button>
-                  )}
-                </div>
-              )}
+              {/* Nearest Available Resources by Distance */}
+              {selectedIssue.status !== "resolved" &&
+                nearestForSelected.length > 0 && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-2">
+                    <div className="text-xs font-bold text-emerald-900">
+                      📍 ทรัพยากรพร้อมใช้ที่ใกล้ที่สุด (เรียงตามระยะทาง):
+                    </div>
+                    {nearestForSelected.map(({ resource, distanceKm }) => (
+                      <div
+                        key={resource.id}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-white p-2 border border-emerald-100"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">
+                            {resource.name}
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate">
+                            ห่าง <strong className="text-emerald-700">~{distanceKm} กม.</strong> · เจ้าของ: {resource.owner_name}
+                          </div>
+                        </div>
+                        {canWrite && resource.can_manage ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBorrowTarget({
+                                resource,
+                                issueId: selectedIssue.id,
+                              })
+                            }
+                            className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700"
+                          >
+                            ส่งช่วย
+                          </button>
+                        ) : (
+                          resource.owner_contact_phone && (
+                            <a
+                              href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
+                              className="shrink-0 rounded-lg bg-blue-600 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                            >
+                              📞 โทรขอ
+                            </a>
+                          )
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              {selectedIssue.can_manage &&
+                selectedIssue.status !== "resolved" && (
+                  <button
+                    type="button"
+                    onClick={() => handleResolveIssue(selectedIssue)}
+                    className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                  >
+                    ✓ ยืนยันแก้ไขปัญหาเรียบร้อยแล้ว
+                  </button>
+                )}
             </div>
           )}
 
@@ -354,6 +468,11 @@ export function OverviewPage() {
                   >
                     {RESOURCE_STATUS_META[selectedResource.status].label}
                   </span>
+                  {selectedResource.is_overdue && (
+                    <span className="ml-1.5 inline-block rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      ⏰ ครบกำหนดคืน
+                    </span>
+                  )}
                   <h3 className="mt-1.5 text-base font-bold text-slate-900">
                     {selectedResource.name}
                   </h3>
@@ -381,6 +500,25 @@ export function OverviewPage() {
                   </div>
                 )}
               </div>
+
+              {selectedResource.owner_contact_phone && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="text-[11px] text-blue-700 font-semibold">
+                      ผู้ดูแลทรัพยากร (ต้นสังกัด)
+                    </div>
+                    <div className="font-bold text-slate-900 truncate">
+                      {selectedResource.owner_contact_name}
+                    </div>
+                  </div>
+                  <a
+                    href={`tel:${selectedResource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
+                    className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    📞 {selectedResource.owner_contact_phone}
+                  </a>
+                </div>
+              )}
 
               {selectedResource.can_manage && (
                 <div className="flex gap-2">
@@ -414,7 +552,7 @@ export function OverviewPage() {
               จุดภัยแล้งเร่งด่วน ({activeIssues.length})
             </h2>
             <p className="text-xs text-slate-500">
-              กดเลือกรายการเพื่อซูมดูบนแผนที่และสั่งการช่วยเหลือ
+              กดเลือกเพื่อดูทรัพยากรใกล้สุด (กม.) และโทรหาเจ้าหน้าที่พื้นที่
             </p>
 
             <div className="mt-3 space-y-2.5 max-h-[380px] overflow-y-auto pr-1">

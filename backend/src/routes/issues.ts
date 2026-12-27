@@ -19,6 +19,7 @@ const createIssueSchema = z.object({
   longitude: z.number().optional(),
   reporter_name: z.string().optional(),
   reporter_phone: z.string().optional().default(""),
+  photo_data: z.string().max(4_000_000).nullable().optional(),
 });
 
 const updateIssueSchema = z.object({
@@ -134,13 +135,21 @@ issuesRouter.post("/", requireAuth, async (req, res) => {
     }
   }
 
+  let reporterPhone = d.reporter_phone?.trim() || "";
+  if (!reporterPhone) {
+    const uRes = await pool.query("SELECT phone FROM users WHERE id = $1", [
+      user.id,
+    ]);
+    reporterPhone = uRes.rows[0]?.phone || "";
+  }
+
   const severity = computeSeverity(d.water_days_remaining);
   const { rows } = await pool.query(
     `INSERT INTO drought_issues (
       title, description, district_code, subdistrict_code, village_name,
       water_days_remaining, affected_households, affected_people, fragile_population,
-      severity, status, latitude, longitude, reporter_name, reporter_phone, created_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open',$11,$12,$13,$14,$15)
+      severity, status, latitude, longitude, reporter_name, reporter_phone, photo_data, created_by
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open',$11,$12,$13,$14,$15,$16)
     RETURNING *`,
     [
       d.title,
@@ -156,7 +165,8 @@ issuesRouter.post("/", requireAuth, async (req, res) => {
       lat,
       lng,
       d.reporter_name?.trim() || user.fullName,
-      d.reporter_phone,
+      reporterPhone,
+      d.photo_data || null,
       user.id,
     ],
   );
