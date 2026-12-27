@@ -1248,28 +1248,55 @@ export function DroughtMap({
         )}
       </div>
 
-      {/* Attached Visual Legend Bar (1:1 matching real map symbols, never covers map pins) */}
-      <div className="border-t border-slate-200/80 bg-slate-50/80 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs text-slate-700">
-          {/* Drought Issues */}
-          <div className="flex items-center gap-2">
+      {/* Attached Visual Legend Bar (1:1 matching real map symbols + polygon fill colors) */}
+      <div className="border-t border-slate-200/80 bg-slate-50/80 px-4 py-2.5 space-y-2">
+        {/* Row 1: Polygon Area Fill Colors */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
+          <span className="font-semibold text-slate-500">สีพื้นที่ตำบล:</span>
+          {showConstituencies ? (
+            <span className="inline-flex items-center gap-1.5 font-medium text-indigo-700">
+              <span className="inline-flex h-3.5 w-3.5 rounded-xs bg-indigo-500/40 border border-indigo-400" />
+              กำลังแสดงสีแบ่งตามเขตเลือกตั้ง สส. 1–11
+            </span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3.5 w-3.5 rounded-xs border border-red-300 bg-[#FEE2E2]" />
+                <span>วิกฤต (&lt;7 วัน)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3.5 w-3.5 rounded-xs border border-amber-300 bg-[#FEF3C7]" />
+                <span>เร่งด่วน (7–15 วัน)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3.5 w-3.5 rounded-xs border border-emerald-300 bg-[#ECFDF5]" />
+                <span>มีทรัพยากรพร้อมใช้</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="inline-block h-3.5 w-3.5 rounded-xs border border-slate-300 bg-white" />
+                <span>ปกติ</span>
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Row 2: Markers & Flow Lines */}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-slate-200/60 pt-2 text-[11px] text-slate-700">
+          <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">
               &lt;7 วัน
             </span>
             <span className="font-medium">จุดวิกฤต</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white">
               7–15 วัน
             </span>
             <span className="font-medium">จุดเร่งด่วน</span>
           </div>
 
-          <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" />
-
-          {/* Resources */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-600 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#0F2942]">
               <span
                 className="inline-flex h-3.5 w-3.5 items-center justify-center rounded bg-emerald-600 text-white"
@@ -1280,24 +1307,21 @@ export function DroughtMap({
             <span className="font-medium">ศูนย์ทรัพยากร (พร้อมใช้/ทั้งหมด)</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span
-              className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-white bg-sky-600 text-white shadow-xs"
+              className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-white bg-sky-600 text-white shadow-xs"
               dangerouslySetInnerHTML={{ __html: DROPLET_SVG }}
             />
             <span className="font-medium">แหล่งน้ำ</span>
           </div>
 
-          <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" />
-
-          {/* Flow Lines */}
-          <div className="flex items-center gap-2">
-            <span className="inline-block w-6 border-t-2 border-dashed border-amber-600" />
-            <span className="font-medium">เส้นทางยืมข้ามพื้นที่</span>
+          <div className="flex items-center gap-1.5">
+            <span className="inline-block w-5 border-t-2 border-dashed border-amber-600" />
+            <span className="font-medium">เส้นยืมข้ามพื้นที่</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-block w-6 border-t-2 border-dashed border-emerald-600" />
+          <div className="flex items-center gap-1.5">
+            <span className="inline-block w-5 border-t-2 border-dashed border-emerald-600" />
             <span className="font-medium">ศูนย์ใกล้จุดเกิดเหตุ</span>
           </div>
         </div>
