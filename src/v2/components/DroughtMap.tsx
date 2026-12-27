@@ -1331,6 +1331,20 @@ export function DroughtMap({
           </div>
 
           <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+              &gt;15 วัน
+            </span>
+            <span className="font-medium">จุดเฝ้าระวัง</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center rounded-full border-2 border-dashed border-amber-600 bg-white px-2 py-0.2 text-[10px] font-bold text-amber-700">
+              รอตรวจ
+            </span>
+            <span className="font-medium">รอโทรยืนยัน</span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-md border border-emerald-600 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#0F2942]">
               <span
                 className="inline-flex h-3.5 w-3.5 items-center justify-center rounded bg-emerald-600 text-white"
