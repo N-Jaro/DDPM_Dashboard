@@ -107,6 +107,7 @@ export interface ResourceRecord {
   water_capacity_m3?: number | null;
   water_current_m3?: number | null;
   water_percent?: number | null;
+  photo_data?: string | null;
   notes: string;
   updated_at: string;
   can_manage: boolean;

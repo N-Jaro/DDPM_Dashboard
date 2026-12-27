@@ -1043,11 +1043,20 @@ export function DroughtMap({
           duration: 500,
         });
       }
+    } else if (selectedResourceId) {
+      const res = resources.find((r) => r.id === selectedResourceId);
+      if (res && Number.isFinite(res.latitude) && Number.isFinite(res.longitude)) {
+        map.flyTo({
+          center: [res.longitude, res.latitude],
+          zoom: Math.max(map.getZoom(), 11.2),
+          duration: 500,
+        });
+      }
     } else if (!hasAny && hadSelectionRef.current && boundariesRef.current) {
       focusUserArea(map, boundariesRef.current, true);
     }
     hadSelectionRef.current = hasAny;
-  }, [selectedIssueId, selectedHubKey, selectedResourceId, issues, hubs]);
+  }, [selectedIssueId, selectedHubKey, selectedResourceId, issues, hubs, resources]);
 
   const isLocalOfficer =
     user?.role === "tambon_officer" || user?.role === "amphoe_officer";

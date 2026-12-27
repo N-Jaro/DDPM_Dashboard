@@ -81,6 +81,20 @@ export function ResourcesPage() {
     load();
   }, [load]);
 
+  // Auto-load recent updates timeline whenever a resource / water source is selected
+  useEffect(() => {
+    if (!selectedResource) return;
+    api
+      .getResourceHistory(selectedResource.id)
+      .then((res) =>
+        setHistoryMap((prev) => ({
+          ...prev,
+          [selectedResource.id]: res.history,
+        })),
+      )
+      .catch(() => {});
+  }, [selectedResource?.id]);
+
   const toggleHistory = async (id: string) => {
     if (openHistoryId === id) {
       setOpenHistoryId(null);
@@ -171,11 +185,10 @@ export function ResourcesPage() {
             <button
               type="button"
               onClick={() => setViewMode("map")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                viewMode === "map"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${viewMode === "map"
+                ? "bg-[#0F2942] text-white"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               <IconMap size={14} />
               <span>แผนที่ + รายการ</span>
@@ -183,11 +196,10 @@ export function ResourcesPage() {
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                viewMode === "list"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${viewMode === "list"
+                ? "bg-[#0F2942] text-white"
+                : "text-slate-600 hover:text-slate-900"
+                }`}
             >
               <IconList size={14} />
               <span>แบบรายการ</span>
@@ -230,11 +242,10 @@ export function ResourcesPage() {
               key={c.id}
               type="button"
               onClick={() => setCategory(c.id)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
-                category === c.id
-                  ? "bg-[#0F2942] text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              className={`rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${category === c.id
+                ? "bg-[#0F2942] text-white"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
             >
               {c.label}
             </button>
@@ -243,11 +254,10 @@ export function ResourcesPage() {
           <button
             type="button"
             onClick={() => setBorrowedOnly((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-medium transition ${
-              borrowedOnly
-                ? "border-amber-300 bg-amber-50 text-amber-900"
-                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-medium transition ${borrowedOnly
+              ? "border-amber-300 bg-amber-50 text-amber-900"
+              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
           >
             <IconSwap size={13} />
             <span>เฉพาะที่ถูกยืม</span>
@@ -258,22 +268,20 @@ export function ResourcesPage() {
               <button
                 type="button"
                 onClick={() => setScope("my_area")}
-                className={`rounded-lg px-3 py-1 text-xs font-medium ${
-                  scope === "my_area"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600"
-                }`}
+                className={`rounded-lg px-3 py-1 text-xs font-medium ${scope === "my_area"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600"
+                  }`}
               >
                 เขตของฉัน
               </button>
               <button
                 type="button"
                 onClick={() => setScope("all")}
-                className={`rounded-lg px-3 py-1 text-xs font-medium ${
-                  scope === "all"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-600"
-                }`}
+                className={`rounded-lg px-3 py-1 text-xs font-medium ${scope === "all"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600"
+                  }`}
               >
                 ทั้งจังหวัด
               </button>
@@ -298,8 +306,8 @@ export function ResourcesPage() {
 
       {/* Resource Map Mode */}
       {viewMode === "map" && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="lg:col-span-8">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-[540px]">
+          <div className="lg:col-span-8 lg:h-full">
             <DroughtMap
               issues={issues}
               resources={resources}
@@ -318,64 +326,191 @@ export function ResourcesPage() {
                 setSelectedResource(null);
                 setSelectedHub(hub);
               }}
-              heightClass="h-[460px]"
+              fillHeight
             />
           </div>
-          <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden flex flex-col max-h-[460px]">
-            <div className="border-b border-slate-100 px-4 py-3.5 flex items-center justify-between gap-2">
-              <div>
-                <div className="text-sm font-semibold text-slate-900">
-                  {selectedHub
-                    ? `${selectedHub.label} (${selectedHub.resources.length})`
-                    : `ทรัพยากรบนแผนที่ (${resources.length})`}
-                </div>
-                <div className="text-xs text-slate-500">
-                  {selectedHub
-                    ? `พร้อมใช้ ${selectedHub.availableCount} รายการ`
-                    : "คลิกที่ศูนย์ทรัพยากรบนแผนที่เพื่อดูรายการประจำพื้นที่"}
-                </div>
-              </div>
-              {selectedHub && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedHub(null)}
-                  className="text-xs font-medium text-[#0F2942] hover:underline shrink-0"
-                >
-                  ดูทั้งหมด
-                </button>
-              )}
-            </div>
-            <div className="divide-y divide-slate-100 overflow-y-auto">
-              {(selectedHub ? selectedHub.resources : resources).map((r) => {
-                const meta = RESOURCE_STATUS_META[r.status];
-                return (
+          <div className="lg:col-span-4 rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden flex min-h-0 flex-col max-h-[540px] lg:h-full">
+            {selectedResource ? (
+              <>
+                <div className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-4 py-3 flex items-center justify-between gap-2">
                   <button
-                    key={r.id}
                     type="button"
-                    onClick={() => setSelectedResource(r)}
-                    className={`w-full px-4 py-3 text-left transition ${
-                      selectedResource?.id === r.id
-                        ? "bg-slate-50 ring-1 ring-inset ring-slate-300"
-                        : "hover:bg-slate-50/70"
-                    }`}
+                    onClick={() => setSelectedResource(null)}
+                    className="text-xs font-medium text-[#0F2942] hover:underline"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-medium text-slate-900 line-clamp-1">
-                        {r.name}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.bg} ${meta.text}`}
-                      >
-                        {meta.label}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-[11px] text-slate-500">
-                      เจ้าของ: <span className="text-slate-700">{r.owner_name}</span>
-                    </div>
+                    ← กลับรายการทั้งหมด
                   </button>
-                );
-              })}
-            </div>
+                  <span className="rounded-md bg-slate-200/70 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                    {CATEGORY_LABELS[selectedResource.category]}
+                  </span>
+                </div>
+
+                <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-3.5">
+                  <div>
+                    <h3 className="text-base font-semibold text-slate-900 leading-snug">
+                      {selectedResource.name}
+                    </h3>
+                    {selectedResource.spec && (
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {selectedResource.spec}
+                      </p>
+                    )}
+                  </div>
+
+                  {selectedResource.category === "water_source" && (
+                    <WaterLevelBox
+                      resource={selectedResource}
+                      onUpdated={load}
+                      compact
+                    />
+                  )}
+
+                  <div className="rounded-xl bg-slate-50 p-3 text-xs space-y-1.5">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">สังกัดเจ้าของ</span>
+                      <span className="font-medium text-slate-900 text-right">
+                        {selectedResource.owner_name}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">ตำแหน่ง</span>
+                      <span className="font-medium text-slate-800 text-right">
+                        {selectedResource.current_location_label}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500">อัปเดตล่าสุด</span>
+                      <span className="text-slate-600 text-right">
+                        {new Date(selectedResource.updated_at).toLocaleString(
+                          "th-TH",
+                        )}
+                      </span>
+                    </div>
+                  </div>
+
+                  {selectedResource.owner_contact_phone && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-slate-500">
+                          ผู้ดูแลต้นสังกัด
+                        </div>
+                        <div className="font-medium text-slate-900 truncate">
+                          {selectedResource.owner_contact_name}
+                        </div>
+                      </div>
+                      <a
+                        href={`tel:${selectedResource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-xs font-medium text-white"
+                      >
+                        <IconPhone size={12} />
+                        <span>{selectedResource.owner_contact_phone}</span>
+                      </a>
+                    </div>
+                  )}
+
+                  {/* Recent Updates Timeline */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold text-slate-800">
+                      อัปเดตล่าสุด
+                    </div>
+                    {(historyMap[selectedResource.id] || []).length === 0 ? (
+                      <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">
+                        ยังไม่มีประวัติการอัปเดตล่าสุด
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {(historyMap[selectedResource.id] || [])
+                          .slice(0, 6)
+                          .map((h) => (
+                            <div
+                              key={h.id}
+                              className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-xs"
+                            >
+                              <div className="font-medium text-slate-800">
+                                {h.note}
+                              </div>
+                              <div className="mt-0.5 text-[11px] text-slate-400">
+                                {h.actor_name || "เจ้าหน้าที่"} ·{" "}
+                                {new Date(h.created_at).toLocaleString("th-TH")}
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="shrink-0 border-b border-slate-100 px-4 py-3.5 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-slate-900">
+                      {selectedHub
+                        ? `${selectedHub.label} (${selectedHub.resources.length})`
+                        : `ทรัพยากรบนแผนที่ (${resources.length})`}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {selectedHub
+                        ? `พร้อมใช้ ${selectedHub.availableCount} รายการ`
+                        : "คลิกศูนย์ทรัพยากรหรือแหล่งน้ำบนแผนที่เพื่อดูรายละเอียด"}
+                    </div>
+                  </div>
+                  {selectedHub && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedHub(null)}
+                      className="text-xs font-medium text-[#0F2942] hover:underline shrink-0"
+                    >
+                      ดูทั้งหมด
+                    </button>
+                  )}
+                </div>
+                <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
+                  {(selectedHub ? selectedHub.resources : resources).map((r) => {
+                    const meta = RESOURCE_STATUS_META[r.status];
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => setSelectedResource(r)}
+                        className="w-full px-4 py-3 text-left transition hover:bg-slate-50/70"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-medium text-slate-900 line-clamp-1">
+                            {r.name}
+                          </span>
+                          {r.category === "water_source" &&
+                          r.water_percent !== null &&
+                          r.water_percent !== undefined ? (
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                r.water_percent < 20
+                                  ? "bg-red-50 text-red-700"
+                                  : r.water_percent < 50
+                                    ? "bg-amber-50 text-amber-800"
+                                    : "bg-sky-50 text-sky-800"
+                              }`}
+                            >
+                              น้ำ {r.water_percent}%
+                            </span>
+                          ) : (
+                            <span
+                              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.bg} ${meta.text}`}
+                            >
+                              {meta.label}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1 text-[11px] text-slate-500">
+                          เจ้าของ:{" "}
+                          <span className="text-slate-700">{r.owner_name}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -388,11 +523,10 @@ export function ResourcesPage() {
           return (
             <div
               key={r.id}
-              className={`flex flex-col justify-between gap-3.5 rounded-2xl border bg-white p-5 shadow-xs ${
-                selectedResource?.id === r.id
-                  ? "border-[#0F2942] ring-1 ring-[#0F2942]/20"
-                  : "border-slate-200/80"
-              }`}
+              className={`flex flex-col justify-between gap-3.5 rounded-2xl border bg-white p-5 shadow-xs ${selectedResource?.id === r.id
+                ? "border-[#0F2942] ring-1 ring-[#0F2942]/20"
+                : "border-slate-200/80"
+                }`}
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -515,11 +649,10 @@ export function ResourcesPage() {
                           type="button"
                           disabled={busyId === r.id}
                           onClick={() => handleQuickStatus(r, btn.st)}
-                          className={`rounded-lg py-2 text-xs font-medium transition ${
-                            r.status === btn.st
-                              ? "bg-[#0F2942] text-white"
-                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                          }`}
+                          className={`rounded-lg py-2 text-xs font-medium transition ${r.status === btn.st
+                            ? "bg-[#0F2942] text-white"
+                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            }`}
                         >
                           {btn.label}
                         </button>

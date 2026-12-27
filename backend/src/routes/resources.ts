@@ -27,6 +27,7 @@ const createResourceSchema = z.object({
   water_capacity_m3: z.number().min(0).nullable().optional(),
   water_current_m3: z.number().min(0).nullable().optional(),
   water_percent: z.number().int().min(0).max(100).nullable().optional(),
+  photo_data: z.string().max(4_000_000).nullable().optional(),
   notes: z.string().optional().default(""),
 });
 
@@ -34,6 +35,7 @@ const waterLevelSchema = z.object({
   water_capacity_m3: z.number().min(0).nullable().optional(),
   water_current_m3: z.number().min(0).nullable().optional(),
   water_percent: z.number().int().min(0).max(100).nullable().optional(),
+  photo_data: z.string().max(4_000_000).nullable().optional(),
   notes: z.string().optional(),
 });
 
@@ -366,12 +368,22 @@ resourcesRouter.patch("/:id/water-level", requireAuth, async (req, res) => {
          water_current_m3 = $2,
          water_percent = $3,
          status = $4,
-         notes = COALESCE($5, notes),
-         updated_by = $6,
+         photo_data = COALESCE($5, photo_data),
+         notes = COALESCE($6, notes),
+         updated_by = $7,
          updated_at = NOW()
-     WHERE id = $7
+     WHERE id = $8
      RETURNING *`,
-    [cap, curr, pct, nextStatus, parsed.data.notes ?? null, user.id, resource.id],
+    [
+      cap,
+      curr,
+      pct,
+      nextStatus,
+      parsed.data.photo_data ?? null,
+      parsed.data.notes ?? null,
+      user.id,
+      resource.id,
+    ],
   );
 
   const summaryNote = `อัปเดตปริมาณน้ำคงเหลือ: ${curr !== null ? `${Number(curr).toLocaleString()} ลบ.ม.` : ""}${pct !== null ? ` (${pct}%)` : ""}`.trim();

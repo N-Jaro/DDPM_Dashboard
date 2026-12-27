@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS resources (
   water_capacity_m3 DOUBLE PRECISION,
   water_current_m3 DOUBLE PRECISION,
   water_percent INTEGER,
+  photo_data TEXT,
   notes TEXT NOT NULL DEFAULT '',
   updated_by INTEGER REFERENCES users(id),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -88,6 +89,7 @@ CREATE TABLE IF NOT EXISTS resources (
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_capacity_m3 DOUBLE PRECISION;
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_current_m3 DOUBLE PRECISION;
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_percent INTEGER;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS photo_data TEXT;
 
 CREATE TABLE IF NOT EXISTS resource_assignments (
   id SERIAL PRIMARY KEY,

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { api } from "../api";
 import type { ResourceRecord } from "../types";
-import { IconDroplet } from "./Icons";
+import { compressImageToDataUrl } from "../utils/geo";
+import { IconCamera, IconDroplet } from "./Icons";
 
 interface WaterLevelBoxProps {
   resource: ResourceRecord;
@@ -75,8 +76,28 @@ export function WaterLevelBox({
     }
   };
 
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      await api.updateWaterLevel(resource.id, { photo_data: dataUrl });
+      onUpdated();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="rounded-xl border border-sky-200/80 bg-sky-50/50 p-3 space-y-2.5">
+      {resource.photo_data && (
+        <img
+          src={resource.photo_data}
+          alt={resource.name}
+          className="h-36 w-full rounded-lg object-cover border border-sky-200/70"
+        />
+      )}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-900">
           <IconDroplet size={14} className="text-sky-600" />
@@ -118,18 +139,31 @@ export function WaterLevelBox({
             <span className="text-[11px] font-medium text-slate-600">
               อัปเดตด่วน (%):
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setM3Input(
-                  curr !== null && curr !== undefined ? String(curr) : "",
-                );
-                setEditingM3((v) => !v);
-              }}
-              className="text-[11px] font-medium text-[#0F2942] hover:underline"
-            >
-              {editingM3 ? "ซ่อนช่อง ลบ.ม." : "กรอกเป็น ลบ.ม."}
-            </button>
+            <div className="flex items-center gap-2.5">
+              <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-sky-800 hover:underline">
+                <IconCamera size={12} />
+                <span>{resource.photo_data ? "เปลี่ยนรูป" : "แนบรูป"}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setM3Input(
+                    curr !== null && curr !== undefined ? String(curr) : "",
+                  );
+                  setEditingM3((v) => !v);
+                }}
+                className="text-[11px] font-medium text-[#0F2942] hover:underline"
+              >
+                {editingM3 ? "ซ่อนช่อง ลบ.ม." : "กรอก ลบ.ม."}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-5 gap-1">
