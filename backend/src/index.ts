@@ -7,6 +7,7 @@ import { areasRouter } from "./routes/areas.js";
 import { resourcesRouter } from "./routes/resources.js";
 import { issuesRouter } from "./routes/issues.js";
 import { lineWebhookRouter } from "./routes/lineWebhook.js";
+import { publicLineRouter } from "./routes/publicLine.js";
 
 const app = express();
 const PORT = Number(process.env.PORT || 4001);
@@ -35,6 +36,7 @@ app.use("/api/areas", areasRouter);
 app.use("/api/resources", resourcesRouter);
 app.use("/api/issues", issuesRouter);
 app.use("/api/webhooks/line", lineWebhookRouter);
+app.use("/api/public", publicLineRouter);
 
 async function start() {
   await waitForDb();

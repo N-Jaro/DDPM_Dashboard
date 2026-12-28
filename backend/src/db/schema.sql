@@ -125,6 +125,16 @@ CREATE TABLE IF NOT EXISTS issue_updates (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS line_reporters (
+  line_user_id TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  line_id TEXT NOT NULL DEFAULT '',
+  default_district_code TEXT REFERENCES districts(code),
+  default_subdistrict_code TEXT REFERENCES subdistricts(code),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_subdistricts_district ON subdistricts(district_code);
 CREATE INDEX IF NOT EXISTS idx_resources_owner_dist ON resources(owner_district_code);
 CREATE INDEX IF NOT EXISTS idx_resources_curr_dist ON resources(current_district_code);

@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./v2/AuthContext";
 import { AppShell } from "./v2/components/AppShell";
 import { IssuesPage } from "./v2/pages/IssuesPage";
+import { LineReportPage } from "./v2/pages/LineReportPage";
 import { LoginPage } from "./v2/pages/LoginPage";
 import { MobileOfficerPage } from "./v2/pages/MobileOfficerPage";
 import { OverviewPage } from "./v2/pages/OverviewPage";
@@ -26,6 +27,7 @@ function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/line-report" element={<LineReportPage />} />
           <Route
             path="/mobile"
             element={

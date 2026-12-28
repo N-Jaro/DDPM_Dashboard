@@ -5,7 +5,7 @@ import { pool } from "../db/pool.js";
 export const lineWebhookRouter = Router();
 
 interface LineSession {
-  step: "await_location" | "await_days" | "await_impact";
+  step: "await_location" | "await_days" | "await_impact" | "await_confirm";
   districtCode?: string;
   districtName?: string;
   subdistrictCode?: string;
@@ -14,7 +14,53 @@ interface LineSession {
   lat?: number;
   lng?: number;
   waterDays?: number;
+  households?: number;
+  people?: number;
+  fragile?: number;
+  phone?: string;
+  lineId?: string;
+  rawText?: string;
   updatedAt: number;
+}
+
+async function getSavedReporter(userId: string) {
+  if (!userId) return null;
+  const { rows } = await pool.query(
+    `SELECT phone, line_id, default_district_code, default_subdistrict_code
+     FROM line_reporters WHERE line_user_id = $1`,
+    [userId],
+  );
+  return rows[0] || null;
+}
+
+async function saveReporterContact(params: {
+  userId: string;
+  displayName: string;
+  phone: string;
+  lineId: string;
+  districtCode: string;
+  subdistrictCode: string;
+}) {
+  if (!params.userId) return;
+  await pool.query(
+    `INSERT INTO line_reporters (line_user_id, display_name, phone, line_id, default_district_code, default_subdistrict_code, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,NOW())
+     ON CONFLICT (line_user_id) DO UPDATE SET
+       display_name = EXCLUDED.display_name,
+       phone = CASE WHEN EXCLUDED.phone != '' THEN EXCLUDED.phone ELSE line_reporters.phone END,
+       line_id = CASE WHEN EXCLUDED.line_id != '' THEN EXCLUDED.line_id ELSE line_reporters.line_id END,
+       default_district_code = EXCLUDED.default_district_code,
+       default_subdistrict_code = EXCLUDED.default_subdistrict_code,
+       updated_at = NOW()`,
+    [
+      params.userId,
+      params.displayName,
+      params.phone,
+      params.lineId,
+      params.districtCode,
+      params.subdistrictCode,
+    ],
+  );
 }
 
 interface RecentIssueRef {
@@ -176,10 +222,12 @@ async function matchNearestSubdistrict(lat: number, lng: number) {
 }
 
 function extractNumbers(text: string) {
-  const daysMatch = text.match(/(?:เหลือ|อีก|น้ำ)\s*(\d{1,3})\s*วัน|(\d{1,3})\s*วัน/);
-  const hhMatch = text.match(/(\d{1,5})\s*(?:ครัวเรือน|คร\.|หลังคา)/);
-  const pplMatch = text.match(/(\d{1,6})\s*(?:คน|ราย)/);
-  const fragileMatch = text.match(/เปราะบาง\s*(\d{1,4})|(\d{1,4})\s*เปราะบาง/);
+  const daysMatch = text.match(/(?:เหลือ|อีก|หมดใน|น้ำ(?:ใช้ได้)?)\s*(\d{1,3})\s*วัน|(\d{1,3})\s*วัน/);
+  const hhMatch = text.match(/(\d{1,5})\s*(?:ครัวเรือน|คร\.|หลังคา(?:เรือน)?)/);
+  const pplMatch = text.match(/(\d{1,6})\s*(?:คน|ราย|ประชากร)(?!\s*(?:แก่|ชรา|ติดเตียง|พิการ))/);
+  const fragileMatch = text.match(
+    /(?:เปราะบาง|ผู้สูงอายุ|ผู้ป่วยติดเตียง|คนแก่ติดเตียง|ติดเตียง|คนแก่)\s*(\d{1,4})|(\d{1,4})\s*(?:เปราะบาง|ผู้ป่วยติดเตียง|ติดเตียง)/,
+  );
   const phoneMatch = text.match(/0\d{1,2}[-\s]?\d{3}[-\s]?\d{3,4}/);
   const lineIdMatch = text.match(/(?:ไลน์|line(?:\s*id)?)\s*[:：]?\s*@?([a-zA-Z0-9._-]{3,32})/i);
   const villageMatch = text.match(/(?:บ้าน|บ\.)\S+(?:\s*(?:หมู่|ม\.?)\s*\d+)?/);
@@ -189,9 +237,101 @@ function extractNumbers(text: string) {
     households: hhMatch ? Number(hhMatch[1]) : null,
     people: pplMatch ? Number(pplMatch[1]) : null,
     fragile: fragileMatch ? Number(fragileMatch[1] || fragileMatch[2]) : null,
-    phone: phoneMatch ? phoneMatch[0].replace(/\s+/g, "") : "",
+    phone: phoneMatch ? phoneMatch[0].replace(/[-\s]+/g, "") : "",
     lineId: lineIdMatch ? lineIdMatch[1].trim() : "",
     village: villageMatch ? villageMatch[0].trim() : "",
+  };
+}
+
+function buildPreviewConfirmFlex(s: LineSession) {
+  return {
+    type: "flex",
+    altText: "ตรวจสอบข้อมูลก่อนยืนยันส่งแจ้งเหตุ",
+    contents: {
+      type: "bubble",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#0F2942",
+        contents: [
+          {
+            type: "text",
+            text: "ตรวจสอบข้อมูลก่อนส่งแจ้งเหตุ",
+            color: "#FFFFFF",
+            weight: "bold",
+            size: "md",
+          },
+          {
+            type: "text",
+            text: "หากถูกต้อง กดปุ่ม \"ยืนยันส่งแจ้งเหตุ\" ด้านล่าง",
+            color: "#FCD34D",
+            size: "xs",
+            margin: "xs",
+          },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: [
+          {
+            type: "text",
+            text: `📍 ${s.villageName ? `${s.villageName} · ` : ""}${s.subdistrictName} อ.${s.districtName}`,
+            weight: "bold",
+            size: "sm",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `💧 น้ำคงเหลือ: ${s.waterDays ?? 0} วัน`,
+            size: "sm",
+            weight: "bold",
+            color: (s.waterDays ?? 0) < 7 ? "#DC2626" : "#D97706",
+          },
+          {
+            type: "text",
+            text: `👥 ${s.households ?? 0} ครัวเรือน · ${s.people ?? 0} คน · เปราะบาง ${s.fragile ?? 0} คน`,
+            size: "xs",
+            color: "#334155",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `📞 ${s.phone || "(ยังไม่ระบุเบอร์)"}${s.lineId ? ` · LINE: ${s.lineId}` : ""}`,
+            size: "xs",
+            color: "#059669",
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "horizontal",
+        spacing: "sm",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: "#059669",
+            action: {
+              type: "message",
+              label: "✅ ยืนยันส่ง",
+              text: "ยืนยันส่งแจ้งเหตุ",
+            },
+          },
+          {
+            type: "button",
+            style: "secondary",
+            action: {
+              type: "message",
+              label: "❌ ยกเลิก",
+              text: "ยกเลิก",
+            },
+          },
+        ],
+      },
+    },
   };
 }
 
@@ -506,6 +646,14 @@ async function createIssueFromLine(params: {
   );
 
   recentIssuesByUser.set(params.userId, { issueId, createdAt: Date.now() });
+  await saveReporterContact({
+    userId: params.userId,
+    displayName: reporterName,
+    phone: params.phone,
+    lineId: params.lineId || "",
+    districtCode: params.districtCode,
+    subdistrictCode: params.subdistrictCode,
+  });
   const { publicUrl } = getLineConfig();
 
   return {
@@ -847,16 +995,43 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
         continue;
       }
 
-      // Smart 1-message drought report (e.g. "แจ้งแล้ง บ้านโนนชาด ต.ดงเค็ง เหลือ 5 วัน 80 ครัวเรือน 230 คน เปราะบาง 10")
+      // Confirm pending preview draft -> actually save to DB
       if (
-        (text.startsWith("แจ้งแล้ง") || text.startsWith("แจ้งเหตุ")) &&
-        text.length > 14
+        (text === "ยืนยันส่งแจ้งเหตุ" || text === "✅ ยืนยันส่ง") &&
+        hasActiveSession &&
+        activeSession &&
+        activeSession.step === "await_confirm"
       ) {
+        sessions.delete(userId);
+        const flex = await createIssueFromLine({
+          userId,
+          districtCode: activeSession.districtCode!,
+          districtName: activeSession.districtName!,
+          subdistrictCode: activeSession.subdistrictCode!,
+          subdistrictName: activeSession.subdistrictName!,
+          villageName: activeSession.villageName || "",
+          lat: activeSession.lat ?? 16.4419,
+          lng: activeSession.lng ?? 102.836,
+          waterDays: activeSession.waterDays ?? 5,
+          households: activeSession.households ?? 0,
+          people: activeSession.people ?? 0,
+          fragile: activeSession.fragile ?? 0,
+          phone: activeSession.phone || "",
+          lineId: activeSession.lineId || "",
+          rawText: activeSession.rawText || "",
+        });
+        await replyLine(replyToken, [flex]);
+        continue;
+      }
+
+      // Smart free-text / voice-to-text drought report (any natural Thai message with a Khon Kaen subdistrict + days)
+      if (!hasActiveSession && text.length > 10) {
         const matched = await matchSubdistrictFromText(text);
         const nums = extractNumbers(text);
         if (matched && nums.days !== null) {
-          const flex = await createIssueFromLine({
-            userId,
+          const saved = await getSavedReporter(userId);
+          const draft: LineSession = {
+            step: "await_confirm",
             districtCode: matched.district_code,
             districtName: matched.district_name,
             subdistrictCode: matched.code,
@@ -868,11 +1043,13 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
             households: nums.households ?? 0,
             people: nums.people ?? 0,
             fragile: nums.fragile ?? 0,
-            phone: nums.phone,
-            lineId: nums.lineId,
+            phone: nums.phone || saved?.phone || "",
+            lineId: nums.lineId || saved?.line_id || "",
             rawText: text,
-          });
-          await replyLine(replyToken, [flex]);
+            updatedAt: Date.now(),
+          };
+          sessions.set(userId, draft);
+          await replyLine(replyToken, [buildPreviewConfirmFlex(draft)]);
           continue;
         }
       }
@@ -984,10 +1161,15 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
           session.waterDays = Math.max(0, Math.min(365, n));
           session.step = "await_impact";
           session.updatedAt = Date.now();
+          const saved = await getSavedReporter(userId);
+          const savedHint =
+            saved && (saved.phone || saved.line_id)
+              ? `\n\n✅ ระบบจำข้อมูลติดต่อเดิมไว้แล้ว (${saved.phone || "-"}${saved.line_id ? ` / LINE: ${saved.line_id}` : ""}) — พิมพ์แค่ ครัวเรือน คน เปราะบาง ได้เลยครับ`
+              : "\n\nตัวอย่าง: 50 134 13 0891234567 somchai_kk";
           await replyLine(replyToken, [
             {
               type: "text",
-              text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์ ครัวเรือน คน เปราะบาง เบอร์โทร LINE ID (เว้นวรรคได้เลย ไม่ต้องใส่คำนำหน้า)\n\nตัวอย่าง: 50 134 13 0891234567 somchai_kk`,
+              text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์ ครัวเรือน คน เปราะบาง เบอร์โทร LINE ID (เว้นวรรคได้เลย)${savedHint}`,
               quickReply: {
                 items: [
                   {
@@ -1003,25 +1185,16 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
 
         if (session.step === "await_impact") {
           const parsed = parseStep3Impact(text);
-          sessions.delete(userId);
-          const flex = await createIssueFromLine({
-            userId,
-            districtCode: session.districtCode!,
-            districtName: session.districtName!,
-            subdistrictCode: session.subdistrictCode!,
-            subdistrictName: session.subdistrictName!,
-            villageName: session.villageName || "",
-            lat: session.lat ?? 16.4419,
-            lng: session.lng ?? 102.836,
-            waterDays: session.waterDays ?? 5,
-            households: parsed.households,
-            people: parsed.people,
-            fragile: parsed.fragile,
-            phone: parsed.phone,
-            lineId: parsed.lineId,
-            rawText: text,
-          });
-          await replyLine(replyToken, [flex]);
+          const saved = await getSavedReporter(userId);
+          session.households = parsed.households;
+          session.people = parsed.people;
+          session.fragile = parsed.fragile;
+          session.phone = parsed.phone || saved?.phone || "";
+          session.lineId = parsed.lineId || saved?.line_id || "";
+          session.rawText = text;
+          session.step = "await_confirm";
+          session.updatedAt = Date.now();
+          await replyLine(replyToken, [buildPreviewConfirmFlex(session)]);
           continue;
         }
       }
