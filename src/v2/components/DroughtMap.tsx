@@ -457,6 +457,38 @@ export function DroughtMap({
         // ignore
       }
 
+      const createArrowImage = (fill: string) => {
+        const size = 28;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.beginPath();
+          ctx.moveTo(6, 5);
+          ctx.lineTo(23, 14);
+          ctx.lineTo(6, 23);
+          ctx.lineTo(10.5, 14);
+          ctx.closePath();
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.stroke();
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        return ctx?.getImageData(0, 0, size, size);
+      };
+
+      const orangeArrow = createArrowImage("#D97706");
+      const greenArrow = createArrowImage("#059669");
+      if (orangeArrow && !map.hasImage("arrow-orange")) {
+        map.addImage("arrow-orange", orangeArrow, { pixelRatio: 2 });
+      }
+      if (greenArrow && !map.hasImage("arrow-green")) {
+        map.addImage("arrow-green", greenArrow, { pixelRatio: 2 });
+      }
+
       map.addSource("connector-lines", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -470,6 +502,20 @@ export function DroughtMap({
           "line-width": ["get", "width"],
           "line-dasharray": [3, 2],
           "line-opacity": 0.9,
+        },
+      });
+      map.addLayer({
+        id: "connector-arrows-layer",
+        type: "symbol",
+        source: "connector-lines",
+        layout: {
+          "symbol-placement": "line",
+          "symbol-spacing": 68,
+          "icon-image": ["get", "arrow"],
+          "icon-size": 0.9,
+          "icon-rotation-alignment": "map",
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
         },
       });
     });
@@ -540,7 +586,7 @@ export function DroughtMap({
 
     const features: Array<{
       type: "Feature";
-      properties: { color: string; width: number };
+      properties: { color: string; width: number; arrow: string };
       geometry: { type: "LineString"; coordinates: [number, number][] };
     }> = [];
 
@@ -579,6 +625,7 @@ export function DroughtMap({
           properties: {
             color: "#D97706",
             width: selectedIssueId && r.borrowed_issue_id === selectedIssueId ? 3 : 2.2,
+            arrow: "arrow-orange",
           },
           geometry: {
             type: "LineString",
@@ -607,7 +654,7 @@ export function DroughtMap({
         for (const { hub } of nearestHubs) {
           features.push({
             type: "Feature",
-            properties: { color: "#059669", width: 3 },
+            properties: { color: "#059669", width: 3, arrow: "arrow-green" },
             geometry: {
               type: "LineString",
               coordinates: [
