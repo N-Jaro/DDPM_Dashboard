@@ -1338,30 +1338,22 @@ export function MobileOfficerPage() {
                           {resource.name}
                         </span>
                       </div>
-                      <div className="truncate text-[11px] text-slate-500">
+                      <div className="mt-0.5 truncate text-[11px] text-slate-500">
                         {resource.owner_name}
+                        {resource.owner_contact_name
+                          ? ` · ${resource.owner_contact_name}`
+                          : ""}
                       </div>
-                      {(resource.owner_contact_name ||
-                        resource.owner_contact_phone) && (
-                          <div className="truncate text-[11px] text-slate-600">
-                            {resource.owner_contact_name || resource.owner_name}
-                            {resource.owner_contact_phone
-                              ? ` · ${resource.owner_contact_phone}`
-                              : ""}
-                          </div>
-                        )}
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {resource.owner_contact_phone && (
                         <a
                           href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${resource.can_manage
-                              ? "border border-slate-200 bg-slate-50 text-[#0F2942]"
-                              : "bg-[#0F2942] text-white"
-                            }`}
+                          title={`โทร ${resource.owner_contact_name || resource.owner_name} (${resource.owner_contact_phone})`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-[#0F2942]"
                         >
                           <IconPhone size={11} />
-                          <span>{resource.can_manage ? "โทร" : "โทรขอ"}</span>
+                          <span>โทร</span>
                         </a>
                       )}
                       {(resource.can_manage ||

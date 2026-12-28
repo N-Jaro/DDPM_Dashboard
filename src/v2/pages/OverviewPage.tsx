@@ -635,39 +635,21 @@ export function OverviewPage() {
                                   {resource.name}
                                 </div>
                                 <div className="text-[11px] text-slate-500 truncate">
-                                  ห่าง{" "}
                                   <span className="font-semibold text-emerald-700">
                                     ~{distanceKm} กม.
                                   </span>{" "}
                                   · {resource.owner_name}
                                 </div>
-                                {(resource.owner_contact_name ||
-                                  resource.owner_contact_phone) && (
-                                    <div className="mt-0.5 text-[11px] text-slate-600 truncate">
-                                      {resource.owner_contact_name ||
-                                        resource.owner_name}
-                                      {resource.owner_contact_phone
-                                        ? ` · ${resource.owner_contact_phone}`
-                                        : ""}
-                                    </div>
-                                  )}
                               </div>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 {resource.owner_contact_phone && (
                                   <a
                                     href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
                                     title={`โทร ${resource.owner_contact_name || resource.owner_name} (${resource.owner_contact_phone})`}
-                                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${canWrite && resource.can_manage
-                                        ? "border border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-[#0F2942] hover:text-white"
-                                        : "bg-[#0F2942] text-white"
-                                      }`}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] font-medium text-[#0F2942] transition hover:bg-[#0F2942] hover:text-white"
                                   >
                                     <IconPhone size={12} />
-                                    <span>
-                                      {canWrite && resource.can_manage
-                                        ? "โทร"
-                                        : "โทรขอ"}
-                                    </span>
+                                    <span>โทร</span>
                                   </a>
                                 )}
                                 {canWrite &&
