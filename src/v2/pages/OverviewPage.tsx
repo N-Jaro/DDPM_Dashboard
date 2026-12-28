@@ -6,6 +6,7 @@ import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap, type ResourceHub } from "../components/DroughtMap";
 import { ResolveIssueModal } from "../components/ResolveIssueModal";
+import { VerifyIssueModal } from "../components/VerifyIssueModal";
 import { WaterLevelBox } from "../components/WaterLevelBox";
 import {
   IconAlert,
@@ -24,6 +25,7 @@ import {
   getIssueAssignedResourceBadge,
   ISSUE_STATUS_META,
   RESOURCE_STATUS_META,
+  VERIFICATION_STATUS_META,
   type DashboardSummary,
   type DroughtIssue,
   type ResourceRecord,
@@ -55,6 +57,7 @@ export function OverviewPage() {
   const [selectedHub, setSelectedHub] = useState<ResourceHub | null>(null);
   const [showCreateIssue, setShowCreateIssue] = useState(false);
   const [resolveTarget, setResolveTarget] = useState<DroughtIssue | null>(null);
+  const [verifyTarget, setVerifyTarget] = useState<DroughtIssue | null>(null);
   const [borrowTarget, setBorrowTarget] = useState<{
     resource: ResourceRecord;
     issueId?: number | null;
@@ -438,14 +441,34 @@ export function OverviewPage() {
               </div>
 
               <div className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4">
-                {selectedIssue && (
+                {selectedIssue && (() => {
+                  const isPendingVerify =
+                    (selectedIssue.verification_status ?? "pending") ===
+                      "pending" && selectedIssue.status !== "resolved";
+                  const vMeta =
+                    VERIFICATION_STATUS_META[
+                      selectedIssue.verification_status ?? "pending"
+                    ];
+                  return (
                   <>
                     <div>
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${ISSUE_STATUS_META[selectedIssue.status].bg} ${ISSUE_STATUS_META[selectedIssue.status].text}`}
-                      >
-                        {ISSUE_STATUS_META[selectedIssue.status].label}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {selectedIssue.source_channel === "line" && (
+                          <span className="rounded bg-[#06C755] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            LINE
+                          </span>
+                        )}
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${vMeta.bg} ${vMeta.text}`}
+                        >
+                          {vMeta.label}
+                        </span>
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${ISSUE_STATUS_META[selectedIssue.status].bg} ${ISSUE_STATUS_META[selectedIssue.status].text}`}
+                        >
+                          {ISSUE_STATUS_META[selectedIssue.status].label}
+                        </span>
+                      </div>
                       <h3 className="mt-2 text-base font-semibold text-slate-900 leading-snug">
                         {selectedIssue.title}
                       </h3>
@@ -460,6 +483,37 @@ export function OverviewPage() {
                         </span>
                       </p>
                     </div>
+
+                    {isPendingVerify && (
+                      <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                        <div className="flex items-start gap-2">
+                          <IconAlert
+                            size={15}
+                            className="mt-0.5 shrink-0 text-amber-700"
+                          />
+                          <div>
+                            <div className="font-bold">
+                              ขั้นตอนที่ 1: ต้องโทรตรวจสอบยืนยันเหตุก่อนดำเนินการ
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-amber-900/90">
+                              {selectedIssue.can_verify
+                                ? "กรุณาโทรสอบถามผู้แจ้งเพื่อยืนยันข้อเท็จจริงก่อนจัดส่งทรัพยากรหรือปิดงาน"
+                                : "เรื่องนี้รอเจ้าหน้าที่อำเภอหรือ ปภ.จังหวัด โทรตรวจสอบยืนยันเหตุจริงก่อนจึงจะส่งทรัพยากรและปิดงานได้"}
+                            </p>
+                          </div>
+                        </div>
+                        {selectedIssue.can_verify && (
+                          <button
+                            type="button"
+                            onClick={() => setVerifyTarget(selectedIssue)}
+                            className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-600 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-amber-700"
+                          >
+                            <IconPhone size={13} />
+                            <span>โทรตรวจ / ยืนยันเหตุจริง</span>
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {selectedIssue.photo_data && (
                       <img
@@ -651,7 +705,8 @@ export function OverviewPage() {
                                     <span>โทร</span>
                                   </a>
                                 )}
-                                {canWrite &&
+                                {!isPendingVerify &&
+                                  canWrite &&
                                   (resource.can_manage ||
                                     selectedIssue.can_manage) && (
                                   <button
@@ -673,7 +728,8 @@ export function OverviewPage() {
                         </div>
                       )}
 
-                    {selectedIssue.can_manage &&
+                    {!isPendingVerify &&
+                      selectedIssue.can_manage &&
                       selectedIssue.status !== "resolved" && (
                         <button
                           type="button"
@@ -685,7 +741,8 @@ export function OverviewPage() {
                         </button>
                       )}
                   </>
-                )}
+                  );
+                })()}
 
                 {selectedHub && (() => {
                   const hubIds = new Set(selectedHub.resources.map((r) => r.id));
@@ -1145,6 +1202,21 @@ export function OverviewPage() {
         <CreateIssueWizard
           onClose={() => setShowCreateIssue(false)}
           onCreated={loadAll}
+        />
+      )}
+
+      {verifyTarget && (
+        <VerifyIssueModal
+          issue={verifyTarget}
+          onClose={() => setVerifyTarget(null)}
+          onVerified={(decision) => {
+            flash(
+              decision === "verified"
+                ? "ยืนยันเหตุภัยแล้งเรียบร้อยแล้ว สามารถส่งทรัพยากรได้ทันที"
+                : "บันทึกเป็นแจ้งซ้ำ / ไม่พบเหตุแล้ว",
+            );
+            loadAll();
+          }}
         />
       )}
 

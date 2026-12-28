@@ -669,6 +669,21 @@ export function IssuesPage() {
                     </p>
                   </div>
 
+                  {(selectedMapIssue.verification_status ?? "pending") ===
+                    "pending" &&
+                    selectedMapIssue.status !== "resolved" && (
+                      <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+                        <div className="font-bold">
+                          ขั้นตอนที่ 1: ต้องโทรตรวจสอบยืนยันเหตุก่อนดำเนินการ
+                        </div>
+                        <p className="text-[11px] leading-relaxed text-amber-900/90">
+                          {selectedMapIssue.can_verify
+                            ? "กรุณาโทรสอบถามผู้แจ้งเพื่อยืนยันข้อเท็จจริงก่อนจัดส่งทรัพยากรหรือปิดงาน"
+                            : "เรื่องนี้รอเจ้าหน้าที่อำเภอหรือ ปภ.จังหวัด โทรตรวจสอบยืนยันเหตุจริงก่อนจึงจะส่งทรัพยากรและปิดงานได้"}
+                        </p>
+                      </div>
+                    )}
+
                   {selectedMapIssue.photo_data && (
                     <img
                       src={selectedMapIssue.photo_data}
@@ -782,7 +797,10 @@ export function IssuesPage() {
                         </button>
                       )}
 
-                    {selectedMapIssue.status !== "resolved" && canWrite && (
+                    {selectedMapIssue.status !== "resolved" &&
+                      (selectedMapIssue.verification_status ?? "pending") !==
+                        "pending" &&
+                      canWrite && (
                       <button
                         type="button"
                         onClick={() => {
@@ -798,6 +816,8 @@ export function IssuesPage() {
                     )}
 
                     {selectedMapIssue.status !== "resolved" &&
+                      (selectedMapIssue.verification_status ?? "pending") !==
+                        "pending" &&
                       selectedMapIssue.can_manage && (
                         <button
                           type="button"
@@ -1218,7 +1238,17 @@ export function IssuesPage() {
                                 </button>
                               )}
 
-                            {iss.status !== "resolved" && canWrite && (
+                            {vKey === "pending" &&
+                              iss.status !== "resolved" &&
+                              !iss.can_verify && (
+                                <span className="inline-flex items-center rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800">
+                                  รออำเภอ/ปภ. ยืนยัน
+                                </span>
+                              )}
+
+                            {iss.status !== "resolved" &&
+                              vKey !== "pending" &&
+                              canWrite && (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1233,7 +1263,9 @@ export function IssuesPage() {
                               </button>
                             )}
 
-                            {iss.status !== "resolved" && iss.can_manage && (
+                            {iss.status !== "resolved" &&
+                              vKey !== "pending" &&
+                              iss.can_manage && (
                               <button
                                 type="button"
                                 onClick={() => openResolveModal(iss)}
@@ -1624,6 +1656,20 @@ export function IssuesPage() {
             </div>
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+              {(detailIssue.verification_status ?? "pending") === "pending" &&
+                detailIssue.status !== "resolved" && (
+                  <div className="space-y-1.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+                    <div className="font-bold">
+                      ขั้นตอนที่ 1: ต้องโทรตรวจสอบยืนยันเหตุก่อนดำเนินการ
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-amber-900/90">
+                      {detailIssue.can_verify
+                        ? "กรุณาโทรสอบถามผู้แจ้งเพื่อตรวจสอบข้อมูลจริงและกด \"โทรตรวจ / ยืนยัน\" ด้านล่างก่อนจัดส่งทรัพยากรหรือปิดงาน"
+                        : "เรื่องนี้รอเจ้าหน้าที่อำเภอหรือ ปภ.จังหวัด โทรตรวจสอบยืนยันเหตุจริงก่อนจึงจะส่งทรัพยากรและปิดงานได้"}
+                    </p>
+                  </div>
+                )}
+
               {detailIssue.photo_data && (
                 <img
                   src={detailIssue.photo_data}
@@ -1798,7 +1844,8 @@ export function IssuesPage() {
                       <span>โทรตรวจ / ยืนยัน</span>
                     </button>
                   )}
-                {canWrite && (
+                {(detailIssue.verification_status ?? "pending") !== "pending" &&
+                  canWrite && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1814,7 +1861,8 @@ export function IssuesPage() {
                     <span>ส่งทรัพยากร</span>
                   </button>
                 )}
-                {detailIssue.can_manage && (
+                {(detailIssue.verification_status ?? "pending") !== "pending" &&
+                  detailIssue.can_manage && (
                   <button
                     type="button"
                     onClick={() => {
