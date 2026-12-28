@@ -656,7 +656,7 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
       const text = String(msg.text || "").trim();
 
       // Cancel active session
-      if (text === "ยกเลิก") {
+      if (text === "ยกเลิก" || text === "❌ ยกเลิก") {
         sessions.delete(userId);
         await replyLine(replyToken, [
           {
@@ -666,6 +666,106 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
           },
         ]);
         continue;
+      }
+
+      // Session Lock Guard: require finishing or cancelling current task before starting a new menu action
+      const activeSession = sessions.get(userId);
+      const hasActiveSession = Boolean(
+        activeSession && Date.now() - activeSession.updatedAt < 15 * 60_000,
+      );
+      if (activeSession && !hasActiveSession) {
+        sessions.delete(userId);
+      }
+
+      const isMenuTrigger =
+        text === "แจ้งปัญหาภัยแล้ง" ||
+        text === "แจ้งแล้ง" ||
+        text === "แจ้งเหตุ" ||
+        text.includes("สรุปสถานการณ์") ||
+        text === "สรุป" ||
+        text.includes("เช็คสถานะ") ||
+        text.includes("สถานะเรื่อง") ||
+        text.includes("เปิดแผนที่");
+
+      if (hasActiveSession && activeSession) {
+        const stepLabel =
+          activeSession.step === "await_location"
+            ? "ขั้นตอน 1/3: ระบุหมู่บ้าน ตำบล อำเภอ"
+            : activeSession.step === "await_days"
+              ? "ขั้นตอน 2/3: ระบุจำนวนวันน้ำคงเหลือ"
+              : "ขั้นตอน 3/3: ระบุจำนวนครัวเรือน คน เปราะบาง และเบอร์โทร";
+
+        if (text === "ทำรายการต่อ") {
+          const promptText =
+            activeSession.step === "await_location"
+              ? "📍 ขั้นตอน 1/3: พิมพ์ชื่อหมู่บ้าน ตำบล อำเภอ (เช่น บ้านหนองแวง ต.ป่าปอ อ.บ้านไผ่) หรือกด + → ตำแหน่งที่ตั้งครับ"
+              : activeSession.step === "await_days"
+                ? "💧 ขั้นตอน 2/3: น้ำคงเหลือใช้ได้อีกกี่วันครับ?"
+                : "👥 ขั้นตอน 3/3: พิมพ์จำนวนครัวเรือน คน กลุ่มเปราะบาง และเบอร์โทรติดต่อ (เช่น 80 ครัวเรือน 230 คน เปราะบาง 10 โทร 0891234567)";
+          await replyLine(replyToken, [
+            {
+              type: "text",
+              text: promptText,
+              quickReply:
+                activeSession.step === "await_days"
+                  ? {
+                      items: [
+                        ...[2, 5, 7, 14].map((d) => ({
+                          type: "action",
+                          action: {
+                            type: "message",
+                            label: `${d} วัน`,
+                            text: `${d} วัน`,
+                          },
+                        })),
+                        {
+                          type: "action",
+                          action: { type: "message", label: "❌ ยกเลิก", text: "ยกเลิก" },
+                        },
+                      ],
+                    }
+                  : {
+                      items: [
+                        {
+                          type: "action",
+                          action: { type: "message", label: "❌ ยกเลิก", text: "ยกเลิก" },
+                        },
+                      ],
+                    },
+            },
+          ]);
+          continue;
+        }
+
+        if (isMenuTrigger) {
+          await replyLine(replyToken, [
+            {
+              type: "text",
+              text: `⚠️ ท่านกำลังทำรายการแจ้งเหตุค้างอยู่ (${stepLabel})\n\nกรุณาทำรายการนี้ให้เสร็จก่อน หรือกด "❌ ยกเลิก" เพื่อเริ่มรายการใหม่ครับ`,
+              quickReply: {
+                items: [
+                  {
+                    type: "action",
+                    action: {
+                      type: "message",
+                      label: "▶️ ทำรายการต่อ",
+                      text: "ทำรายการต่อ",
+                    },
+                  },
+                  {
+                    type: "action",
+                    action: {
+                      type: "message",
+                      label: "❌ ยกเลิกและเริ่มใหม่",
+                      text: "ยกเลิก",
+                    },
+                  },
+                ],
+              },
+            },
+          ]);
+          continue;
+        }
       }
 
       // Summary request
@@ -800,10 +900,16 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
               type: "text",
               text: `✅ พื้นที่: ${session.villageName} · ${matched.name_th} อ.${matched.district_name}\n\n💧 ขั้นตอน 2/3: น้ำคงเหลือใช้ได้อีกกี่วันครับ?`,
               quickReply: {
-                items: [2, 5, 7, 14].map((d) => ({
-                  type: "action",
-                  action: { type: "message", label: `${d} วัน`, text: `${d} วัน` },
-                })),
+                items: [
+                  ...[2, 5, 7, 14].map((d) => ({
+                    type: "action",
+                    action: { type: "message", label: `${d} วัน`, text: `${d} วัน` },
+                  })),
+                  {
+                    type: "action",
+                    action: { type: "message", label: "❌ ยกเลิก", text: "ยกเลิก" },
+                  },
+                ],
               },
             },
           ]);
@@ -828,6 +934,14 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
             {
               type: "text",
               text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์จำนวนครัวเรือน คน กลุ่มเปราะบาง และเบอร์โทรติดต่อ\n(ตัวอย่าง: 80 ครัวเรือน 230 คน เปราะบาง 10 โทร 0891234567)`,
+              quickReply: {
+                items: [
+                  {
+                    type: "action",
+                    action: { type: "message", label: "❌ ยกเลิก", text: "ยกเลิก" },
+                  },
+                ],
+              },
             },
           ]);
           continue;
