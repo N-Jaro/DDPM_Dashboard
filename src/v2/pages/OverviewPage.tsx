@@ -194,8 +194,8 @@ export function OverviewPage() {
                 type="button"
                 onClick={() => setScope("my_area")}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${scope === "my_area"
-                    ? "bg-[#0F2942] text-white"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[#0F2942] text-white"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 เขตของฉัน
@@ -204,14 +204,24 @@ export function OverviewPage() {
                 type="button"
                 onClick={() => setScope("all")}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${scope === "all"
-                    ? "bg-[#0F2942] text-white"
-                    : "text-slate-600 hover:text-slate-900"
+                  ? "bg-[#0F2942] text-white"
+                  : "text-slate-600 hover:text-slate-900"
                   }`}
               >
                 ทั้งจังหวัด
               </button>
             </div>
           )}
+
+          <a
+            href="/manual/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900 shadow-xs transition hover:bg-amber-100"
+          >
+            <IconClipboard size={14} className="text-amber-700" />
+            <span>คู่มือใช้งาน</span>
+          </a>
 
           <button
             type="button"
@@ -375,11 +385,10 @@ export function OverviewPage() {
 
       {/* Main Command Workspace: Pixel-Equal Height Map + Docked Right Inspector (zero page scroll) */}
       <div
-        className={`grid grid-cols-1 gap-4 lg:grid-cols-12 lg:min-h-[500px] ${
-          dailyTaskCount > 0
+        className={`grid grid-cols-1 gap-4 lg:grid-cols-12 lg:min-h-[500px] ${dailyTaskCount > 0
             ? "lg:h-[calc(100vh-242px)]"
             : "lg:h-[calc(100vh-190px)]"
-        }`}
+          }`}
       >
         {/* Left: Expansive Map (fills exact grid height) */}
         <div className="h-[440px] lg:col-span-8 lg:h-full">
@@ -557,31 +566,50 @@ export function OverviewPage() {
                                   </span>{" "}
                                   · {resource.owner_name}
                                 </div>
+                                {(resource.owner_contact_name ||
+                                  resource.owner_contact_phone) && (
+                                    <div className="mt-0.5 text-[11px] text-slate-600 truncate">
+                                      {resource.owner_contact_name ||
+                                        resource.owner_name}
+                                      {resource.owner_contact_phone
+                                        ? ` · ${resource.owner_contact_phone}`
+                                        : ""}
+                                    </div>
+                                  )}
                               </div>
-                              {canWrite && resource.can_manage ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setBorrowTarget({
-                                      resource,
-                                      issueId: selectedIssue.id,
-                                    })
-                                  }
-                                  className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-amber-700"
-                                >
-                                  ส่งช่วย
-                                </button>
-                              ) : (
-                                resource.owner_contact_phone && (
+                              <div className="flex shrink-0 items-center gap-1.5">
+                                {resource.owner_contact_phone && (
                                   <a
                                     href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-medium text-white"
+                                    title={`โทร ${resource.owner_contact_name || resource.owner_name} (${resource.owner_contact_phone})`}
+                                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium transition ${canWrite && resource.can_manage
+                                        ? "border border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-[#0F2942] hover:text-white"
+                                        : "bg-[#0F2942] text-white"
+                                      }`}
                                   >
                                     <IconPhone size={12} />
-                                    <span>โทรขอ</span>
+                                    <span>
+                                      {canWrite && resource.can_manage
+                                        ? "โทร"
+                                        : "โทรขอ"}
+                                    </span>
                                   </a>
-                                )
-                              )}
+                                )}
+                                {canWrite && resource.can_manage && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setBorrowTarget({
+                                        resource,
+                                        issueId: selectedIssue.id,
+                                      })
+                                    }
+                                    className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-amber-700"
+                                  >
+                                    ส่งช่วย
+                                  </button>
+                                )}
+                              </div>
                             </div>
                           ))}
                         </div>
@@ -711,8 +739,9 @@ export function OverviewPage() {
                         )}
                     </div>
 
-                    {selectedResource.owner_contact_phone && (
-                      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 text-xs">
+                    {(selectedResource.owner_contact_phone ||
+                      selectedResource.owner_contact_line_id) && (
+                      <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2.5 text-xs">
                         <div className="min-w-0">
                           <div className="text-[11px] text-slate-500">
                             ผู้ดูแลต้นสังกัด
@@ -721,13 +750,27 @@ export function OverviewPage() {
                             {selectedResource.owner_contact_name}
                           </div>
                         </div>
-                        <a
-                          href={`tel:${selectedResource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-medium text-white"
-                        >
-                          <IconPhone size={13} />
-                          <span>{selectedResource.owner_contact_phone}</span>
-                        </a>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {selectedResource.owner_contact_phone && (
+                            <a
+                              href={`tel:${selectedResource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2942] px-3 py-1.5 text-xs font-medium text-white"
+                            >
+                              <IconPhone size={13} />
+                              <span>{selectedResource.owner_contact_phone}</span>
+                            </a>
+                          )}
+                          {selectedResource.owner_contact_line_id && (
+                            <a
+                              href={`https://line.me/ti/p/~${encodeURIComponent(selectedResource.owner_contact_line_id.replace(/^@/, ""))}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center rounded-lg bg-[#06C755]/12 px-2.5 py-1.5 text-xs font-semibold text-[#048C3C] ring-1 ring-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition"
+                            >
+                              LINE: {selectedResource.owner_contact_line_id}
+                            </a>
+                          )}
+                        </div>
                       </div>
                     )}
 
@@ -804,13 +847,13 @@ export function OverviewPage() {
                     const cardTone = isCritical
                       ? "border-red-200/80 border-l-red-600 bg-red-50/70 hover:bg-red-50"
                       : isUrgent
-                        ? "border-amber-200/80 border-l-amber-500 bg-amber-50/70 hover:bg-amber-50"
-                        : "border-sky-200/80 border-l-sky-500 bg-sky-50/60 hover:bg-sky-50";
+                        ? "border-orange-200/80 border-l-orange-500 bg-orange-50/70 hover:bg-orange-50"
+                        : "border-yellow-200/80 border-l-yellow-500 bg-yellow-50/60 hover:bg-yellow-50";
                     const dayBoxTone = isCritical
                       ? "bg-red-600 text-white"
                       : isUrgent
-                        ? "bg-amber-500 text-white"
-                        : "bg-sky-600 text-white";
+                        ? "bg-orange-600 text-white"
+                        : "bg-yellow-400 text-yellow-950";
 
                     return (
                       <button
@@ -844,15 +887,15 @@ export function OverviewPage() {
                                 : `${iss.subdistrict_name} อ.${iss.district_name}`}
                             </span>
                             {(iss.verification_status ?? "pending") ===
-                            "pending" ? (
+                              "pending" ? (
                               <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-amber-300">
                                 รอตรวจ
                               </span>
                             ) : (
                               <span
                                 className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${iss.status === "in_progress"
-                                    ? "bg-white/90 text-amber-800 ring-1 ring-amber-200"
-                                    : "bg-white/90 text-emerald-800 ring-1 ring-emerald-200"
+                                  ? "bg-white/90 text-amber-800 ring-1 ring-amber-200"
+                                  : "bg-white/90 text-emerald-800 ring-1 ring-emerald-200"
                                   }`}
                               >
                                 {iss.status === "in_progress"

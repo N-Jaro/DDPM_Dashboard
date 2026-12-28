@@ -5,6 +5,7 @@ import { ROLE_LABELS } from "../types";
 import { ContactDirectoryModal } from "./ContactDirectoryModal";
 import {
   IconAlert,
+  IconClipboard,
   IconLogOut,
   IconMap,
   IconMapPin,
@@ -13,6 +14,7 @@ import {
   IconShield,
   IconSmartphone,
   IconTruck,
+  IconUsers,
   IconX,
 } from "./Icons";
 
@@ -91,6 +93,22 @@ export function AppShell() {
           <IconTruck size={18} />
           <span>ทรัพยากรและการยืมใช้</span>
         </NavLink>
+        {(user.role === "super_admin" ||
+          user.role === "admin" ||
+          user.role === "amphoe_officer") && (
+          <NavLink
+            to="/users"
+            onClick={() => setMobileMenuOpen(false)}
+            className={navClass}
+          >
+            <IconUsers size={18} />
+            <span>
+              {user.role === "super_admin"
+                ? "จัดการผู้ใช้งาน"
+                : "อนุมัติ / เชิญเจ้าหน้าที่"}
+            </span>
+          </NavLink>
+        )}
 
         <div className="px-3 pt-4 pb-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
           เครื่องมือประสานงาน
@@ -114,6 +132,16 @@ export function AppShell() {
           <IconSmartphone size={18} />
           <span>โหมดมือถือ (พื้นที่)</span>
         </NavLink>
+        <a
+          href="/manual/"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setMobileMenuOpen(false)}
+          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-amber-300 transition hover:bg-amber-500/15 hover:text-amber-200"
+        >
+          <IconClipboard size={18} />
+          <span>คู่มือการใช้งานระบบ</span>
+        </a>
       </nav>
 
       {/* Logged-in User Footer */}
