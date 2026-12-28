@@ -508,6 +508,7 @@ export function DroughtMap({
         id: "connector-arrows-layer",
         type: "symbol",
         source: "connector-lines",
+        filter: ["==", ["get", "arrow"], "arrow-orange"],
         layout: {
           "symbol-placement": "line",
           "symbol-spacing": 68,
@@ -654,7 +655,7 @@ export function DroughtMap({
         for (const { hub } of nearestHubs) {
           features.push({
             type: "Feature",
-            properties: { color: "#059669", width: 3, arrow: "arrow-green" },
+            properties: { color: "#059669", width: 2.2, arrow: "" },
             geometry: {
               type: "LineString",
               coordinates: [
