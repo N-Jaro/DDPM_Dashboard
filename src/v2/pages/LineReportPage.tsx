@@ -535,7 +535,6 @@ export function LineReportPage() {
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={handlePhoto}
               className="hidden"
             />
