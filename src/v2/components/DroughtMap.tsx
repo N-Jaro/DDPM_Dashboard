@@ -544,51 +544,55 @@ export function DroughtMap({
       geometry: { type: "LineString"; coordinates: [number, number][] };
     }> = [];
 
-    // Active borrow flow lines
-    if (showResources) {
-      for (const r of resources) {
-        if (!r.is_borrowed) continue;
-        const fromCenter =
-          (r.owner_subdistrict_code
-            ? centroids.subCenters.get(r.owner_subdistrict_code)
-            : undefined) ||
-          (r.owner_district_code
-            ? centroids.distCenters.get(r.owner_district_code)
-            : undefined);
-        const toCenter =
-          (r.current_subdistrict_code
-            ? centroids.subCenters.get(r.current_subdistrict_code)
-            : undefined) ||
-          (r.current_district_code
-            ? centroids.distCenters.get(r.current_district_code)
-            : undefined);
-        const fromLng = fromCenter?.lng ?? r.owner_lng;
-        const fromLat = fromCenter?.lat ?? r.owner_lat;
-        const toLng = toCenter?.lng ?? r.longitude;
-        const toLat = toCenter?.lat ?? r.latitude;
+    // Active borrow flow lines (always show for selected issue's borrowed resources; show all when resources layer is ON)
+    for (const r of resources) {
+      if (!r.is_borrowed) continue;
+      if (!showResources && (!selectedIssueId || r.borrowed_issue_id !== selectedIssueId)) {
+        continue;
+      }
+      const fromCenter =
+        (r.owner_subdistrict_code
+          ? centroids.subCenters.get(r.owner_subdistrict_code)
+          : undefined) ||
+        (r.owner_district_code
+          ? centroids.distCenters.get(r.owner_district_code)
+          : undefined);
+      const toCenter =
+        (r.current_subdistrict_code
+          ? centroids.subCenters.get(r.current_subdistrict_code)
+          : undefined) ||
+        (r.current_district_code
+          ? centroids.distCenters.get(r.current_district_code)
+          : undefined);
+      const fromLng = fromCenter?.lng ?? r.owner_lng;
+      const fromLat = fromCenter?.lat ?? r.owner_lat;
+      const toLng = toCenter?.lng ?? r.longitude;
+      const toLat = toCenter?.lat ?? r.latitude;
 
-        if (
-          fromLng !== undefined &&
-          fromLat !== undefined &&
-          (Math.abs(fromLng - toLng) > 0.005 || Math.abs(fromLat - toLat) > 0.005)
-        ) {
-          features.push({
-            type: "Feature",
-            properties: { color: "#D97706", width: 2.2 },
-            geometry: {
-              type: "LineString",
-              coordinates: [
-                [fromLng, fromLat],
-                [toLng, toLat],
-              ],
-            },
-          });
-        }
+      if (
+        fromLng !== undefined &&
+        fromLat !== undefined &&
+        (Math.abs(fromLng - toLng) > 0.005 || Math.abs(fromLat - toLat) > 0.005)
+      ) {
+        features.push({
+          type: "Feature",
+          properties: {
+            color: "#D97706",
+            width: selectedIssueId && r.borrowed_issue_id === selectedIssueId ? 3 : 2.2,
+          },
+          geometry: {
+            type: "LineString",
+            coordinates: [
+              [fromLng, fromLat],
+              [toLng, toLat],
+            ],
+          },
+        });
       }
     }
 
-    // Selected issue -> top 3 nearest hubs with available resources
-    if (selectedIssueId) {
+    // Selected issue -> top 3 nearest hubs with available resources (only when resources layer is visible)
+    if (selectedIssueId && showResources) {
       const issue = issues.find((i) => i.id === selectedIssueId);
       if (issue) {
         const nearestHubs = hubs
@@ -795,8 +799,12 @@ export function DroughtMap({
           : issue.water_days_remaining < 7
             ? "#DC2626"
             : issue.water_days_remaining <= 15
-              ? "#D97706"
-              : "#0284C7";
+              ? "#EA580C"
+              : "#EAB308";
+        const fg =
+          !isResolved && issue.water_days_remaining > 15 ? "#422006" : "#FFFFFF";
+        const pendingFg =
+          !isResolved && issue.water_days_remaining > 15 ? "#A16207" : bg;
 
         const isSelected = selectedIssueId === issue.id;
         const mooMatch = issue.village_name.match(/(?:หมู่|ม\.?)\s*\d+/);
@@ -808,7 +816,7 @@ export function DroughtMap({
         el.style.padding = "5px 11px";
         el.style.borderRadius = "9999px";
         el.style.backgroundColor = isPendingVerify ? "#FFFFFF" : bg;
-        el.style.color = isPendingVerify ? bg : "#FFFFFF";
+        el.style.color = isPendingVerify ? pendingFg : fg;
         el.style.fontWeight = "700";
         el.style.fontSize = "12px";
         el.style.border = isSelected
@@ -843,7 +851,7 @@ export function DroughtMap({
           // Cluster multiple Mooban issues into 1 clean Tambon pill at province zoom
           const minDays = Math.min(...list.map((i) => i.water_days_remaining));
           const bg =
-            minDays < 7 ? "#DC2626" : minDays <= 15 ? "#D97706" : "#0284C7";
+            minDays < 7 ? "#DC2626" : minDays <= 15 ? "#EA580C" : "#EAB308";
           const center = centroids.subCenters.get(subCode);
           const avgLng =
             center?.lng ??
@@ -858,7 +866,7 @@ export function DroughtMap({
           el.style.padding = "5px 11px";
           el.style.borderRadius = "9999px";
           el.style.backgroundColor = bg;
-          el.style.color = "#FFFFFF";
+          el.style.color = minDays > 15 ? "#422006" : "#FFFFFF";
           el.style.fontWeight = "600";
           el.style.fontSize = "12px";
           el.style.border = "2px solid #FFFFFF";
@@ -1324,14 +1332,14 @@ export function DroughtMap({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="inline-flex items-center rounded-full bg-orange-600 px-2 py-0.5 text-[10px] font-semibold text-white">
               7–15 วัน
             </span>
             <span className="font-medium">จุดเร่งด่วน</span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="inline-flex items-center rounded-full bg-yellow-400 px-2 py-0.5 text-[10px] font-semibold text-yellow-950">
               &gt;15 วัน
             </span>
             <span className="font-medium">จุดเฝ้าระวัง</span>

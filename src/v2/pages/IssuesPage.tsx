@@ -113,7 +113,7 @@ export function IssuesPage() {
   const load = useCallback(async () => {
     const [issRes, resRes, distRes] = await Promise.all([
       api.getIssues({ status: "all", scope }),
-      api.getResources({ status: "available" }),
+      api.getResources({ scope: "all" }),
       api.getDistricts(),
     ]);
     setIssues(issRes.issues);
@@ -353,7 +353,7 @@ export function IssuesPage() {
     if (!pickerIssue) return [];
     const q = pickerSearch.trim().toLowerCase();
     return resources
-      .filter((r) => r.category !== "water_source")
+      .filter((r) => r.status === "available" && r.category !== "water_source")
       .filter((r) => pickerCategory === "all" || r.category === pickerCategory)
       .filter((r) => {
         if (!q) return true;
