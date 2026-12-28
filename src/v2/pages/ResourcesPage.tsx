@@ -967,7 +967,11 @@ export function ResourcesPage() {
                     const meta = RESOURCE_STATUS_META[r.status];
                     const rel = getRelation(r);
                     return (
-                      <tr key={r.id} className="transition hover:bg-slate-50/70">
+                      <tr
+                        key={r.id}
+                        onClick={() => setDetailModalResource(r)}
+                        className="cursor-pointer transition hover:bg-slate-50/70"
+                      >
                         <td className="max-w-[260px] px-4 py-3 align-top">
                           <div className="flex flex-wrap items-center gap-1">
                             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
@@ -1057,7 +1061,10 @@ export function ResourcesPage() {
                           </span>
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-3 align-top">
+                        <td
+                          className="whitespace-nowrap px-4 py-3 align-top"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           {r.owner_contact_phone || r.owner_contact_line_id ? (
                             <div className="space-y-1">
                               {r.owner_contact_name && (
@@ -1092,7 +1099,10 @@ export function ResourcesPage() {
                           )}
                         </td>
 
-                        <td className="whitespace-nowrap px-4 py-3 align-top text-right">
+                        <td
+                          className="whitespace-nowrap px-4 py-3 align-top text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                             {r.can_manage && (
                               <>
@@ -1204,7 +1214,11 @@ export function ResourcesPage() {
                           ? "bg-amber-500"
                           : "bg-sky-600";
                     return (
-                      <tr key={r.id} className="transition hover:bg-slate-50/70">
+                      <tr
+                        key={r.id}
+                        onClick={() => setDetailModalResource(r)}
+                        className="cursor-pointer transition hover:bg-slate-50/70"
+                      >
                         <td className="px-4 py-3 align-top">
                           <div className="flex items-center gap-2.5">
                             {r.photo_data ? (
@@ -1312,35 +1326,213 @@ export function ResourcesPage() {
 
       {/* Resource / Water Source Detail & History Modal */}
       {detailModalResource && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs"
+          onClick={() => setDetailModalResource(null)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                    {CATEGORY_LABELS[detailModalResource.category]}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${RESOURCE_STATUS_META[detailModalResource.status].bg} ${RESOURCE_STATUS_META[detailModalResource.status].text}`}
+                  >
+                    {RESOURCE_STATUS_META[detailModalResource.status].label}
+                  </span>
+                  {detailModalResource.is_overdue && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+                      <IconClock size={10} />
+                      เกินกำหนดคืน
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-1.5 text-base font-bold text-slate-900">
                   {detailModalResource.name}
                 </h3>
-                <p className="text-xs text-slate-500">
-                  {detailModalResource.owner_name} ·{" "}
-                  {detailModalResource.current_location_label}
-                </p>
+                {detailModalResource.spec && (
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {detailModalResource.spec}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => setDetailModalResource(null)}
                 aria-label="ปิดหน้าต่าง"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
               >
                 <IconX size={16} />
               </button>
             </div>
 
-            <div className="space-y-4 p-5">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
               {detailModalResource.category === "water_source" && (
                 <WaterLevelBox
                   resource={detailModalResource}
                   onUpdated={load}
                 />
               )}
+
+              <div className="space-y-1.5 rounded-xl bg-slate-50 p-3.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">สังกัดเจ้าของ</span>
+                  <span className="text-right font-medium text-slate-900">
+                    {detailModalResource.owner_name} (
+                    {OWNER_LEVEL_LABELS[detailModalResource.owner_level]})
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">ตำแหน่งปัจจุบัน</span>
+                  <span className="text-right font-medium text-slate-800">
+                    {detailModalResource.current_location_label}
+                  </span>
+                </div>
+                {detailModalResource.notes && (
+                  <div className="border-t border-slate-200/70 pt-1.5 text-slate-600">
+                    หมายเหตุ: {detailModalResource.notes}
+                  </div>
+                )}
+              </div>
+
+              {(detailModalResource.borrowed_issue_id ||
+                detailModalResource.is_borrowed) && (
+                <div
+                  className={`space-y-1 rounded-xl border p-3 text-xs ${
+                    detailModalResource.is_borrowed
+                      ? "border-amber-200/90 bg-amber-50/70 text-amber-950"
+                      : "border-sky-200/90 bg-sky-50/70 text-sky-950"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-semibold">
+                    <IconMapPin
+                      size={13}
+                      className={
+                        detailModalResource.is_borrowed
+                          ? "text-amber-700"
+                          : "text-sky-700"
+                      }
+                    />
+                    <span>
+                      {detailModalResource.is_borrowed
+                        ? "ถูกยืมไปช่วยจุดแจ้งเหตุ"
+                        : "กำลังปฏิบัติงานที่จุดแจ้งเหตุ"}
+                    </span>
+                  </div>
+                  {detailModalResource.borrowed_issue_title && (
+                    <div className="font-semibold text-slate-900">
+                      {detailModalResource.borrowed_issue_title}
+                    </div>
+                  )}
+                  {detailModalResource.is_borrowed &&
+                    detailModalResource.borrowed_by_org && (
+                      <div className="text-[11px] text-amber-900">
+                        หน่วยงานผู้ยืม:{" "}
+                        <span className="font-medium">
+                          {detailModalResource.borrowed_by_org}
+                        </span>
+                      </div>
+                    )}
+                  {detailModalResource.expected_return_at && (
+                    <div className="text-[11px] text-slate-600">
+                      กำหนดคืน:{" "}
+                      <span className="font-medium text-slate-800">
+                        {new Date(
+                          detailModalResource.expected_return_at,
+                        ).toLocaleDateString("th-TH", {
+                          day: "numeric",
+                          month: "short",
+                          year: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(detailModalResource.owner_contact_phone ||
+                detailModalResource.owner_contact_line_id) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs">
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-slate-500">
+                      ผู้ดูแลต้นสังกัด
+                    </div>
+                    <div className="font-semibold text-slate-900">
+                      {detailModalResource.owner_contact_name ||
+                        detailModalResource.owner_name}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {detailModalResource.owner_contact_phone && (
+                      <a
+                        href={`tel:${detailModalResource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#173a5c]"
+                      >
+                        <IconPhone size={12} />
+                        <span>{detailModalResource.owner_contact_phone}</span>
+                      </a>
+                    )}
+                    {detailModalResource.owner_contact_line_id && (
+                      <a
+                        href={`https://line.me/ti/p/~${encodeURIComponent(detailModalResource.owner_contact_line_id.replace(/^@/, ""))}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center rounded-lg bg-[#06C755]/12 px-2.5 py-1.5 text-xs font-semibold text-[#048C3C] ring-1 ring-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition"
+                      >
+                        LINE: {detailModalResource.owner_contact_line_id}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {detailModalResource.can_manage &&
+                detailModalResource.category !== "water_source" && (
+                  <div className="flex flex-wrap gap-2">
+                    {detailModalResource.is_borrowed ? (
+                      <button
+                        type="button"
+                        disabled={busyId === detailModalResource.id}
+                        onClick={() => handleReturn(detailModalResource)}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white hover:bg-emerald-700"
+                      >
+                        <IconCheck size={14} />
+                        <span>
+                          ส่งคืนต้นสังกัด ({detailModalResource.owner_name})
+                        </span>
+                      </button>
+                    ) : detailModalResource.status === "in_use" &&
+                      detailModalResource.borrowed_issue_id ? (
+                      <button
+                        type="button"
+                        disabled={busyId === detailModalResource.id}
+                        onClick={() => handleReturn(detailModalResource)}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white hover:bg-emerald-700"
+                      >
+                        <IconCheck size={14} />
+                        <span>เสร็จภารกิจ / กลับพร้อมใช้</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = detailModalResource;
+                          setDetailModalResource(null);
+                          setBorrowItem(target);
+                        }}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2.5 text-xs font-medium text-white hover:bg-amber-700"
+                      >
+                        <IconSwap size={14} />
+                        <span>ส่งช่วยพื้นที่ / ให้ยืม</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-slate-800">

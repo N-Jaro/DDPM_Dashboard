@@ -93,6 +93,16 @@ export function IssuesPage() {
     issueId: number;
   } | null>(null);
   const [resolveTarget, setResolveTarget] = useState<DroughtIssue | null>(null);
+  const [detailIssue, setDetailIssue] = useState<DroughtIssue | null>(null);
+  const [detailUpdates, setDetailUpdates] = useState<
+    Array<{
+      id: number;
+      status: string;
+      note: string;
+      actor_name: string | null;
+      created_at: string;
+    }>
+  >([]);
 
   const [toast, setToast] = useState("");
   const flash = (msg: string) => {
@@ -112,7 +122,21 @@ export function IssuesPage() {
     setSelectedMapIssue((prev) =>
       prev ? issRes.issues.find((i) => i.id === prev.id) || null : null,
     );
+    setDetailIssue((prev) =>
+      prev ? issRes.issues.find((i) => i.id === prev.id) || null : null,
+    );
   }, [scope]);
+
+  useEffect(() => {
+    if (!detailIssue) {
+      setDetailUpdates([]);
+      return;
+    }
+    api
+      .getIssueUpdates(detailIssue.id)
+      .then((res) => setDetailUpdates(res.updates || []))
+      .catch(() => setDetailUpdates([]));
+  }, [detailIssue?.id]);
 
   useEffect(() => {
     load();
@@ -961,7 +985,8 @@ export function IssuesPage() {
                     return (
                       <tr
                         key={iss.id}
-                        className={`transition hover:bg-slate-50/80 ${vKey === "pending" && iss.status !== "resolved"
+                        onClick={() => setDetailIssue(iss)}
+                        className={`cursor-pointer transition hover:bg-slate-50/80 ${vKey === "pending" && iss.status !== "resolved"
                             ? "bg-amber-50/25"
                             : ""
                           }`}
@@ -1055,7 +1080,10 @@ export function IssuesPage() {
                         </td>
 
                         {/* Reporter + Direct Call / LINE Contact */}
-                        <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                        <td
+                          className="whitespace-nowrap px-3.5 py-3 align-top"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="font-medium text-slate-800">
                             {iss.reporter_name}
                           </div>
@@ -1093,7 +1121,10 @@ export function IssuesPage() {
                         </td>
 
                         {/* Actions */}
-                        <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-3 align-top text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
+                        <td
+                          className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-3 align-top text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
                             {vKey === "pending" &&
                               iss.status !== "resolved" &&
@@ -1455,6 +1486,275 @@ export function IssuesPage() {
           onClose={() => setShowCreate(false)}
           onCreated={load}
         />
+      )}
+
+      {/* Issue Detail Modal (from Table Row Click) */}
+      {detailIssue && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-xs"
+          onClick={() => setDetailIssue(null)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-4">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {detailIssue.source_channel === "line" && (
+                    <span className="rounded bg-[#06C755] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      LINE
+                    </span>
+                  )}
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${VERIFICATION_STATUS_META[detailIssue.verification_status ?? "pending"].bg} ${VERIFICATION_STATUS_META[detailIssue.verification_status ?? "pending"].text}`}
+                  >
+                    {
+                      VERIFICATION_STATUS_META[
+                        detailIssue.verification_status ?? "pending"
+                      ].label
+                    }
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${ISSUE_STATUS_META[detailIssue.status].bg} ${ISSUE_STATUS_META[detailIssue.status].text}`}
+                  >
+                    {ISSUE_STATUS_META[detailIssue.status].label}
+                  </span>
+                </div>
+                <h3 className="mt-1.5 text-base font-bold text-slate-900 leading-snug">
+                  {detailIssue.title}
+                </h3>
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
+                  <IconMapPin size={12} />
+                  <span>
+                    {detailIssue.village_name
+                      ? `${detailIssue.village_name} · `
+                      : ""}
+                    {detailIssue.subdistrict_name} อ.{detailIssue.district_name}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailIssue(null)}
+                aria-label="ปิดหน้าต่าง"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+              {detailIssue.photo_data && (
+                <img
+                  src={detailIssue.photo_data}
+                  alt="ภาพถ่ายหน้างาน"
+                  className="max-h-56 w-full rounded-xl border border-slate-200 object-cover"
+                />
+              )}
+
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="rounded-xl bg-red-50/80 p-3">
+                  <div className="text-xl font-bold tabular-nums text-red-700">
+                    {detailIssue.water_days_remaining} วัน
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-red-700/80">
+                    ส่งภายใน{" "}
+                    {formatRunOutDate(
+                      detailIssue.updated_at,
+                      detailIssue.water_days_remaining,
+                    )}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <div className="text-xl font-bold tabular-nums text-slate-900">
+                    {detailIssue.affected_people.toLocaleString()}
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-slate-500">
+                    คน ({detailIssue.affected_households.toLocaleString()} คร.)
+                  </div>
+                </div>
+                <div className="rounded-xl bg-red-50/50 p-3">
+                  <div className="text-xl font-bold tabular-nums text-red-700">
+                    {detailIssue.fragile_population}
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-red-600">
+                    กลุ่มเปราะบาง
+                  </div>
+                </div>
+              </div>
+
+              {detailIssue.description && (
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs text-slate-700">
+                  <div className="text-[11px] font-semibold text-slate-500">
+                    รายละเอียดเพิ่มเติม
+                  </div>
+                  <p className="mt-1 whitespace-pre-line leading-relaxed text-slate-800">
+                    {detailIssue.description}
+                  </p>
+                </div>
+              )}
+
+              {/* Reporter Contact */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs">
+                <div className="min-w-0">
+                  <div className="text-[10px] text-slate-500">ผู้แจ้งเหตุ</div>
+                  <div className="font-semibold text-slate-900">
+                    {detailIssue.reporter_name}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {detailIssue.reporter_phone && (
+                    <a
+                      href={`tel:${detailIssue.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-xs font-medium text-white hover:bg-[#173a5c]"
+                    >
+                      <IconPhone size={12} />
+                      <span>{detailIssue.reporter_phone}</span>
+                    </a>
+                  )}
+                  {detailIssue.reporter_line_id && (
+                    <a
+                      href={`https://line.me/ti/p/~${encodeURIComponent(detailIssue.reporter_line_id.replace(/^@/, ""))}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center rounded-lg bg-[#06C755]/12 px-2.5 py-1.5 text-xs font-semibold text-[#048C3C] ring-1 ring-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition"
+                    >
+                      LINE: {detailIssue.reporter_line_id}
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Assigned Resources */}
+              {detailIssue.assigned_resources.length > 0 ? (
+                <div className="space-y-2 rounded-xl border border-sky-200/90 bg-sky-50/50 p-3">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-950">
+                    <IconTruck size={14} className="text-sky-700" />
+                    <span>
+                      ทรัพยากรที่กำลังช่วยเหลือจุดนี้ (
+                      {detailIssue.assigned_resources.length})
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {detailIssue.assigned_resources.map((ar) => {
+                      const stMeta =
+                        RESOURCE_STATUS_META[ar.status] ??
+                        RESOURCE_STATUS_META.in_use;
+                      return (
+                        <div
+                          key={ar.id}
+                          className="flex items-center justify-between gap-2 rounded-lg border border-sky-100 bg-white px-2.5 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-slate-900 truncate">
+                              {ar.name}
+                            </div>
+                            <div className="text-[11px] text-slate-500 truncate">
+                              สังกัด: {ar.owner_name}
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${stMeta.bg} ${stMeta.text}`}
+                          >
+                            {stMeta.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                detailIssue.status !== "resolved" && (
+                  <div className="flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/50 px-3 py-2 text-xs text-amber-900">
+                    <IconTruck size={14} className="shrink-0 text-amber-700" />
+                    <span>ยังไม่มีรถน้ำหรือเครื่องจักรส่งเข้าช่วยจุดนี้</span>
+                  </div>
+                )
+              )}
+
+              {/* Update History */}
+              <div className="space-y-2">
+                <div className="text-xs font-semibold text-slate-800">
+                  ประวัติการดำเนินการล่าสุด
+                </div>
+                {detailUpdates.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">
+                    ยังไม่มีบันทึกประวัติเพิ่มเติม
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {detailUpdates.slice(0, 8).map((u) => (
+                      <div
+                        key={u.id}
+                        className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                      >
+                        <div className="font-medium text-slate-800">
+                          {u.note}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          {u.actor_name || "ระบบ"} ·{" "}
+                          {new Date(u.created_at).toLocaleString("th-TH")}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            {detailIssue.status !== "resolved" && (
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/80 px-5 py-3.5">
+                {(detailIssue.verification_status ?? "pending") === "pending" &&
+                  detailIssue.can_verify && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailIssue;
+                        setDetailIssue(null);
+                        openVerifyModal(target);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                    >
+                      <IconPhone size={13} />
+                      <span>โทรตรวจ / ยืนยัน</span>
+                    </button>
+                  )}
+                {canWrite && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = detailIssue;
+                      setDetailIssue(null);
+                      setPickerCategory("all");
+                      setPickerSearch("");
+                      setPickerIssue(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#173a5c]"
+                  >
+                    <IconTruck size={13} />
+                    <span>ส่งทรัพยากร</span>
+                  </button>
+                )}
+                {detailIssue.can_manage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = detailIssue;
+                      setDetailIssue(null);
+                      openResolveModal(target);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <IconCheck size={13} />
+                    <span>ยืนยันแก้ไขแล้ว</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {resolveTarget && (

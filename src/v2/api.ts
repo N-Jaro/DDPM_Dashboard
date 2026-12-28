@@ -271,6 +271,18 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  getIssueUpdates: (id: number) =>
+    request<{
+      updates: Array<{
+        id: number;
+        issue_id: number;
+        status: string;
+        note: string;
+        actor_name: string | null;
+        created_at: string;
+      }>;
+    }>(`/api/issues/${id}/updates`),
+
   getUsers: (params?: {
     role?: string;
     districtCode?: string;
