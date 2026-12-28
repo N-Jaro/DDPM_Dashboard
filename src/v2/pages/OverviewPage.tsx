@@ -687,55 +687,110 @@ export function OverviewPage() {
                   </>
                 )}
 
-                {selectedHub && (
-                  <>
-                    <div>
-                      <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
-                        ศูนย์ทรัพยากรประจำพื้นที่
-                      </span>
-                      <h3 className="mt-1.5 text-base font-semibold text-slate-900">
-                        {selectedHub.label}
-                      </h3>
-                      <p className="text-xs text-slate-500">
-                        พร้อมใช้ {selectedHub.availableCount} · ใช้งานอยู่{" "}
-                        {selectedHub.inUseCount} · ยืมเข้ามา{" "}
-                        {selectedHub.borrowedInCount} (ทั้งหมด{" "}
-                        {selectedHub.resources.length} รายการ)
-                      </p>
-                    </div>
+                {selectedHub && (() => {
+                  const hubIds = new Set(selectedHub.resources.map((r) => r.id));
+                  const lentOutFromHub = resources.filter((r) => {
+                    if (!r.is_borrowed || hubIds.has(r.id)) return false;
+                    if (selectedHub.subdistrictCode) {
+                      return (
+                        r.owner_subdistrict_code === selectedHub.subdistrictCode
+                      );
+                    }
+                    return (
+                      Boolean(selectedHub.districtCode) &&
+                      !r.owner_subdistrict_code &&
+                      r.owner_district_code === selectedHub.districtCode
+                    );
+                  });
 
-                    <div className="divide-y divide-slate-100 rounded-xl border border-slate-100">
-                      {selectedHub.resources.map((r) => {
-                        const meta = RESOURCE_STATUS_META[r.status];
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedHub(null);
-                              setSelectedResource(r);
-                            }}
-                            className="flex w-full items-center justify-between gap-2 p-2.5 text-left text-xs hover:bg-slate-50"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-medium text-slate-900 truncate">
-                                {r.name}
-                              </div>
-                              <div className="text-[11px] text-slate-500 truncate">
-                                เจ้าของ: {r.owner_name}
-                              </div>
-                            </div>
-                            <span
-                              className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.bg} ${meta.text}`}
+                  return (
+                    <>
+                      <div>
+                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                          ศูนย์ทรัพยากรประจำพื้นที่
+                        </span>
+                        <h3 className="mt-1.5 text-base font-semibold text-slate-900">
+                          {selectedHub.label}
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          พร้อมใช้ {selectedHub.availableCount} · ใช้งานอยู่{" "}
+                          {selectedHub.inUseCount} · ยืมเข้ามา{" "}
+                          {selectedHub.borrowedInCount}
+                          {lentOutFromHub.length > 0
+                            ? ` · ให้ยืมออก ${lentOutFromHub.length}`
+                            : ""}
+                        </p>
+                      </div>
+
+                      <div className="divide-y divide-slate-100 rounded-xl border border-slate-100">
+                        {selectedHub.resources.map((r) => {
+                          const meta = RESOURCE_STATUS_META[r.status];
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedHub(null);
+                                setSelectedResource(r);
+                              }}
+                              className="flex w-full items-center justify-between gap-2 p-2.5 text-left text-xs hover:bg-slate-50"
                             >
-                              {meta.label}
+                              <div className="min-w-0">
+                                <div className="font-medium text-slate-900 truncate">
+                                  {r.name}
+                                </div>
+                                <div className="text-[11px] text-slate-500 truncate">
+                                  เจ้าของ: {r.owner_name}
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.bg} ${meta.text}`}
+                              >
+                                {r.is_borrowed ? "ยืมเข้ามาช่วย" : meta.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {lentOutFromHub.length > 0 && (
+                        <div className="space-y-2 rounded-xl border border-amber-200/90 bg-amber-50/50 p-3">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-950">
+                            <IconSwap size={13} className="text-amber-700" />
+                            <span>
+                              ให้พื้นที่อื่นยืมออก ({lentOutFromHub.length})
                             </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
+                          </div>
+                          <div className="space-y-1.5">
+                            {lentOutFromHub.map((r) => (
+                              <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedHub(null);
+                                  setSelectedResource(r);
+                                }}
+                                className="flex w-full items-center justify-between gap-2 rounded-lg border border-amber-100 bg-white p-2.5 text-left text-xs hover:bg-amber-50/40"
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-slate-900 truncate">
+                                    {r.name}
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] text-amber-900 truncate">
+                                    → ช่วยอยู่ที่: {r.current_location_label}
+                                  </div>
+                                </div>
+                                <span className="shrink-0 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-900">
+                                  ให้ยืมออก
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {selectedResource && (
                   <>
