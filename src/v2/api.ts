@@ -3,12 +3,15 @@ import type {
   DemoAccount,
   DistrictItem,
   DroughtIssue,
+  ManagedUser,
   OfficerContact,
   ResourceHistoryItem,
   ResourceRecord,
   ResourceStatus,
   SubdistrictItem,
+  UserInviteRecord,
   UserProfile,
+  UserRole,
   VillageItem,
 } from "./types";
 
@@ -123,6 +126,9 @@ export const api = {
     status?: ResourceStatus;
     owner_level: "province" | "amphoe" | "tambon";
     owner_name: string;
+    owner_contact_name?: string;
+    owner_contact_phone?: string;
+    owner_contact_line_id?: string;
     owner_district_code?: string | null;
     owner_subdistrict_code?: string | null;
     latitude?: number;
@@ -173,6 +179,7 @@ export const api = {
       issue_id?: number | null;
       expected_return_at?: string | null;
       note?: string;
+      owner_contacted?: boolean;
     },
   ) =>
     request<{ resource: ResourceRecord }>(
@@ -237,12 +244,16 @@ export const api = {
       affected_people?: number;
       fragile_population?: number;
       note?: string;
+      release_resource_ids?: string[];
     },
   ) =>
-    request<{ issue: DroughtIssue }>(`/api/issues/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(payload),
-    }),
+    request<{ issue: DroughtIssue; released_count?: number }>(
+      `/api/issues/${id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+    ),
 
   verifyIssue: (
     id: number,
@@ -259,4 +270,145 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  getUsers: (params?: {
+    role?: string;
+    districtCode?: string;
+    status?: string;
+    search?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.role && params.role !== "all") qs.set("role", params.role);
+    if (params?.districtCode && params.districtCode !== "all")
+      qs.set("districtCode", params.districtCode);
+    if (params?.status && params.status !== "all")
+      qs.set("status", params.status);
+    if (params?.search) qs.set("search", params.search);
+    const q = qs.toString();
+    return request<{ users: ManagedUser[] }>(
+      `/api/users${q ? `?${q}` : ""}`,
+    );
+  },
+
+  createUser: (payload: {
+    username: string;
+    password: string;
+    full_name: string;
+    role: UserRole;
+    district_code?: string | null;
+    subdistrict_code?: string | null;
+    organization: string;
+    phone?: string;
+    line_id?: string;
+  }) =>
+    request<{ user: ManagedUser }>("/api/users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  updateUser: (
+    id: number,
+    payload: {
+      full_name?: string;
+      role?: UserRole;
+      district_code?: string | null;
+      subdistrict_code?: string | null;
+      organization?: string;
+      phone?: string;
+      line_id?: string;
+      is_active?: boolean;
+    },
+  ) =>
+    request<{ user: ManagedUser }>(`/api/users/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  resetUserPassword: (id: number, password: string) =>
+    request<{ ok: boolean }>(`/api/users/${id}/reset-password`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }),
+
+  getPublicDistricts: () =>
+    request<{ districts: DistrictItem[] }>("/api/public/districts"),
+
+  getPublicSubdistricts: (districtCode: string) =>
+    request<{ subdistricts: SubdistrictItem[] }>(
+      `/api/public/subdistricts?districtCode=${encodeURIComponent(districtCode)}`,
+    ),
+
+  getInvite: (token: string) =>
+    request<{ invite: UserInviteRecord }>(
+      `/api/auth/invite/${encodeURIComponent(token)}`,
+    ),
+
+  registerOfficer: (payload: {
+    username?: string;
+    password: string;
+    full_name: string;
+    role?: UserRole;
+    district_code?: string | null;
+    subdistrict_code?: string | null;
+    organization?: string;
+    phone: string;
+    line_id?: string;
+    invite_token?: string;
+  }) =>
+    request<{
+      autoApproved: boolean;
+      token?: string;
+      user?: UserProfile;
+      message?: string;
+      username?: string;
+    }>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getPendingUsers: () =>
+    request<{ pending: ManagedUser[] }>("/api/users/pending"),
+
+  approveUser: (id: number, decision: "approved" | "rejected") =>
+    request<{ user: ManagedUser }>(`/api/users/${id}/approve`, {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    }),
+
+  getInvites: () =>
+    request<{ invites: UserInviteRecord[] }>("/api/users/invites"),
+
+  createInvite: (payload: {
+    role: UserRole;
+    district_code?: string | null;
+    subdistrict_code?: string | null;
+    organization?: string;
+    max_uses?: number;
+    expires_days?: number;
+  }) =>
+    request<{ invite: UserInviteRecord }>("/api/users/invites", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  importUsers: (
+    rows: Array<{
+      username?: string;
+      full_name: string;
+      role?: UserRole;
+      district_name?: string;
+      subdistrict_name?: string;
+      organization?: string;
+      phone?: string;
+      line_id?: string;
+      password?: string;
+    }>,
+  ) =>
+    request<{ created: number; skipped: number; errors: string[] }>(
+      "/api/users/import",
+      {
+        method: "POST",
+        body: JSON.stringify({ rows }),
+      },
+    ),
 };

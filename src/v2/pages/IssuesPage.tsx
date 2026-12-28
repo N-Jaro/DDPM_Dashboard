@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap } from "../components/DroughtMap";
+import { ResolveIssueModal } from "../components/ResolveIssueModal";
 import {
   IconCheck,
   IconClipboard,
@@ -91,6 +92,7 @@ export function IssuesPage() {
     resource: ResourceRecord;
     issueId: number;
   } | null>(null);
+  const [resolveTarget, setResolveTarget] = useState<DroughtIssue | null>(null);
 
   const [toast, setToast] = useState("");
   const flash = (msg: string) => {
@@ -269,23 +271,8 @@ export function IssuesPage() {
     }
   };
 
-  const updateStatus = async (
-    issue: DroughtIssue,
-    nextStatus: DroughtIssue["status"],
-  ) => {
-    await api.updateIssue(issue.id, {
-      status: nextStatus,
-      note:
-        nextStatus === "resolved"
-          ? "ดำเนินการแก้ไขปัญหาภัยแล้งเสร็จสิ้น"
-          : "รับเรื่องและกำลังดำเนินการช่วยเหลือ",
-    });
-    await load();
-    flash(
-      nextStatus === "resolved"
-        ? "ปิดเรื่องแก้ไขปัญหาเรียบร้อยแล้ว"
-        : "อัปเดตสถานะเป็นกำลังดำเนินการแล้ว",
-    );
+  const openResolveModal = (issue: DroughtIssue) => {
+    setResolveTarget(issue);
   };
 
   const handleExportCsv = () => {
@@ -792,9 +779,7 @@ export function IssuesPage() {
                       selectedMapIssue.can_manage && (
                         <button
                           type="button"
-                          onClick={() =>
-                            updateStatus(selectedMapIssue, "resolved")
-                          }
+                          onClick={() => openResolveModal(selectedMapIssue)}
                           className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 py-2.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
                         >
                           <IconCheck size={14} />
@@ -1141,7 +1126,7 @@ export function IssuesPage() {
                             {iss.status !== "resolved" && iss.can_manage && (
                               <button
                                 type="button"
-                                onClick={() => updateStatus(iss, "resolved")}
+                                onClick={() => openResolveModal(iss)}
                                 className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
                               >
                                 <IconCheck size={12} />
@@ -1499,6 +1484,24 @@ export function IssuesPage() {
         <CreateIssueWizard
           onClose={() => setShowCreate(false)}
           onCreated={load}
+        />
+      )}
+
+      {resolveTarget && (
+        <ResolveIssueModal
+          issue={resolveTarget}
+          onClose={() => setResolveTarget(null)}
+          onResolved={(releasedCount) => {
+            if (selectedMapIssue?.id === resolveTarget.id) {
+              setSelectedMapIssue(null);
+            }
+            load();
+            flash(
+              releasedCount > 0
+                ? `ปิดเรื่องแก้ไขและคืนทรัพยากร ${releasedCount} รายการกลับพร้อมใช้แล้ว`
+                : "ปิดเรื่องแก้ไขปัญหาเรียบร้อยแล้ว",
+            );
+          }}
         />
       )}
 

@@ -31,6 +31,7 @@ const updateIssueSchema = z.object({
   affected_people: z.number().int().min(0).optional(),
   fragile_population: z.number().int().min(0).optional(),
   note: z.string().optional(),
+  release_resource_ids: z.array(z.string()).optional(),
 });
 
 const verifyIssueSchema = z.object({
@@ -111,7 +112,8 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
     can_manage: canManageArea(user, row.district_code, row.subdistrict_code),
     can_verify:
       row.created_by !== user.id &&
-      (user.role === "admin" ||
+      (user.role === "super_admin" ||
+        user.role === "admin" ||
         (user.role === "amphoe_officer" &&
           user.districtCode === row.district_code)),
   }));
@@ -276,6 +278,101 @@ issuesRouter.patch("/:id", requireAuth, async (req, res) => {
     );
   }
 
+  let releasedCount = 0;
+  if (
+    nextStatus === "resolved" &&
+    Array.isArray(d.release_resource_ids) &&
+    d.release_resource_ids.length > 0
+  ) {
+    const resRows = await pool.query(
+      `SELECT * FROM resources
+       WHERE borrowed_issue_id = $1 AND id = ANY($2::text[])`,
+      [issue.id, d.release_resource_ids],
+    );
+
+    for (const resource of resRows.rows) {
+      let lat = resource.latitude;
+      let lng = resource.longitude;
+      let homeLabel = resource.owner_name;
+
+      if (resource.owner_subdistrict_code) {
+        const subRes = await pool.query(
+          `SELECT s.name_th, s.center_lat, s.center_lng, dist.name_th AS dist_name
+           FROM subdistricts s JOIN districts dist ON dist.code = s.district_code
+           WHERE s.code = $1`,
+          [resource.owner_subdistrict_code],
+        );
+        if (subRes.rows[0]) {
+          lat = subRes.rows[0].center_lat;
+          lng = subRes.rows[0].center_lng;
+          homeLabel = `${subRes.rows[0].name_th} อ.${subRes.rows[0].dist_name}`;
+        }
+      } else if (resource.owner_district_code) {
+        const distRes = await pool.query(
+          "SELECT name_th, center_lat, center_lng FROM districts WHERE code = $1",
+          [resource.owner_district_code],
+        );
+        if (distRes.rows[0]) {
+          lat = distRes.rows[0].center_lat;
+          lng = distRes.rows[0].center_lng;
+          homeLabel = `อ.${distRes.rows[0].name_th}`;
+        }
+      }
+
+      const wasBorrowed = Boolean(resource.is_borrowed);
+      await pool.query(
+        `UPDATE resources
+         SET status = 'available',
+             is_borrowed = FALSE,
+             current_district_code = owner_district_code,
+             current_subdistrict_code = owner_subdistrict_code,
+             current_location_label = $1,
+             borrowed_by_org = NULL,
+             borrowed_issue_id = NULL,
+             borrowed_at = NULL,
+             expected_return_at = NULL,
+             latitude = $2,
+             longitude = $3,
+             notes = $4,
+             updated_by = $5,
+             updated_at = NOW()
+         WHERE id = $6`,
+        [
+          homeLabel,
+          lat,
+          lng,
+          wasBorrowed
+            ? "ส่งคืนต้นสังกัดอัตโนมัติหลังปิดงาน พร้อมใช้งาน"
+            : "เสร็จภารกิจหลังปิดงาน กลับสู่สถานะพร้อมใช้งาน",
+          user.id,
+          resource.id,
+        ],
+      );
+
+      await pool.query(
+        `INSERT INTO resource_assignments (
+          resource_id, issue_id, action,
+          from_district_code, from_subdistrict_code,
+          to_district_code, to_subdistrict_code,
+          note, acted_by
+        ) VALUES ($1,$2,'return',$3,$4,$5,$6,$7,$8)`,
+        [
+          resource.id,
+          issue.id,
+          resource.current_district_code,
+          resource.current_subdistrict_code,
+          resource.owner_district_code,
+          resource.owner_subdistrict_code,
+          wasBorrowed
+            ? `ส่งคืนต้นสังกัด ${resource.owner_name} (ปิดงาน #${issue.id})`
+            : `เสร็จภารกิจ กลับฐาน ${resource.owner_name} (ปิดงาน #${issue.id})`,
+          user.id,
+        ],
+      );
+      releasedCount += 1;
+    }
+  }
+
   if (d.status === "resolved" && issue.reporter_line_user_id) {
     void pushLineText(
       issue.reporter_line_user_id,
@@ -283,7 +380,7 @@ issuesRouter.patch("/:id", requireAuth, async (req, res) => {
     );
   }
 
-  res.json({ issue: updated.rows[0] });
+  res.json({ issue: updated.rows[0], released_count: releasedCount });
 });
 
 issuesRouter.post("/:id/verify", requireAuth, async (req, res) => {
@@ -312,6 +409,7 @@ issuesRouter.post("/:id/verify", requireAuth, async (req, res) => {
   }
 
   const canVerify =
+    user.role === "super_admin" ||
     user.role === "admin" ||
     (user.role === "amphoe_officer" &&
       user.districtCode === issue.district_code);

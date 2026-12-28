@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap } from "../components/DroughtMap";
+import { ResolveIssueModal } from "../components/ResolveIssueModal";
 import {
   IconAlert,
   IconCheck,
@@ -62,6 +63,7 @@ export function MobileOfficerPage() {
   >([]);
 
   const [showCreate, setShowCreate] = useState(false);
+  const [resolveTarget, setResolveTarget] = useState<DroughtIssue | null>(null);
   const [borrowModal, setBorrowModal] = useState<{
     resource: ResourceRecord;
     issueId?: number | null;
@@ -355,24 +357,8 @@ export function MobileOfficerPage() {
     }
   };
 
-  const handleIssueStatus = async (
-    iss: DroughtIssue,
-    status: DroughtIssue["status"],
-  ) => {
-    setBusyId(iss.id);
-    try {
-      await api.updateIssue(iss.id, {
-        status,
-        note:
-          status === "resolved"
-            ? "เจ้าหน้าที่พื้นที่ยืนยันแก้ไขปัญหาเรียบร้อยแล้ว"
-            : "เจ้าหน้าที่พื้นที่กำลังเข้าดำเนินการ",
-      });
-      await load();
-      flash("อัปเดตสถานะเรื่องแจ้งเหตุแล้ว");
-    } finally {
-      setBusyId(null);
-    }
+  const openResolveModal = (iss: DroughtIssue) => {
+    setResolveTarget(iss);
   };
 
   if (!user) return null;
@@ -699,7 +685,7 @@ export function MobileOfficerPage() {
                               <button
                                 type="button"
                                 disabled={busyId === iss.id}
-                                onClick={() => handleIssueStatus(iss, "resolved")}
+                                onClick={() => openResolveModal(iss)}
                                 className="flex w-full items-center justify-center gap-1 rounded-xl bg-emerald-600 py-2 text-xs font-medium text-white"
                               >
                                 <IconCheck size={14} />
@@ -1406,6 +1392,21 @@ export function MobileOfficerPage() {
             onCreated={() => {
               load();
               flash("ส่งแจ้งปัญหาภัยแล้งขึ้นแผนที่เรียบร้อยแล้ว");
+            }}
+          />
+        )}
+
+        {resolveTarget && (
+          <ResolveIssueModal
+            issue={resolveTarget}
+            onClose={() => setResolveTarget(null)}
+            onResolved={(releasedCount) => {
+              load();
+              flash(
+                releasedCount > 0
+                  ? `ปิดงานและคืนทรัพยากร ${releasedCount} รายการกลับพร้อมใช้แล้ว`
+                  : "ยืนยันแก้ไขปัญหาเรียบร้อยแล้ว",
+              );
             }}
           />
         )}

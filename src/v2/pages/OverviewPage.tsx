@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap, type ResourceHub } from "../components/DroughtMap";
+import { ResolveIssueModal } from "../components/ResolveIssueModal";
 import { WaterLevelBox } from "../components/WaterLevelBox";
 import {
   IconAlert,
@@ -52,6 +53,7 @@ export function OverviewPage() {
     useState<ResourceRecord | null>(null);
   const [selectedHub, setSelectedHub] = useState<ResourceHub | null>(null);
   const [showCreateIssue, setShowCreateIssue] = useState(false);
+  const [resolveTarget, setResolveTarget] = useState<DroughtIssue | null>(null);
   const [borrowTarget, setBorrowTarget] = useState<{
     resource: ResourceRecord;
     issueId?: number | null;
@@ -145,14 +147,8 @@ export function OverviewPage() {
     loadAll();
   };
 
-  const handleResolveIssue = async (issue: DroughtIssue) => {
-    await api.updateIssue(issue.id, {
-      status: "resolved",
-      note: "ดำเนินการช่วยเหลือและแก้ไขปัญหาเรียบร้อยแล้ว",
-    });
-    flash("ปิดรายการแก้ไขเรียบร้อยแล้ว");
-    clearSelection();
-    loadAll();
+  const handleResolveIssue = (issue: DroughtIssue) => {
+    setResolveTarget(issue);
   };
 
   const handleReturnResource = async (res: ResourceRecord) => {
@@ -1111,6 +1107,22 @@ export function OverviewPage() {
         <CreateIssueWizard
           onClose={() => setShowCreateIssue(false)}
           onCreated={loadAll}
+        />
+      )}
+
+      {resolveTarget && (
+        <ResolveIssueModal
+          issue={resolveTarget}
+          onClose={() => setResolveTarget(null)}
+          onResolved={(releasedCount) => {
+            flash(
+              releasedCount > 0
+                ? `ปิดรายการแก้ไขและคืนทรัพยากร ${releasedCount} รายการกลับพร้อมใช้แล้ว`
+                : "ปิดรายการแก้ไขเรียบร้อยแล้ว",
+            );
+            clearSelection();
+            loadAll();
+          }}
         />
       )}
 
