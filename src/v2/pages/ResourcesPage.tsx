@@ -319,31 +319,31 @@ export function ResourcesPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200/80">
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
                 viewMode === "list"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white font-semibold text-[#0F2942] shadow-xs"
+                  : "font-medium text-slate-500 hover:text-slate-800"
               }`}
             >
               <IconList size={14} />
-              <span>แบบรายการ</span>
+              <span>รายการ</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("map")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${
                 viewMode === "map"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-white font-semibold text-[#0F2942] shadow-xs"
+                  : "font-medium text-slate-500 hover:text-slate-800"
               }`}
             >
               <IconMap size={14} />
-              <span>แบบแผนที่</span>
+              <span>แผนที่</span>
             </button>
           </div>
 
@@ -351,7 +351,7 @@ export function ResourcesPage() {
             <button
               type="button"
               onClick={openAddModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-medium text-white shadow-sm hover:bg-[#173a5c]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#173a5c]"
             >
               <IconPlus size={15} />
               <span>
@@ -364,9 +364,9 @@ export function ResourcesPage() {
         </div>
       </div>
 
-      {/* Primary Section Tabs: Equipment vs Water Sources */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1 shadow-xs">
+      {/* Primary Section Underline Tab Bar + Scope Control */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200">
+        <div className="-mb-px flex items-center gap-5">
           <button
             type="button"
             onClick={() => {
@@ -374,19 +374,19 @@ export function ResourcesPage() {
               setSelectedResource(null);
               setSelectedHub(null);
             }}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-2 border-b-2 pb-2.5 text-sm font-semibold transition ${
               section === "equipment"
-                ? "bg-[#0F2942] text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-50"
+                ? "border-[#0F2942] text-[#0F2942]"
+                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
             }`}
           >
-            <IconTruck size={15} />
+            <IconTruck size={16} />
             <span>เครื่องจักร / รถน้ำ / อุปกรณ์</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                 section === "equipment"
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-100 text-slate-700"
+                  ? "bg-[#0F2942] text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}
             >
               {allEquipment.length}
@@ -400,19 +400,19 @@ export function ResourcesPage() {
               setSelectedResource(null);
               setSelectedHub(null);
             }}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-2 border-b-2 pb-2.5 text-sm font-semibold transition ${
               section === "water_source"
-                ? "bg-sky-700 text-white shadow-xs"
-                : "text-slate-600 hover:bg-slate-50"
+                ? "border-sky-600 text-sky-700"
+                : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"
             }`}
           >
-            <IconDroplet size={15} />
+            <IconDroplet size={16} />
             <span>แหล่งน้ำ</span>
             <span
-              className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+              className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
                 section === "water_source"
-                  ? "bg-white/20 text-white"
-                  : "bg-sky-50 text-sky-800"
+                  ? "bg-sky-600 text-white"
+                  : "bg-sky-50 text-sky-700"
               }`}
             >
               {allWaterSources.length}
@@ -421,17 +421,17 @@ export function ResourcesPage() {
         </div>
 
         {isLocal && (
-          <div className="inline-flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+          <div className="mb-1.5 inline-flex items-center rounded-lg bg-slate-100 p-0.5 ring-1 ring-slate-200/80">
             <button
               type="button"
               onClick={() => {
                 setScope("my_area");
                 setRelationFilter("all");
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+              className={`rounded-md px-2.5 py-1 text-[11px] transition ${
                 scope === "my_area"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:bg-slate-50"
+                  ? "bg-white font-semibold text-slate-900 shadow-2xs"
+                  : "font-medium text-slate-500 hover:text-slate-800"
               }`}
             >
               เขตของฉัน
@@ -442,10 +442,10 @@ export function ResourcesPage() {
                 setScope("all");
                 setRelationFilter("all");
               }}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+              className={`rounded-md px-2.5 py-1 text-[11px] transition ${
                 scope === "all"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:bg-slate-50"
+                  ? "bg-white font-semibold text-slate-900 shadow-2xs"
+                  : "font-medium text-slate-500 hover:text-slate-800"
               }`}
             >
               ทั้งจังหวัด
@@ -455,7 +455,7 @@ export function ResourcesPage() {
       </div>
 
       {section === "equipment" && overdueCount > 0 && (
-        <div className="flex shrink-0 items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-800">
+        <div className="flex shrink-0 items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-800">
           <IconClock size={15} />
           <span>
             มีทรัพยากรที่ถูกยืมเกินกำหนดส่งคืน {overdueCount} รายการ —
@@ -464,20 +464,20 @@ export function ResourcesPage() {
         </div>
       )}
 
-      {/* Filter Toolbar */}
-      <div className="shrink-0 space-y-2.5 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+      {/* Compact Single Filter & Search Toolbar */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
         {section === "equipment" && (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Ownership / Borrow Separation Pills */}
             {isLocal && scope === "my_area" ? (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <>
                 {(
                   [
                     {
                       id: "all",
                       label: "ทั้งหมดในเขต",
                       count: relationCounts.all,
-                      tone: "bg-slate-100 text-slate-700",
+                      tone: "bg-white text-slate-700 ring-1 ring-slate-200",
                     },
                     {
                       id: "own",
@@ -503,7 +503,7 @@ export function ResourcesPage() {
                     key={t.id}
                     type="button"
                     onClick={() => setRelationFilter(t.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
                       relationFilter === t.id
                         ? "bg-[#0F2942] text-white"
                         : `${t.tone} hover:opacity-90`
@@ -521,16 +521,16 @@ export function ResourcesPage() {
                     </span>
                   </button>
                 ))}
-              </div>
+              </>
             ) : (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <>
                 {(
                   [
                     {
                       id: "all",
                       label: "ทั้งหมด",
                       count: statusCounts.all,
-                      tone: "bg-slate-100 text-slate-700",
+                      tone: "bg-white text-slate-700 ring-1 ring-slate-200",
                     },
                     {
                       id: "available",
@@ -546,7 +546,7 @@ export function ResourcesPage() {
                     },
                     {
                       id: "borrowed",
-                      label: "ถูกยืมข้ามพื้นที่",
+                      label: "ใช้งานข้ามพื้นที่",
                       count: statusCounts.borrowed,
                       tone: "bg-amber-50 text-amber-900 ring-1 ring-amber-200",
                     },
@@ -556,7 +556,7 @@ export function ResourcesPage() {
                     key={t.id}
                     type="button"
                     onClick={() => setStatusQuickFilter(t.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
                       statusQuickFilter === t.id
                         ? "bg-[#0F2942] text-white"
                         : `${t.tone} hover:opacity-90`
@@ -574,38 +574,27 @@ export function ResourcesPage() {
                     </span>
                   </button>
                 ))}
-              </div>
+              </>
             )}
 
-            {/* Equipment Type Filter */}
-            <div className="flex flex-wrap items-center gap-1">
-              {[
-                { id: "all", label: "ทุกประเภท" },
-                { id: "pump", label: "เครื่องสูบน้ำ" },
-                { id: "vehicle", label: "รถน้ำ / ยานพาหนะ" },
-                { id: "machine", label: "เครื่องจักรกล" },
-              ].map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setEquipCategory(c.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                    equipCategory === c.id
-                      ? "bg-slate-800 text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <select
+              value={equipCategory}
+              onChange={(e) => setEquipCategory(e.target.value)}
+              aria-label="กรองประเภทเครื่องจักร"
+              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-slate-400 focus:outline-none"
+            >
+              <option value="all">ทุกประเภท</option>
+              <option value="pump">เครื่องสูบน้ำ</option>
+              <option value="vehicle">รถน้ำ / ยานพาหนะ</option>
+              <option value="machine">เครื่องจักรกล</option>
+            </select>
           </div>
         )}
 
-        <div className="relative">
+        <div className="relative min-w-[240px] flex-1 max-w-md">
           <IconSearch
-            size={15}
-            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"
+            size={14}
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
           />
           <input
             type="text"
@@ -614,9 +603,9 @@ export function ResourcesPage() {
             placeholder={
               section === "water_source"
                 ? "ค้นหาชื่อแหล่งน้ำ, บ่อบาดาล, สระน้ำ, หรือหน่วยงานดูแล..."
-                : "ค้นหาชื่อเครื่องสูบน้ำ, รถบรรทุกน้ำ, เครื่องจักรกล, หรือหน่วยงานเจ้าของ..."
+                : "ค้นหาเครื่องสูบน้ำ, รถน้ำ, เครื่องจักร, หรือหน่วยงาน..."
             }
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2 pr-4 pl-9 text-sm focus:border-slate-400 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs focus:border-slate-400 focus:outline-none"
           />
         </div>
       </div>

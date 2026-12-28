@@ -407,28 +407,28 @@ export function IssuesPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 ring-1 ring-slate-200/80">
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${viewMode === "table"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:text-slate-900"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${viewMode === "table"
+                  ? "bg-white font-semibold text-[#0F2942] shadow-xs"
+                  : "font-medium text-slate-500 hover:text-slate-800"
                 }`}
             >
               <IconList size={14} />
-              <span>แบบตาราง</span>
+              <span>ตาราง</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode("map")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${viewMode === "map"
-                  ? "bg-[#0F2942] text-white"
-                  : "text-slate-600 hover:text-slate-900"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition ${viewMode === "map"
+                  ? "bg-white font-semibold text-[#0F2942] shadow-xs"
+                  : "font-medium text-slate-500 hover:text-slate-800"
                 }`}
             >
               <IconMap size={14} />
-              <span>แบบแผนที่</span>
+              <span>แผนที่</span>
             </button>
           </div>
 
