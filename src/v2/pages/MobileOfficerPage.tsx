@@ -1364,7 +1364,8 @@ export function MobileOfficerPage() {
                           <span>{resource.can_manage ? "โทร" : "โทรขอ"}</span>
                         </a>
                       )}
-                      {resource.can_manage && (
+                      {(resource.can_manage ||
+                        (canWrite && pickerIssue.can_manage)) && (
                         <button
                           type="button"
                           onClick={() => {
@@ -1374,7 +1375,7 @@ export function MobileOfficerPage() {
                           }}
                           className="rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white"
                         >
-                          ส่งช่วย
+                          {resource.can_manage ? "ส่งช่วย" : "บันทึกยืม"}
                         </button>
                       )}
                     </div>

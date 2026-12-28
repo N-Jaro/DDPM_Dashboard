@@ -29,5 +29,12 @@
   > 1. การส่งน้ำแต่ละเที่ยว ต้องเก็บหลักฐานอะไรบ้างเพื่อใช้ตรวจสอบ/เบิกจ่าย (เช่น จำนวนเที่ยว, ปริมาณลิตร, จุดเติมน้ำ, ภาพถ่าย, ชื่อผู้รับ/ผู้ใหญ่บ้าน, เลขไมล์)?
   > 2. ปกติคำนวณความต้องการน้ำกี่ลิตรต่อคนต่อวัน (เช่น 15 หรือ 50 ลิตร/คน/วัน) และส่งน้ำซ้ำทุกกี่วันในหมู่บ้านที่แล้งต่อเนื่อง?
 
-## 4. Infrastructure Note (Post-Demo / Before Field Pilot)
+## 4. Cross-Boundary Borrowing: 1-Step Record vs. 2-Step Approval
+- **Current behavior (for demo):**
+  - Uses **1-step Phone-first + Record Borrow (`โทรขอ` → `บันทึกยืม`)**: after calling/confirming with the lending agency by phone/LINE, the receiving officer (within their own district/subdistrict) can immediately record the borrow by ticking **"ยืนยันว่าโทร/ประสานเจ้าของทรัพยากรแล้ว"**.
+  - Lending agency sees the item under **`ให้พื้นที่อื่นยืมออก`** with audit trail (`[ประสานเจ้าของแล้ว]` + officer name) and can recall/return it anytime.
+- **Question to ask the officer:**
+  > เมื่ออำเภอ/อบต. โทรตกลงขอยืมรถน้ำข้ามเขตกันแล้ว ควรให้ผู้ยืมกด **"บันทึกยืม"** ลงระบบได้ทันที (ลดภาระเจ้าของไม่ต้องเข้ามากดซ้ำ) หรือควรให้เป็นระบบ **"ส่งคำขอ → เจ้าของต้องเข้ามากดอนุมัติในเว็บ"**?
+
+## 5. Infrastructure Note (Post-Demo / Before Field Pilot)
 - Enable **HTTPS on a public hostname** before field pilot so phone GPS, offline PWA service worker, 1-click LINE clipboard copy, and external links inside LINE messages work on officers' phones.

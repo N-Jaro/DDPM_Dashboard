@@ -1455,7 +1455,8 @@ export function IssuesPage() {
                           </span>
                         </a>
                       )}
-                      {resource.can_manage && (
+                      {(resource.can_manage ||
+                        (canWrite && pickerIssue.can_manage)) && (
                         <button
                           type="button"
                           onClick={() => {
@@ -1468,7 +1469,7 @@ export function IssuesPage() {
                           }}
                           className="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700"
                         >
-                          ส่งช่วย
+                          {resource.can_manage ? "ส่งช่วย" : "บันทึกยืม"}
                         </button>
                       )}
                     </div>

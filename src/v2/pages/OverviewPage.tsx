@@ -670,7 +670,9 @@ export function OverviewPage() {
                                     </span>
                                   </a>
                                 )}
-                                {canWrite && resource.can_manage && (
+                                {canWrite &&
+                                  (resource.can_manage ||
+                                    selectedIssue.can_manage) && (
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -681,7 +683,7 @@ export function OverviewPage() {
                                     }
                                     className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-amber-700"
                                   >
-                                    ส่งช่วย
+                                    {resource.can_manage ? "ส่งช่วย" : "บันทึกยืม"}
                                   </button>
                                 )}
                               </div>

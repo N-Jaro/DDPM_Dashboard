@@ -20,6 +20,9 @@ const createResourceSchema = z.object({
     .default("available"),
   owner_level: z.enum(["province", "amphoe", "tambon"]),
   owner_name: z.string().min(2),
+  owner_contact_name: z.string().optional().default(""),
+  owner_contact_phone: z.string().optional().default(""),
+  owner_contact_line_id: z.string().optional().default(""),
   owner_district_code: z.string().nullable().optional(),
   owner_subdistrict_code: z.string().nullable().optional(),
   latitude: z.number().optional(),
@@ -57,6 +60,7 @@ const borrowSchema = z.object({
   issue_id: z.number().int().positive().nullable().optional(),
   expected_return_at: z.string().nullable().optional(),
   note: z.string().optional().default(""),
+  owner_contacted: z.boolean().optional().default(false),
 });
 
 function isWithinOwnerBoundary(
@@ -145,8 +149,9 @@ resourcesRouter.get("/", requireAuth, async (req, res) => {
               (r.expected_return_at IS NOT NULL AND r.expected_return_at < CURRENT_DATE)
               OR (r.expected_return_at IS NULL AND r.borrowed_at < NOW() - INTERVAL '7 days')
             )) AS is_overdue,
-            COALESCE(ou_sub.full_name, ou_dist.full_name, ou_admin.full_name, r.owner_name) AS owner_contact_name,
-            COALESCE(NULLIF(ou_sub.phone, ''), NULLIF(ou_dist.phone, ''), NULLIF(ou_admin.phone, ''), '043-246-700') AS owner_contact_phone
+            COALESCE(NULLIF(r.owner_contact_name, ''), ou_sub.full_name, ou_dist.full_name, ou_admin.full_name, r.owner_name) AS owner_contact_name,
+            COALESCE(NULLIF(r.owner_contact_phone, ''), NULLIF(ou_sub.phone, ''), NULLIF(ou_dist.phone, ''), NULLIF(ou_admin.phone, ''), '043-246-700') AS owner_contact_phone,
+            COALESCE(NULLIF(r.owner_contact_line_id, ''), NULLIF(ou_sub.line_id, ''), NULLIF(ou_dist.line_id, ''), NULLIF(ou_admin.line_id, ''), '') AS owner_contact_line_id
      FROM resources r
      LEFT JOIN districts od ON od.code = r.owner_district_code
      LEFT JOIN subdistricts os ON os.code = r.owner_subdistrict_code
@@ -154,17 +159,17 @@ resourcesRouter.get("/", requireAuth, async (req, res) => {
      LEFT JOIN subdistricts cs ON cs.code = r.current_subdistrict_code
      LEFT JOIN drought_issues di ON di.id = r.borrowed_issue_id
      LEFT JOIN LATERAL (
-       SELECT full_name, phone FROM users
+       SELECT full_name, phone, line_id FROM users
        WHERE role = 'tambon_officer' AND subdistrict_code = r.owner_subdistrict_code AND is_active = TRUE
        LIMIT 1
      ) ou_sub ON r.owner_subdistrict_code IS NOT NULL
      LEFT JOIN LATERAL (
-       SELECT full_name, phone FROM users
+       SELECT full_name, phone, line_id FROM users
        WHERE role = 'amphoe_officer' AND district_code = r.owner_district_code AND is_active = TRUE
        LIMIT 1
      ) ou_dist ON r.owner_district_code IS NOT NULL
      LEFT JOIN LATERAL (
-       SELECT full_name, phone FROM users
+       SELECT full_name, phone, line_id FROM users
        WHERE role = 'admin' AND is_active = TRUE
        LIMIT 1
      ) ou_admin ON TRUE
@@ -197,7 +202,7 @@ resourcesRouter.post("/", requireAuth, async (req, res) => {
 
   // Auto-scope district/subdistrict for local officers
   const ownerDistrictCode =
-    user.role === "admin"
+    user.role === "super_admin" || user.role === "admin"
       ? d.owner_district_code || null
       : user.districtCode;
   const ownerSubdistrictCode =
@@ -253,10 +258,11 @@ resourcesRouter.post("/", requireAuth, async (req, res) => {
   const { rows } = await pool.query(
     `INSERT INTO resources (
       id, name, category, kind, spec, status,
-      owner_level, owner_name, owner_district_code, owner_subdistrict_code,
+      owner_level, owner_name, owner_contact_name, owner_contact_phone, owner_contact_line_id,
+      owner_district_code, owner_subdistrict_code,
       current_district_code, current_subdistrict_code, current_location_label,
       is_borrowed, latitude, longitude, water_capacity_m3, water_current_m3, water_percent, notes, updated_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,FALSE,$14,$15,$16,$17,$18,$19,$20)
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,FALSE,$17,$18,$19,$20,$21,$22,$23)
     RETURNING *`,
     [
       id,
@@ -267,6 +273,9 @@ resourcesRouter.post("/", requireAuth, async (req, res) => {
       d.status,
       d.owner_level,
       d.owner_name,
+      d.owner_contact_name.trim() || null,
+      d.owner_contact_phone.trim() || null,
+      d.owner_contact_line_id.trim().replace(/^@/, "") || null,
       ownerDistrictCode,
       ownerSubdistrictCode,
       ownerDistrictCode,
@@ -461,14 +470,25 @@ resourcesRouter.post("/:id/borrow", requireAuth, async (req, res) => {
     return;
   }
 
-  if (!canManageResource(user, resource)) {
-    res
-      .status(403)
-      .json({ error: "ไม่มีสิทธิ์มอบหมายหรือให้ยืมทรัพยากรนอกเขตพื้นที่รับผิดชอบ" });
+  const d = parsed.data;
+  const canManageRes = canManageResource(user, resource);
+  const canBorrowIntoOwnArea =
+    canManageArea(
+      user,
+      d.target_district_code,
+      d.target_subdistrict_code ?? null,
+    ) &&
+    resource.status === "available" &&
+    Boolean(d.owner_contacted);
+
+  if (!canManageRes && !canBorrowIntoOwnArea) {
+    res.status(403).json({
+      error:
+        "ไม่มีสิทธิ์มอบหมายทรัพยากรนี้ (หากยืมเข้าเขตตนเอง ต้องเลือกทรัพยากรที่พร้อมใช้และยืนยันการประสานเจ้าของก่อน)",
+    });
     return;
   }
 
-  const d = parsed.data;
   const sameBoundary = isWithinOwnerBoundary(
     resource,
     d.target_district_code,
@@ -590,10 +610,11 @@ resourcesRouter.post("/:id/borrow", requireAuth, async (req, res) => {
       d.target_district_code,
       d.target_subdistrict_code || null,
       borrowerOrg,
-      d.note ||
-        (sameBoundary
+      d.note
+        ? `${d.owner_contacted && !sameBoundary ? "[ประสานเจ้าของแล้ว] " : ""}${d.note}`
+        : sameBoundary
           ? `ส่งลงพื้นที่ในเขตสังกัด ${locLabel}`
-          : `ยืมไปช่วยพื้นที่ ${locLabel}`),
+          : `${d.owner_contacted ? "[ประสานเจ้าของแล้ว] " : ""}ยืมไปช่วยพื้นที่ ${locLabel}`,
       user.id,
     ],
   );
