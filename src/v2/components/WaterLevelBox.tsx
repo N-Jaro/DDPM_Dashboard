@@ -139,10 +139,20 @@ export function WaterLevelBox({
             <span className="text-[11px] font-medium text-slate-600">
               อัปเดตด่วน (%):
             </span>
-            <div className="flex items-center gap-2.5">
-              <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-sky-800 hover:underline">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100">
                 <IconCamera size={12} />
-                <span>{resource.photo_data ? "เปลี่ยนรูป" : "แนบรูป"}</span>
+                <span>ถ่ายรูป</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50">
+                <span>อัปโหลดรูป</span>
                 <input
                   type="file"
                   accept="image/*"

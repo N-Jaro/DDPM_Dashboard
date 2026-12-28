@@ -461,29 +461,40 @@ export function CreateIssueWizard({
                 />
               </div>
 
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3.5">
-                <label className="flex cursor-pointer items-center justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
-                      <IconCamera size={15} className="text-slate-500" />
-                      <span>แนบภาพถ่ายหน้างาน (ไม่บังคับ)</span>
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      ถ่ายภาพแหล่งน้ำหรือถังประปา เพื่อให้ผู้บริหารเห็นความเร่งด่วนทันที
-                    </div>
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3.5 space-y-2.5">
+                <div>
+                  <div className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+                    <IconCamera size={15} className="text-slate-500" />
+                    <span>แนบภาพถ่ายหน้างาน (ไม่บังคับ)</span>
                   </div>
-                  <span className="shrink-0 rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700">
-                    {photoData ? "เปลี่ยนรูป" : "ถ่าย/เลือกรูป"}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoChange}
-                    className="hidden"
-                  />
-                </label>
+                  <div className="text-xs text-slate-500">
+                    เลือกถ่ายรูปจากกล้อง หรืออัปโหลดรูปที่มีอยู่ในเครื่อง
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-semibold text-white hover:bg-[#173a5c]">
+                    <IconCamera size={14} />
+                    <span>ถ่ายรูป</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                    <span>อัปโหลดรูป</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
                 {photoData && (
-                  <div className="mt-2.5 relative">
+                  <div className="relative">
                     <img
                       src={photoData}
                       alt="ตัวอย่างภาพถ่าย"

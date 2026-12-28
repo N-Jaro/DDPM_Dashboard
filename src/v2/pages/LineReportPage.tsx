@@ -524,28 +524,50 @@ export function LineReportPage() {
             />
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-3">
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-700">
-              <IconCamera size={16} className="text-slate-500" />
+          <div className="space-y-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <IconCamera size={15} className="text-slate-500" />
               <span>แนบภาพถ่ายหน้างาน (ไม่บังคับ)</span>
             </div>
-            <span className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700">
-              {photoData ? "เปลี่ยนรูป" : "ถ่าย/เลือกรูป"}
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhoto}
-              className="hidden"
-            />
-          </label>
-          {photoData && (
-            <img
-              src={photoData}
-              alt="ภาพถ่ายหน้างาน"
-              className="h-36 w-full rounded-xl border border-slate-200 object-cover"
-            />
-          )}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-semibold text-white">
+                <IconCamera size={14} />
+                <span>ถ่ายรูป</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhoto}
+                  className="hidden"
+                />
+              </label>
+              <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700">
+                <span>อัปโหลดรูป</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhoto}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {photoData && (
+              <div className="relative">
+                <img
+                  src={photoData}
+                  alt="ภาพถ่ายหน้างาน"
+                  className="h-36 w-full rounded-xl border border-slate-200 object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => setPhotoData(null)}
+                  className="absolute top-2 right-2 rounded-lg bg-slate-900/75 px-2.5 py-1 text-xs font-bold text-white"
+                >
+                  ลบรูป
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Section 3: Reporter Contact (auto-remembered!) */}
