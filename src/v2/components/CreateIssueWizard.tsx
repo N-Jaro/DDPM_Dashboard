@@ -34,6 +34,7 @@ export function CreateIssueWizard({
   const [fragile, setFragile] = useState<string>("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [reporterLineId, setReporterLineId] = useState("");
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [lat, setLat] = useState<number | undefined>(undefined);
   const [lng, setLng] = useState<number | undefined>(undefined);
@@ -154,6 +155,7 @@ export function CreateIssueWizard({
         fragile_population: Math.max(0, Number(fragile) || 0),
         latitude: lat,
         longitude: lng,
+        reporter_line_id: reporterLineId.trim().replace(/^@/, ""),
         photo_data: photoData,
       });
       onCreated();
@@ -411,6 +413,19 @@ export function CreateIssueWizard({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder={autoTitle}
+                  className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+                  LINE ID สำหรับติดต่อกลับ (ไม่บังคับ)
+                </label>
+                <input
+                  type="text"
+                  value={reporterLineId}
+                  onChange={(e) => setReporterLineId(e.target.value)}
+                  placeholder="เช่น somchai_kk (เพื่อให้ ปภ. ทัก LINE สอบถามได้ทันที)"
                   className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base text-slate-900"
                 />
               </div>

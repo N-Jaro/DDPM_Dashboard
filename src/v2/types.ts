@@ -140,6 +140,7 @@ export interface DroughtIssue {
   longitude: number;
   reporter_name: string;
   reporter_phone: string;
+  reporter_line_id?: string;
   resolved_at: string | null;
   resolution_note: string;
   verification_status?: "pending" | "verified" | "rejected";

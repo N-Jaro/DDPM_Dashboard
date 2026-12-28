@@ -181,6 +181,7 @@ function extractNumbers(text: string) {
   const pplMatch = text.match(/(\d{1,6})\s*(?:คน|ราย)/);
   const fragileMatch = text.match(/เปราะบาง\s*(\d{1,4})|(\d{1,4})\s*เปราะบาง/);
   const phoneMatch = text.match(/0\d{1,2}[-\s]?\d{3}[-\s]?\d{3,4}/);
+  const lineIdMatch = text.match(/(?:ไลน์|line(?:\s*id)?)\s*[:：]?\s*@?([a-zA-Z0-9._-]{3,32})/i);
   const villageMatch = text.match(/(?:บ้าน|บ\.)\S+(?:\s*(?:หมู่|ม\.?)\s*\d+)?/);
 
   return {
@@ -189,6 +190,7 @@ function extractNumbers(text: string) {
     people: pplMatch ? Number(pplMatch[1]) : null,
     fragile: fragileMatch ? Number(fragileMatch[1] || fragileMatch[2]) : null,
     phone: phoneMatch ? phoneMatch[0].replace(/\s+/g, "") : "",
+    lineId: lineIdMatch ? lineIdMatch[1].trim() : "",
     village: villageMatch ? villageMatch[0].trim() : "",
   };
 }
@@ -415,6 +417,7 @@ async function createIssueFromLine(params: {
   people: number;
   fragile: number;
   phone: string;
+  lineId?: string;
   rawText: string;
 }) {
   const reporterName = await getLineDisplayName(params.userId);
@@ -430,9 +433,9 @@ async function createIssueFromLine(params: {
     `INSERT INTO drought_issues (
       title, description, district_code, subdistrict_code, village_name,
       water_days_remaining, affected_households, affected_people, fragile_population,
-      severity, status, verification_status, source_channel, reporter_line_user_id,
+      severity, status, verification_status, source_channel, reporter_line_user_id, reporter_line_id,
       latitude, longitude, reporter_name, reporter_phone
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open','pending','line',$11,$12,$13,$14,$15)
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open','pending','line',$11,$12,$13,$14,$15,$16)
     RETURNING id`,
     [
       title,
@@ -446,6 +449,7 @@ async function createIssueFromLine(params: {
       params.fragile,
       severity,
       params.userId || null,
+      params.lineId || "",
       params.lat,
       params.lng,
       reporterName,
@@ -816,6 +820,7 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
             people: nums.people ?? 0,
             fragile: nums.fragile ?? 0,
             phone: nums.phone,
+            lineId: nums.lineId,
             rawText: text,
           });
           await replyLine(replyToken, [flex]);
@@ -933,7 +938,7 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
           await replyLine(replyToken, [
             {
               type: "text",
-              text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์จำนวนครัวเรือน คน กลุ่มเปราะบาง และเบอร์โทรติดต่อ\n(ตัวอย่าง: 80 ครัวเรือน 230 คน เปราะบาง 10 โทร 0891234567)`,
+              text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์จำนวนครัวเรือน คน กลุ่มเปราะบาง เบอร์โทร และ LINE ID ติดต่อกลับ\n(ตัวอย่าง: 80 ครัวเรือน 230 คน เปราะบาง 10 โทร 0891234567 ไลน์ somchai_kk)`,
               quickReply: {
                 items: [
                   {
@@ -964,6 +969,7 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
             people: nums.people ?? 0,
             fragile: nums.fragile ?? 0,
             phone: nums.phone,
+            lineId: nums.lineId,
             rawText: text,
           });
           await replyLine(replyToken, [flex]);

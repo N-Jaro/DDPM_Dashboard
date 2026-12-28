@@ -218,6 +218,7 @@ export const api = {
     longitude?: number;
     reporter_name?: string;
     reporter_phone?: string;
+    reporter_line_id?: string;
     photo_data?: string | null;
   }) =>
     request<{ issue: DroughtIssue }>("/api/issues", {

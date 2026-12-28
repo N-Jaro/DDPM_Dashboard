@@ -20,6 +20,7 @@ const createIssueSchema = z.object({
   longitude: z.number().optional(),
   reporter_name: z.string().optional(),
   reporter_phone: z.string().optional().default(""),
+  reporter_line_id: z.string().optional().default(""),
   photo_data: z.string().max(4_000_000).nullable().optional(),
 });
 
@@ -169,8 +170,8 @@ issuesRouter.post("/", requireAuth, async (req, res) => {
     `INSERT INTO drought_issues (
       title, description, district_code, subdistrict_code, village_name,
       water_days_remaining, affected_households, affected_people, fragile_population,
-      severity, status, latitude, longitude, reporter_name, reporter_phone, photo_data, created_by
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open',$11,$12,$13,$14,$15,$16)
+      severity, status, latitude, longitude, reporter_name, reporter_phone, reporter_line_id, photo_data, created_by
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open',$11,$12,$13,$14,$15,$16,$17)
     RETURNING *`,
     [
       d.title,
@@ -187,6 +188,7 @@ issuesRouter.post("/", requireAuth, async (req, res) => {
       lng,
       d.reporter_name?.trim() || user.fullName,
       reporterPhone,
+      d.reporter_line_id?.trim().replace(/^@/, "") || "",
       d.photo_data || null,
       user.id,
     ],

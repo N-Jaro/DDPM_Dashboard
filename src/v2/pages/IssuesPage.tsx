@@ -1002,28 +1002,32 @@ export function IssuesPage() {
                         </div>
                       </td>
 
-                      {/* Reporter + Direct Call */}
+                      {/* Reporter + Direct Call / LINE Contact */}
                       <td className="whitespace-nowrap px-3.5 py-3 align-top">
                         <div className="font-medium text-slate-800">
                           {iss.reporter_name}
                         </div>
-                        {iss.reporter_line_user_id && (
-                          <div
-                            title={`LINE User ID: ${iss.reporter_line_user_id}`}
-                            className="mt-0.5 font-mono text-[10px] text-[#059669]"
-                          >
-                            LINE: {iss.reporter_line_user_id.slice(0, 12)}…
-                          </div>
-                        )}
-                        {iss.reporter_phone && (
-                          <a
-                            href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}
-                            className="mt-1 inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#0F2942] hover:bg-[#0F2942] hover:text-white transition"
-                          >
-                            <IconPhone size={11} />
-                            <span>{iss.reporter_phone}</span>
-                          </a>
-                        )}
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          {iss.reporter_phone && (
+                            <a
+                              href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#0F2942] hover:bg-[#0F2942] hover:text-white transition"
+                            >
+                              <IconPhone size={11} />
+                              <span>{iss.reporter_phone}</span>
+                            </a>
+                          )}
+                          {iss.reporter_line_id && (
+                            <a
+                              href={`https://line.me/ti/p/~${encodeURIComponent(iss.reporter_line_id.replace(/^@/, ""))}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#06C755]/12 px-2 py-0.5 text-[11px] font-semibold text-[#059669] ring-1 ring-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition"
+                            >
+                              <span>LINE: {iss.reporter_line_id}</span>
+                            </a>
+                          )}
+                        </div>
                       </td>
 
                       {/* Created Date */}
@@ -1129,15 +1133,27 @@ export function IssuesPage() {
                     {verifyTarget.title}
                   </div>
                 </div>
-                {verifyTarget.reporter_phone && (
-                  <a
-                    href={`tel:${verifyTarget.reporter_phone.replace(/[^0-9+]/g, "")}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#173a5c]"
-                  >
-                    <IconPhone size={14} />
-                    <span>โทร {verifyTarget.reporter_phone}</span>
-                  </a>
-                )}
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  {verifyTarget.reporter_phone && (
+                    <a
+                      href={`tel:${verifyTarget.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#173a5c]"
+                    >
+                      <IconPhone size={14} />
+                      <span>โทร {verifyTarget.reporter_phone}</span>
+                    </a>
+                  )}
+                  {verifyTarget.reporter_line_id && (
+                    <a
+                      href={`https://line.me/ti/p/~${encodeURIComponent(verifyTarget.reporter_line_id.replace(/^@/, ""))}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#06C755] px-3.5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#05a847]"
+                    >
+                      <span>LINE: {verifyTarget.reporter_line_id}</span>
+                    </a>
+                  )}
+                </div>
               </div>
 
               {verifyTarget.photo_data && (
