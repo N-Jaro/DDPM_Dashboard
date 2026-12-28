@@ -638,12 +638,24 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
         await replyLine(replyToken, [
           {
             type: "text",
-            text: "📍 ขั้นตอน 1/3: พิมพ์ชื่อหมู่บ้าน ตำบล อำเภอ\n(เช่น บ้านหนองแวง ต.ป่าปอ อ.บ้านไผ่)\n\nหรือกดปุ่ม + ส่งตำแหน่ง GPS ได้เลยครับ",
+            text: "📍 ขั้นตอน 1/3: พิมพ์ชื่อหมู่บ้าน ตำบล อำเภอ\n(เช่น บ้านหนองแวง ต.ป่าปอ อ.บ้านไผ่)\n\nหรือกดปุ่ม + ด้านล่างซ้าย → ตำแหน่งที่ตั้ง เพื่อส่งพิกัด GPS ได้เลยครับ",
             quickReply: {
               items: [
                 {
                   type: "action",
-                  action: { type: "location", label: "📍 ส่งตำแหน่ง GPS" },
+                  action: {
+                    type: "message",
+                    label: "ต.ดงเค็ง อ.หนองสองห้อง",
+                    text: "บ้านโนนชาด ต.ดงเค็ง อ.หนองสองห้อง",
+                  },
+                },
+                {
+                  type: "action",
+                  action: {
+                    type: "message",
+                    label: "ต.ป่าปอ อ.บ้านไผ่",
+                    text: "บ้านหนองแวง ต.ป่าปอ อ.บ้านไผ่",
+                  },
                 },
                 {
                   type: "action",
@@ -665,13 +677,9 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
             await replyLine(replyToken, [
               {
                 type: "text",
-                text: "ยังไม่พบชื่อตำบล/อำเภอใน จ.ขอนแก่น กรุณาระบุชื่อตำบลหรืออำเภอ (เช่น ต.ดงเค็ง อ.หนองสองห้อง) หรือกดส่งตำแหน่ง GPS ครับ",
+                text: "ยังไม่พบชื่อตำบล/อำเภอใน จ.ขอนแก่น กรุณาระบุชื่อตำบลหรืออำเภอ (เช่น ต.ดงเค็ง อ.หนองสองห้อง) หรือกดปุ่ม + → ตำแหน่งที่ตั้ง เพื่อส่ง GPS ครับ",
                 quickReply: {
                   items: [
-                    {
-                      type: "action",
-                      action: { type: "location", label: "📍 ส่งตำแหน่ง GPS" },
-                    },
                     {
                       type: "action",
                       action: { type: "message", label: "ยกเลิก", text: "ยกเลิก" },
