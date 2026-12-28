@@ -35,6 +35,7 @@ services:
       DATA_DIR: /app/data
       LINE_CHANNEL_SECRET: ${LINE_CHANNEL_SECRET:-}
       LINE_CHANNEL_ACCESS_TOKEN: ${LINE_CHANNEL_ACCESS_TOKEN:-}
+      LINE_ENABLE_PUSH: ${LINE_ENABLE_PUSH:-false}
       PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://10.198.110.47:8080}
     networks:
       - ddpm_v2_net

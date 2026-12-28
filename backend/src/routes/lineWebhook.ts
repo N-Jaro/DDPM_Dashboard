@@ -70,6 +70,8 @@ async function replyLine(replyToken: string, messages: unknown[]) {
 }
 
 export async function pushLineText(toUserId: string | null | undefined, text: string) {
+  // Free-tier guard: Push API is OFF by default so LINE OA stays ฿0/month forever.
+  if (process.env.LINE_ENABLE_PUSH !== "true") return;
   const { channelAccessToken } = getLineConfig();
   if (!channelAccessToken || !toUserId) return;
   try {
@@ -206,6 +208,14 @@ function buildQuickMenu() {
         type: "action",
         action: {
           type: "message",
+          label: "📋 เช็คสถานะเรื่องของฉัน",
+          text: "เช็คสถานะเรื่องของฉัน",
+        },
+      },
+      {
+        type: "action",
+        action: {
+          type: "message",
           label: "📊 สรุปสถานการณ์วันนี้",
           text: "สรุปสถานการณ์วันนี้",
         },
@@ -219,6 +229,59 @@ function buildQuickMenu() {
         },
       },
     ],
+  };
+}
+
+async function buildMyIssuesReply(userId: string) {
+  const { publicUrl } = getLineConfig();
+  const { rows } = await pool.query(
+    `SELECT i.id, i.title, i.village_name, i.water_days_remaining,
+            i.status, i.verification_status,
+            d.name_th AS district_name, s.name_th AS subdistrict_name,
+            COALESCE(
+              (SELECT string_agg(r.name, ', ') FROM resources r WHERE r.borrowed_issue_id = i.id),
+              ''
+            ) AS assigned_names
+     FROM drought_issues i
+     JOIN districts d ON d.code = i.district_code
+     JOIN subdistricts s ON s.code = i.subdistrict_code
+     WHERE i.reporter_line_user_id = $1
+     ORDER BY i.created_at DESC
+     LIMIT 5`,
+    [userId],
+  );
+
+  if (rows.length === 0) {
+    return {
+      type: "text",
+      text: "ยังไม่มีรายการแจ้งเหตุจากบัญชี LINE ของท่านครับ กด \"แจ้งปัญหาภัยแล้ง\" ด้านล่างเพื่อเริ่มแจ้งเหตุได้เลยครับ",
+      quickReply: buildQuickMenu(),
+    };
+  }
+
+  const vLabel: Record<string, string> = {
+    pending: "⏳ รอโทรยืนยัน",
+    verified: "✅ ยืนยันแล้ว",
+    rejected: "❌ แจ้งซ้ำ/ยกเลิก",
+  };
+  const sLabel: Record<string, string> = {
+    open: "รอช่วยเหลือ",
+    in_progress: "กำลังช่วยเหลือ",
+    resolved: "แก้ไขเรียบร้อย",
+  };
+
+  const lines = rows.map((r) => {
+    const loc = `${r.village_name ? `${r.village_name} ` : ""}${r.subdistrict_name} อ.${r.district_name}`;
+    const v = vLabel[r.verification_status] || "⏳ รอตรวจ";
+    const s = sLabel[r.status] || r.status;
+    const resLine = r.assigned_names ? `\n   🚒 ช่วยเหลือ: ${r.assigned_names}` : "";
+    return `#${r.id} ${loc}\n   ${v} · ${s} (น้ำเหลือ ${r.water_days_remaining} วัน)${resLine}`;
+  });
+
+  return {
+    type: "text",
+    text: `📋 สถานะเรื่องแจ้งเหตุล่าสุดของท่าน (${rows.length} รายการ):\n\n${lines.join("\n\n")}\n\n🔗 ดูแผนที่: ${publicUrl}/issues`,
+    quickReply: buildQuickMenu(),
   };
 }
 
@@ -609,6 +672,13 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
       if (text.includes("สรุปสถานการณ์") || text === "สรุป") {
         const flex = await buildDailySummaryFlex();
         await replyLine(replyToken, [flex]);
+        continue;
+      }
+
+      // Free Reply-based status check (0 push quota!)
+      if (text.includes("เช็คสถานะ") || text.includes("สถานะเรื่อง")) {
+        const statusMsg = await buildMyIssuesReply(userId);
+        await replyLine(replyToken, [statusMsg]);
         continue;
       }
 
