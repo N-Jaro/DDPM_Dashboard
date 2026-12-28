@@ -195,6 +195,44 @@ function extractNumbers(text: string) {
   };
 }
 
+function parseStep3Impact(text: string) {
+  const labeled = extractNumbers(text);
+  let remaining = text;
+
+  // 1. Extract & strip Thai phone number first so digits don't collide with counts
+  let phone = labeled.phone;
+  const phoneRegex = /(?:^|[\s,])(0\d{1,2}[-\s]?\d{3}[-\s]?\d{3,4})(?=$|[\s,])/;
+  const pMatch = remaining.match(phoneRegex);
+  if (pMatch) {
+    phone = pMatch[1].replace(/[-\s]+/g, "");
+    remaining = remaining.replace(pMatch[0], " ");
+  }
+
+  // 2. Extract LINE ID (labeled first, else any alphanumeric token containing at least one Latin letter)
+  let lineId = labeled.lineId;
+  if (!lineId) {
+    const tokens = remaining.split(/[\s,]+/).filter(Boolean);
+    for (const tok of tokens) {
+      const cleaned = tok.replace(/^@/, "");
+      if (/[a-zA-Z]/.test(cleaned) && /^[a-zA-Z0-9._-]{3,32}$/.test(cleaned)) {
+        lineId = cleaned;
+        remaining = remaining.replace(tok, " ");
+        break;
+      }
+    }
+  }
+
+  // 3. Extract unlabeled positional integers: [households, people, fragile]
+  const bareNums = (remaining.match(/\b\d{1,6}\b/g) || []).map((s) =>
+    Number(s),
+  );
+  const households = labeled.households ?? bareNums[0] ?? 0;
+  const people = labeled.people ?? bareNums[1] ?? 0;
+  const fragile = labeled.fragile ?? bareNums[2] ?? 0;
+
+  return { households, people, fragile, phone, lineId };
+}
+
 function buildQuickMenu() {
   return {
     items: [
@@ -522,6 +560,17 @@ async function createIssueFromLine(params: {
             color: "#475569",
             wrap: true,
           },
+          ...(params.phone || params.lineId
+            ? [
+                {
+                  type: "text",
+                  text: `📞 ${params.phone || "-"}${params.lineId ? ` · LINE: ${params.lineId}` : ""}`,
+                  size: "xs",
+                  color: "#059669",
+                  wrap: true,
+                },
+              ]
+            : []),
           {
             type: "text",
             text: "📸 สามารถส่งรูปถ่ายหน้างานต่อในแชทนี้ได้ทันที ระบบจะแนบเข้าเรื่องนี้ให้อัตโนมัติ",
@@ -938,7 +987,7 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
           await replyLine(replyToken, [
             {
               type: "text",
-              text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์จำนวนครัวเรือน คน กลุ่มเปราะบาง เบอร์โทร และ LINE ID ติดต่อกลับ\n(ตัวอย่าง: 80 ครัวเรือน 230 คน เปราะบาง 10 โทร 0891234567 ไลน์ somchai_kk)`,
+              text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์ ครัวเรือน คน เปราะบาง เบอร์โทร LINE ID (เว้นวรรคได้เลย ไม่ต้องใส่คำนำหน้า)\n\nตัวอย่าง: 50 134 13 0891234567 somchai_kk`,
               quickReply: {
                 items: [
                   {
@@ -953,7 +1002,7 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
         }
 
         if (session.step === "await_impact") {
-          const nums = extractNumbers(text);
+          const parsed = parseStep3Impact(text);
           sessions.delete(userId);
           const flex = await createIssueFromLine({
             userId,
@@ -965,11 +1014,11 @@ lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => 
             lat: session.lat ?? 16.4419,
             lng: session.lng ?? 102.836,
             waterDays: session.waterDays ?? 5,
-            households: nums.households ?? 0,
-            people: nums.people ?? 0,
-            fragile: nums.fragile ?? 0,
-            phone: nums.phone,
-            lineId: nums.lineId,
+            households: parsed.households,
+            people: parsed.people,
+            fragile: parsed.fragile,
+            phone: parsed.phone,
+            lineId: parsed.lineId,
             rawText: text,
           });
           await replyLine(replyToken, [flex]);
