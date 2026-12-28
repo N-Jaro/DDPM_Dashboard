@@ -604,6 +604,9 @@ export function DroughtMap({
         (r.owner_district_code
           ? centroids.distCenters.get(r.owner_district_code)
           : undefined);
+      const linkedIssue = r.borrowed_issue_id
+        ? issues.find((i) => i.id === r.borrowed_issue_id)
+        : undefined;
       const toCenter =
         (r.current_subdistrict_code
           ? centroids.subCenters.get(r.current_subdistrict_code)
@@ -613,8 +616,8 @@ export function DroughtMap({
           : undefined);
       const fromLng = fromCenter?.lng ?? r.owner_lng;
       const fromLat = fromCenter?.lat ?? r.owner_lat;
-      const toLng = toCenter?.lng ?? r.longitude;
-      const toLat = toCenter?.lat ?? r.latitude;
+      const toLng = linkedIssue?.longitude ?? toCenter?.lng ?? r.longitude;
+      const toLat = linkedIssue?.latitude ?? toCenter?.lat ?? r.latitude;
 
       if (
         fromLng !== undefined &&
