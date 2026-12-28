@@ -125,6 +125,8 @@ export const api = {
     owner_name: string;
     owner_district_code?: string | null;
     owner_subdistrict_code?: string | null;
+    latitude?: number;
+    longitude?: number;
     water_capacity_m3?: number | null;
     water_current_m3?: number | null;
     water_percent?: number | null;

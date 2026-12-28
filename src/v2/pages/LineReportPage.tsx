@@ -1,17 +1,22 @@
 import { useEffect, useState } from "react";
 import { IconCamera, IconCheck, IconMapPin, IconShield } from "../components/Icons";
+import { LocationPickerMap } from "../components/LocationPickerMap";
 import type { VillageItem } from "../types";
 import { compressImageToDataUrl } from "../utils/geo";
 
 interface PublicDistrict {
   code: string;
   name_th: string;
+  center_lat?: number;
+  center_lng?: number;
 }
 
 interface PublicSubdistrict {
   code: string;
   district_code: string;
   name_th: string;
+  center_lat?: number;
+  center_lng?: number;
 }
 
 const STORAGE_KEY = "ddpm_line_reporter_profile_v1";
@@ -391,18 +396,38 @@ export function LineReportPage() {
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs">
-            <span className="text-slate-600 truncate">
-              {gpsText || "ปักหมุดพิกัดหมู่บ้านให้อัตโนมัติ"}
-            </span>
-            <button
-              type="button"
-              onClick={handleGps}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
-            >
-              <IconMapPin size={12} />
-              <span>ใช้ GPS</span>
-            </button>
+          <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="text-slate-600 truncate">
+                {gpsText || "แตะบนแผนที่หรือกด GPS เพื่อปรับตำแหน่ง"}
+              </span>
+              <button
+                type="button"
+                onClick={handleGps}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700"
+              >
+                <IconMapPin size={12} />
+                <span>ใช้ GPS</span>
+              </button>
+            </div>
+            <LocationPickerMap
+              latitude={lat}
+              longitude={lng}
+              fallbackLat={
+                subdistricts.find((s) => s.code === subdistrictCode)?.center_lat ??
+                districts.find((d) => d.code === districtCode)?.center_lat
+              }
+              fallbackLng={
+                subdistricts.find((s) => s.code === subdistrictCode)?.center_lng ??
+                districts.find((d) => d.code === districtCode)?.center_lng
+              }
+              onChange={(nextLat, nextLng) => {
+                setLat(nextLat);
+                setLng(nextLng);
+                setGpsText("ปรับพิกัดบนแผนที่เรียบร้อย ✓");
+              }}
+              heightClass="h-44"
+            />
           </div>
         </div>
 

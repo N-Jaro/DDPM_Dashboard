@@ -4,6 +4,7 @@ import { useAuth } from "../AuthContext";
 import type { DistrictItem, SubdistrictItem, VillageItem } from "../types";
 import { compressImageToDataUrl } from "../utils/geo";
 import { IconCamera, IconCheck, IconMapPin, IconX } from "./Icons";
+import { LocationPickerMap } from "./LocationPickerMap";
 
 interface CreateIssueWizardProps {
   onClose: () => void;
@@ -301,26 +302,43 @@ export function CreateIssueWizard({
                 )}
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-sm font-semibold text-slate-800">
-                      พิกัดบนแผนที่
+                      ตรวจสอบและปรับพิกัดบนแผนที่
                     </div>
                     <div className="text-xs text-slate-500">
                       {gpsStatus ||
-                        "ถ้าไม่กดปุ่ม ระบบจะปักหมุดที่ตำแหน่งตำบลให้อัตโนมัติ"}
+                        "เลือกหมู่บ้าน กด GPS หรือแตะ/ลากหมุดบนแผนที่เพื่อปรับให้ตรงจุดจริง"}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={handleUseGps}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100"
                   >
                     <IconMapPin size={14} />
                     <span>ใช้ GPS ปัจจุบัน</span>
                   </button>
                 </div>
+
+                <LocationPickerMap
+                  latitude={lat}
+                  longitude={lng}
+                  fallbackLat={
+                    selectedSub?.center_lat ?? selectedDistrict?.center_lat
+                  }
+                  fallbackLng={
+                    selectedSub?.center_lng ?? selectedDistrict?.center_lng
+                  }
+                  onChange={(nextLat, nextLng) => {
+                    setLat(nextLat);
+                    setLng(nextLng);
+                    setGpsStatus("ปรับพิกัดบนแผนที่เรียบร้อย ✓");
+                  }}
+                  heightClass="h-44"
+                />
               </div>
             </div>
           )}
