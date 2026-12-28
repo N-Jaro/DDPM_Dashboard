@@ -6,12 +6,20 @@ import { authRouter } from "./routes/auth.js";
 import { areasRouter } from "./routes/areas.js";
 import { resourcesRouter } from "./routes/resources.js";
 import { issuesRouter } from "./routes/issues.js";
+import { lineWebhookRouter } from "./routes/lineWebhook.js";
 
 const app = express();
 const PORT = Number(process.env.PORT || 4001);
 
 app.use(cors());
-app.use(express.json({ limit: "6mb" }));
+app.use(
+  express.json({
+    limit: "6mb",
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  }),
+);
 
 app.get("/api/health", async (_req, res) => {
   try {
@@ -26,6 +34,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/areas", areasRouter);
 app.use("/api/resources", resourcesRouter);
 app.use("/api/issues", issuesRouter);
+app.use("/api/webhooks/line", lineWebhookRouter);
 
 async function start() {
   await waitForDb();

@@ -934,12 +934,19 @@ export function IssuesPage() {
 
                       {/* Location + Title */}
                       <td className="max-w-[280px] px-3.5 py-3 align-top">
-                        <div className="font-semibold text-slate-900 leading-snug">
-                          {iss.village_name
-                            ? `${iss.village_name} · ${iss.subdistrict_name}`
-                            : iss.subdistrict_name}{" "}
-                          <span className="font-medium text-slate-600">
-                            อ.{iss.district_name}
+                        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 leading-snug">
+                          {iss.source_channel === "line" && (
+                            <span className="inline-flex items-center rounded bg-[#06C755] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wide text-white">
+                              LINE
+                            </span>
+                          )}
+                          <span>
+                            {iss.village_name
+                              ? `${iss.village_name} · ${iss.subdistrict_name}`
+                              : iss.subdistrict_name}{" "}
+                            <span className="font-medium text-slate-600">
+                              อ.{iss.district_name}
+                            </span>
                           </span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">

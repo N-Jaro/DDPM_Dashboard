@@ -1,0 +1,769 @@
+import crypto from "crypto";
+import { Router, type Request } from "express";
+import { pool } from "../db/pool.js";
+
+export const lineWebhookRouter = Router();
+
+interface LineSession {
+  step: "await_location" | "await_days" | "await_impact";
+  districtCode?: string;
+  districtName?: string;
+  subdistrictCode?: string;
+  subdistrictName?: string;
+  villageName?: string;
+  lat?: number;
+  lng?: number;
+  waterDays?: number;
+  updatedAt: number;
+}
+
+interface RecentIssueRef {
+  issueId: number;
+  createdAt: number;
+}
+
+const sessions = new Map<string, LineSession>();
+const recentIssuesByUser = new Map<string, RecentIssueRef>();
+
+function getLineConfig() {
+  return {
+    channelSecret: (process.env.LINE_CHANNEL_SECRET || "").trim(),
+    channelAccessToken: (process.env.LINE_CHANNEL_ACCESS_TOKEN || "").trim(),
+    publicUrl: (
+      process.env.PUBLIC_WEB_URL ||
+      "https://iii-position-swaziland-during.trycloudflare.com"
+    ).replace(/\/$/, ""),
+  };
+}
+
+function verifySignature(
+  rawBody: Buffer | undefined,
+  signature: string | undefined,
+  secret: string,
+): boolean {
+  if (!secret) return true; // allow local test if secret unset
+  if (!rawBody || !signature) return false;
+  const hash = crypto
+    .createHmac("sha256", secret)
+    .update(rawBody)
+    .digest("base64");
+  const a = Buffer.from(hash);
+  const b = Buffer.from(signature);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+async function replyLine(replyToken: string, messages: unknown[]) {
+  const { channelAccessToken } = getLineConfig();
+  if (!channelAccessToken || !replyToken) return;
+  const res = await fetch("https://api.line.me/v2/bot/message/reply", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${channelAccessToken}`,
+    },
+    body: JSON.stringify({ replyToken, messages }),
+  });
+  if (!res.ok) {
+    const txt = await res.text().catch(() => "");
+    console.error("[line] reply failed:", res.status, txt);
+  }
+}
+
+async function getLineDisplayName(userId: string): Promise<string> {
+  const { channelAccessToken } = getLineConfig();
+  if (!channelAccessToken || !userId) return "ผู้แจ้งผ่าน LINE";
+  try {
+    const res = await fetch(
+      `https://api.line.me/v2/bot/profile/${encodeURIComponent(userId)}`,
+      { headers: { Authorization: `Bearer ${channelAccessToken}` } },
+    );
+    if (!res.ok) return "ผู้แจ้งผ่าน LINE";
+    const data = (await res.json()) as { displayName?: string };
+    return data.displayName ? `${data.displayName} (LINE)` : "ผู้แจ้งผ่าน LINE";
+  } catch {
+    return "ผู้แจ้งผ่าน LINE";
+  }
+}
+
+async function fetchLineImageDataUrl(messageId: string): Promise<string | null> {
+  const { channelAccessToken } = getLineConfig();
+  if (!channelAccessToken) return null;
+  try {
+    const res = await fetch(
+      `https://api-data.line.me/v2/bot/message/${encodeURIComponent(messageId)}/content`,
+      { headers: { Authorization: `Bearer ${channelAccessToken}` } },
+    );
+    if (!res.ok) return null;
+    const contentType = res.headers.get("content-type") || "image/jpeg";
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > 3_500_000) return null;
+    return `data:${contentType};base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+async function matchSubdistrictFromText(text: string) {
+  const { rows: subs } = await pool.query(`
+    SELECT s.code, s.name_th, s.center_lat, s.center_lng,
+           d.code AS district_code, d.name_th AS district_name
+    FROM subdistricts s
+    JOIN districts d ON d.code = s.district_code
+  `);
+
+  // Try matching subdistrict name first (longest match wins)
+  const clean = text.replace(/\s+/g, " ");
+  let bestSub: (typeof subs)[number] | null = null;
+  for (const s of subs) {
+    const bareSub = s.name_th.replace(/^ต\./, "");
+    if (bareSub.length >= 2 && clean.includes(bareSub)) {
+      if (!bestSub || bareSub.length > bestSub.name_th.length) {
+        // Prefer match whose district also appears in text
+        if (clean.includes(s.district_name) || !bestSub) {
+          bestSub = s;
+        }
+      }
+    }
+  }
+  if (bestSub) return bestSub;
+
+  // Fallback: match district name
+  for (const s of subs) {
+    if (s.district_name.length >= 2 && clean.includes(s.district_name)) {
+      return s;
+    }
+  }
+  return null;
+}
+
+async function matchNearestSubdistrict(lat: number, lng: number) {
+  const { rows } = await pool.query(
+    `SELECT s.code, s.name_th, s.center_lat, s.center_lng,
+            d.code AS district_code, d.name_th AS district_name
+     FROM subdistricts s
+     JOIN districts d ON d.code = s.district_code
+     ORDER BY ((s.center_lat - $1)*(s.center_lat - $1) + (s.center_lng - $2)*(s.center_lng - $2)) ASC
+     LIMIT 1`,
+    [lat, lng],
+  );
+  return rows[0] || null;
+}
+
+function extractNumbers(text: string) {
+  const daysMatch = text.match(/(?:เหลือ|อีก|น้ำ)\s*(\d{1,3})\s*วัน|(\d{1,3})\s*วัน/);
+  const hhMatch = text.match(/(\d{1,5})\s*(?:ครัวเรือน|คร\.|หลังคา)/);
+  const pplMatch = text.match(/(\d{1,6})\s*(?:คน|ราย)/);
+  const fragileMatch = text.match(/เปราะบาง\s*(\d{1,4})|(\d{1,4})\s*เปราะบาง/);
+  const phoneMatch = text.match(/0\d{1,2}[-\s]?\d{3}[-\s]?\d{3,4}/);
+  const villageMatch = text.match(/(?:บ้าน|บ\.)\S+(?:\s*(?:หมู่|ม\.?)\s*\d+)?/);
+
+  return {
+    days: daysMatch ? Number(daysMatch[1] || daysMatch[2]) : null,
+    households: hhMatch ? Number(hhMatch[1]) : null,
+    people: pplMatch ? Number(pplMatch[1]) : null,
+    fragile: fragileMatch ? Number(fragileMatch[1] || fragileMatch[2]) : null,
+    phone: phoneMatch ? phoneMatch[0].replace(/\s+/g, "") : "",
+    village: villageMatch ? villageMatch[0].trim() : "",
+  };
+}
+
+function buildQuickMenu() {
+  return {
+    items: [
+      {
+        type: "action",
+        action: {
+          type: "message",
+          label: "🚨 แจ้งปัญหาภัยแล้ง",
+          text: "แจ้งปัญหาภัยแล้ง",
+        },
+      },
+      {
+        type: "action",
+        action: {
+          type: "message",
+          label: "📊 สรุปสถานการณ์วันนี้",
+          text: "สรุปสถานการณ์วันนี้",
+        },
+      },
+      {
+        type: "action",
+        action: {
+          type: "message",
+          label: "🗺️ เปิดแผนที่ระบบ",
+          text: "เปิดแผนที่",
+        },
+      },
+    ],
+  };
+}
+
+async function buildDailySummaryFlex() {
+  const { publicUrl } = getLineConfig();
+  const [{ rows: iRows }, { rows: rRows }] = await Promise.all([
+    pool.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status = 'verified')::int AS verified_active,
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status = 'pending')::int AS pending_verify,
+        COUNT(*) FILTER (WHERE status != 'resolved' AND verification_status = 'verified' AND water_days_remaining < 7)::int AS verified_critical,
+        COALESCE(SUM(affected_people) FILTER (WHERE status != 'resolved' AND verification_status = 'verified'), 0)::int AS verified_people,
+        COALESCE(SUM(fragile_population) FILTER (WHERE status != 'resolved' AND verification_status = 'verified'), 0)::int AS verified_fragile
+      FROM drought_issues
+    `),
+    pool.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE category != 'water_source' AND status = 'available')::int AS avail,
+        COUNT(*) FILTER (WHERE category != 'water_source')::int AS total
+      FROM resources
+    `),
+  ]);
+
+  const s = iRows[0];
+  const r = rRows[0];
+
+  return {
+    type: "flex",
+    altText: "สรุปสถานการณ์ภัยแล้ง ปภ.ขอนแก่น",
+    contents: {
+      type: "bubble",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#0F2942",
+        contents: [
+          {
+            type: "text",
+            text: "ปภ. จังหวัดขอนแก่น",
+            color: "#FCD34D",
+            size: "xs",
+            weight: "bold",
+          },
+          {
+            type: "text",
+            text: "สรุปสถานการณ์ภัยแล้งวันนี้",
+            color: "#FFFFFF",
+            size: "lg",
+            weight: "bold",
+            margin: "xs",
+          },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        contents: [
+          {
+            type: "text",
+            text: `✅ ยืนยันเหตุแล้ว: ${s.verified_active} จุด (วิกฤต <7 วัน: ${s.verified_critical})`,
+            size: "sm",
+            weight: "bold",
+            color: "#0F172A",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `⏳ รอโทรตรวจสอบเพิ่มเติม: ${s.pending_verify} จุด`,
+            size: "sm",
+            color: "#B45309",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `👥 ผู้ได้รับผลกระทบ (ยืนยันแล้ว): ${Number(s.verified_people).toLocaleString()} คน (เปราะบาง ${s.verified_fragile} คน)`,
+            size: "sm",
+            color: "#334155",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `🚒 เครื่องจักร/รถน้ำพร้อมใช้: ${r.avail} / ${r.total} รายการ`,
+            size: "sm",
+            color: "#047857",
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        spacing: "sm",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: "#0F2942",
+            action: {
+              type: "uri",
+              label: "เปิดแผนที่และสั่งการ",
+              uri: `${publicUrl}/`,
+            },
+          },
+          {
+            type: "button",
+            style: "secondary",
+            action: {
+              type: "message",
+              label: "แจ้งปัญหาภัยแล้งใหม่",
+              text: "แจ้งปัญหาภัยแล้ง",
+            },
+          },
+        ],
+      },
+    },
+  };
+}
+
+async function createIssueFromLine(params: {
+  userId: string;
+  districtCode: string;
+  districtName: string;
+  subdistrictCode: string;
+  subdistrictName: string;
+  villageName: string;
+  lat: number;
+  lng: number;
+  waterDays: number;
+  households: number;
+  people: number;
+  fragile: number;
+  phone: string;
+  rawText: string;
+}) {
+  const reporterName = await getLineDisplayName(params.userId);
+  const severity =
+    params.waterDays < 7
+      ? "critical"
+      : params.waterDays <= 15
+        ? "urgent"
+        : "watch";
+  const title = `แจ้งภัยแล้งทาง LINE — ${params.villageName || params.subdistrictName}`;
+
+  const { rows } = await pool.query(
+    `INSERT INTO drought_issues (
+      title, description, district_code, subdistrict_code, village_name,
+      water_days_remaining, affected_households, affected_people, fragile_population,
+      severity, status, verification_status, source_channel,
+      latitude, longitude, reporter_name, reporter_phone
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open','pending','line',$11,$12,$13,$14)
+    RETURNING id`,
+    [
+      title,
+      params.rawText,
+      params.districtCode,
+      params.subdistrictCode,
+      params.villageName,
+      params.waterDays,
+      params.households,
+      params.people,
+      params.fragile,
+      severity,
+      params.lat,
+      params.lng,
+      reporterName,
+      params.phone,
+    ],
+  );
+
+  const issueId = rows[0].id as number;
+  await pool.query(
+    `INSERT INTO issue_updates (issue_id, status, note)
+     VALUES ($1, 'open', $2)`,
+    [
+      issueId,
+      `รับแจ้งเหตุผ่าน LINE OA (${reporterName}): น้ำเหลือ ${params.waterDays} วัน, ${params.households} ครัวเรือน, ${params.people} คน, เปราะบาง ${params.fragile}`,
+    ],
+  );
+
+  recentIssuesByUser.set(params.userId, { issueId, createdAt: Date.now() });
+  const { publicUrl } = getLineConfig();
+
+  return {
+    type: "flex",
+    altText: `รับแจ้งเหตุภัยแล้ง #${issueId} เรียบร้อยแล้ว`,
+    contents: {
+      type: "bubble",
+      header: {
+        type: "box",
+        layout: "vertical",
+        backgroundColor: "#059669",
+        contents: [
+          {
+            type: "text",
+            text: `รับแจ้งเหตุเรียบร้อย (#${issueId})`,
+            color: "#FFFFFF",
+            weight: "bold",
+            size: "md",
+          },
+          {
+            type: "text",
+            text: "สถานะ: รอเจ้าหน้าที่ ปภ. โทรตรวจสอบยืนยัน",
+            color: "#D1FAE5",
+            size: "xs",
+            margin: "xs",
+          },
+        ],
+      },
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "xs",
+        contents: [
+          {
+            type: "text",
+            text: `📍 ${params.villageName ? `${params.villageName} · ` : ""}${params.subdistrictName} อ.${params.districtName}`,
+            weight: "bold",
+            size: "sm",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: `💧 น้ำคงเหลือ: ${params.waterDays} วัน`,
+            size: "sm",
+            color: params.waterDays < 7 ? "#DC2626" : "#D97706",
+            weight: "bold",
+          },
+          {
+            type: "text",
+            text: `👥 ${params.households} ครัวเรือน · ${params.people} คน · เปราะบาง ${params.fragile} คน`,
+            size: "xs",
+            color: "#475569",
+            wrap: true,
+          },
+          {
+            type: "text",
+            text: "📸 สามารถส่งรูปถ่ายหน้างานต่อในแชทนี้ได้ทันที ระบบจะแนบเข้าเรื่องนี้ให้อัตโนมัติ",
+            size: "xs",
+            color: "#0F2942",
+            margin: "md",
+            wrap: true,
+          },
+        ],
+      },
+      footer: {
+        type: "box",
+        layout: "vertical",
+        contents: [
+          {
+            type: "button",
+            style: "primary",
+            color: "#0F2942",
+            action: {
+              type: "uri",
+              label: "ดูจุดแจ้งเหตุบนแผนที่",
+              uri: `${publicUrl}/issues?tab=pending_verify`,
+            },
+          },
+        ],
+      },
+    },
+  };
+}
+
+lineWebhookRouter.post("/", async (req: Request & { rawBody?: Buffer }, res) => {
+  const { channelSecret, publicUrl } = getLineConfig();
+  const signature = req.headers["x-line-signature"] as string | undefined;
+
+  if (!verifySignature(req.rawBody, signature, channelSecret)) {
+    res.status(401).json({ error: "Invalid LINE signature" });
+    return;
+  }
+
+  // Acknowledge immediately to satisfy LINE's fast-response requirement
+  res.status(200).json({ ok: true });
+
+  const events = Array.isArray(req.body?.events) ? req.body.events : [];
+  for (const ev of events) {
+    try {
+      const replyToken = ev.replyToken as string | undefined;
+      const userId = (ev.source?.userId as string | undefined) || "";
+      if (!replyToken) continue;
+
+      if (ev.type === "follow") {
+        await replyLine(replyToken, [
+          {
+            type: "text",
+            text: "ยินดีต้อนรับสู่ระบบแจ้งเหตุภัยแล้ง ปภ. จังหวัดขอนแก่น 💧\nเลือกเมนูด้านล่างเพื่อแจ้งปัญหาภัยแล้งหรือดูสถานการณ์วันนี้ได้เลยครับ",
+            quickReply: buildQuickMenu(),
+          },
+        ]);
+        continue;
+      }
+
+      if (ev.type !== "message") continue;
+
+      const msg = ev.message;
+
+      // 1. Photo attachment to recent LINE report
+      if (msg.type === "image") {
+        const recent = recentIssuesByUser.get(userId);
+        if (recent && Date.now() - recent.createdAt < 10 * 60_000) {
+          const dataUrl = await fetchLineImageDataUrl(msg.id);
+          if (dataUrl) {
+            await pool.query(
+              "UPDATE drought_issues SET photo_data = $1, updated_at = NOW() WHERE id = $2",
+              [dataUrl, recent.issueId],
+            );
+            await replyLine(replyToken, [
+              {
+                type: "text",
+                text: `📸 แนบภาพถ่ายเข้าเรื่องแจ้งเหตุ #${recent.issueId} เรียบร้อยแล้วครับ`,
+                quickReply: buildQuickMenu(),
+              },
+            ]);
+            continue;
+          }
+        }
+        await replyLine(replyToken, [
+          {
+            type: "text",
+            text: "ได้รับภาพถ่ายแล้วครับ หากต้องการแจ้งเหตุภัยแล้ง กดปุ่ม \"แจ้งปัญหาภัยแล้ง\" ด้านล่างก่อนแล้วค่อยส่งรูปแนบได้เลยครับ",
+            quickReply: buildQuickMenu(),
+          },
+        ]);
+        continue;
+      }
+
+      // 2. GPS Location message
+      if (msg.type === "location") {
+        const lat = Number(msg.latitude);
+        const lng = Number(msg.longitude);
+        const nearest = await matchNearestSubdistrict(lat, lng);
+        if (!nearest) {
+          await replyLine(replyToken, [
+            {
+              type: "text",
+              text: "ไม่พบพิกัดในเขตจังหวัดขอนแก่น กรุณาพิมพ์ชื่อหมู่บ้าน ตำบล อำเภอครับ",
+            },
+          ]);
+          continue;
+        }
+        sessions.set(userId, {
+          step: "await_days",
+          districtCode: nearest.district_code,
+          districtName: nearest.district_name,
+          subdistrictCode: nearest.code,
+          subdistrictName: nearest.name_th,
+          villageName: msg.title || msg.address?.slice(0, 40) || "",
+          lat,
+          lng,
+          updatedAt: Date.now(),
+        });
+        await replyLine(replyToken, [
+          {
+            type: "text",
+            text: `📍 รับพิกัดแล้ว: ${nearest.name_th} อ.${nearest.district_name}\n\n💧 ขั้นตอน 2/3: น้ำคงเหลือใช้ได้อีกกี่วันครับ?`,
+            quickReply: {
+              items: [2, 5, 7, 14].map((d) => ({
+                type: "action",
+                action: { type: "message", label: `${d} วัน`, text: `${d} วัน` },
+              })),
+            },
+          },
+        ]);
+        continue;
+      }
+
+      if (msg.type !== "text") continue;
+      const text = String(msg.text || "").trim();
+
+      // Cancel active session
+      if (text === "ยกเลิก") {
+        sessions.delete(userId);
+        await replyLine(replyToken, [
+          {
+            type: "text",
+            text: "ยกเลิกรายการแล้วครับ เลือกเมนูด้านล่างได้ตลอดเวลา",
+            quickReply: buildQuickMenu(),
+          },
+        ]);
+        continue;
+      }
+
+      // Summary request
+      if (text.includes("สรุปสถานการณ์") || text === "สรุป") {
+        const flex = await buildDailySummaryFlex();
+        await replyLine(replyToken, [flex]);
+        continue;
+      }
+
+      // Open map request
+      if (text.includes("เปิดแผนที่")) {
+        await replyLine(replyToken, [
+          {
+            type: "text",
+            text: `🗺️ เปิดแผนที่สถานการณ์ภัยแล้ง ปภ.ขอนแก่น:\n${publicUrl}/\n\n📱 โหมดเจ้าหน้าที่มือถือ:\n${publicUrl}/mobile`,
+            quickReply: buildQuickMenu(),
+          },
+        ]);
+        continue;
+      }
+
+      // Smart 1-message drought report (e.g. "แจ้งแล้ง บ้านโนนชาด ต.ดงเค็ง เหลือ 5 วัน 80 ครัวเรือน 230 คน เปราะบาง 10")
+      if (
+        (text.startsWith("แจ้งแล้ง") || text.startsWith("แจ้งเหตุ")) &&
+        text.length > 14
+      ) {
+        const matched = await matchSubdistrictFromText(text);
+        const nums = extractNumbers(text);
+        if (matched && nums.days !== null) {
+          const flex = await createIssueFromLine({
+            userId,
+            districtCode: matched.district_code,
+            districtName: matched.district_name,
+            subdistrictCode: matched.code,
+            subdistrictName: matched.name_th,
+            villageName: nums.village,
+            lat: matched.center_lat,
+            lng: matched.center_lng,
+            waterDays: nums.days,
+            households: nums.households ?? 0,
+            people: nums.people ?? 0,
+            fragile: nums.fragile ?? 0,
+            phone: nums.phone,
+            rawText: text,
+          });
+          await replyLine(replyToken, [flex]);
+          continue;
+        }
+      }
+
+      // Start guided 3-step report
+      if (
+        text === "แจ้งปัญหาภัยแล้ง" ||
+        text === "แจ้งแล้ง" ||
+        text === "แจ้งเหตุ"
+      ) {
+        sessions.set(userId, { step: "await_location", updatedAt: Date.now() });
+        await replyLine(replyToken, [
+          {
+            type: "text",
+            text: "📍 ขั้นตอน 1/3: พิมพ์ชื่อหมู่บ้าน ตำบล อำเภอ\n(เช่น บ้านหนองแวง ต.ป่าปอ อ.บ้านไผ่)\n\nหรือกดปุ่ม + ส่งตำแหน่ง GPS ได้เลยครับ",
+            quickReply: {
+              items: [
+                {
+                  type: "action",
+                  action: { type: "location", label: "📍 ส่งตำแหน่ง GPS" },
+                },
+                {
+                  type: "action",
+                  action: { type: "message", label: "ยกเลิก", text: "ยกเลิก" },
+                },
+              ],
+            },
+          },
+        ]);
+        continue;
+      }
+
+      // Handle guided session steps
+      const session = sessions.get(userId);
+      if (session && Date.now() - session.updatedAt < 15 * 60_000) {
+        if (session.step === "await_location") {
+          const matched = await matchSubdistrictFromText(text);
+          if (!matched) {
+            await replyLine(replyToken, [
+              {
+                type: "text",
+                text: "ยังไม่พบชื่อตำบล/อำเภอใน จ.ขอนแก่น กรุณาระบุชื่อตำบลหรืออำเภอ (เช่น ต.ดงเค็ง อ.หนองสองห้อง) หรือกดส่งตำแหน่ง GPS ครับ",
+                quickReply: {
+                  items: [
+                    {
+                      type: "action",
+                      action: { type: "location", label: "📍 ส่งตำแหน่ง GPS" },
+                    },
+                    {
+                      type: "action",
+                      action: { type: "message", label: "ยกเลิก", text: "ยกเลิก" },
+                    },
+                  ],
+                },
+              },
+            ]);
+            continue;
+          }
+          const nums = extractNumbers(text);
+          session.districtCode = matched.district_code;
+          session.districtName = matched.district_name;
+          session.subdistrictCode = matched.code;
+          session.subdistrictName = matched.name_th;
+          session.villageName = nums.village || text.slice(0, 40);
+          session.lat = matched.center_lat;
+          session.lng = matched.center_lng;
+          session.step = "await_days";
+          session.updatedAt = Date.now();
+          await replyLine(replyToken, [
+            {
+              type: "text",
+              text: `✅ พื้นที่: ${session.villageName} · ${matched.name_th} อ.${matched.district_name}\n\n💧 ขั้นตอน 2/3: น้ำคงเหลือใช้ได้อีกกี่วันครับ?`,
+              quickReply: {
+                items: [2, 5, 7, 14].map((d) => ({
+                  type: "action",
+                  action: { type: "message", label: `${d} วัน`, text: `${d} วัน` },
+                })),
+              },
+            },
+          ]);
+          continue;
+        }
+
+        if (session.step === "await_days") {
+          const n = parseInt(text.replace(/\D/g, ""), 10);
+          if (Number.isNaN(n)) {
+            await replyLine(replyToken, [
+              {
+                type: "text",
+                text: "กรุณาพิมพ์จำนวนวันเป็นตัวเลข เช่น 5 หรือกดปุ่มด้านล่างครับ",
+              },
+            ]);
+            continue;
+          }
+          session.waterDays = Math.max(0, Math.min(365, n));
+          session.step = "await_impact";
+          session.updatedAt = Date.now();
+          await replyLine(replyToken, [
+            {
+              type: "text",
+              text: `💧 น้ำเหลือ ${session.waterDays} วัน\n\n👥 ขั้นตอน 3/3: พิมพ์จำนวนครัวเรือน คน กลุ่มเปราะบาง และเบอร์โทรติดต่อ\n(ตัวอย่าง: 80 ครัวเรือน 230 คน เปราะบาง 10 โทร 0891234567)`,
+            },
+          ]);
+          continue;
+        }
+
+        if (session.step === "await_impact") {
+          const nums = extractNumbers(text);
+          sessions.delete(userId);
+          const flex = await createIssueFromLine({
+            userId,
+            districtCode: session.districtCode!,
+            districtName: session.districtName!,
+            subdistrictCode: session.subdistrictCode!,
+            subdistrictName: session.subdistrictName!,
+            villageName: session.villageName || "",
+            lat: session.lat ?? 16.4419,
+            lng: session.lng ?? 102.836,
+            waterDays: session.waterDays ?? 5,
+            households: nums.households ?? 0,
+            people: nums.people ?? 0,
+            fragile: nums.fragile ?? 0,
+            phone: nums.phone,
+            rawText: text,
+          });
+          await replyLine(replyToken, [flex]);
+          continue;
+        }
+      }
+
+      // Default help menu
+      await replyLine(replyToken, [
+        {
+          type: "text",
+          text: "ศูนย์บริหารจัดการภัยแล้ง ปภ.ขอนแก่น 💧\nเลือกเมนูด้านล่างเพื่อแจ้งเหตุหรือดูสรุปสถานการณ์ได้เลยครับ",
+          quickReply: buildQuickMenu(),
+        },
+      ]);
+    } catch (err) {
+      console.error("[line] event handling error:", err);
+    }
+  }
+});

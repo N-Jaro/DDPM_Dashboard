@@ -33,6 +33,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-ddpm}:${POSTGRES_PASSWORD:-ddpm_kk_2026_secret}@ddpm_v2_db:5432/${POSTGRES_DB:-ddpm_drought}
       JWT_SECRET: ${JWT_SECRET:-ddpm-khonkaen-v2-prod-secret-change-me}
       DATA_DIR: /app/data
+      LINE_CHANNEL_SECRET: ${LINE_CHANNEL_SECRET:-}
+      LINE_CHANNEL_ACCESS_TOKEN: ${LINE_CHANNEL_ACCESS_TOKEN:-}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-http://10.198.110.47:8080}
     networks:
       - ddpm_v2_net
     healthcheck:
