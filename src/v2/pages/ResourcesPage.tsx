@@ -664,12 +664,23 @@ export function ResourcesPage() {
                     )}
                   </div>
 
-                  {selectedResource.category === "water_source" && (
+                  {selectedResource.category === "water_source" ? (
                     <WaterLevelBox
                       resource={selectedResource}
                       onUpdated={load}
                       compact
                     />
+                  ) : selectedResource.photo_data ? (
+                    <img
+                      src={selectedResource.photo_data}
+                      alt={selectedResource.name}
+                      className="h-36 w-full rounded-xl border border-slate-200 object-cover"
+                    />
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-400">
+                      <span>📷</span>
+                      <span>ยังไม่มีภาพถ่ายทรัพยากร</span>
+                    </div>
                   )}
 
                   <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs">
@@ -1497,11 +1508,22 @@ export function ResourcesPage() {
             </div>
 
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-              {detailModalResource.category === "water_source" && (
+              {detailModalResource.category === "water_source" ? (
                 <WaterLevelBox
                   resource={detailModalResource}
                   onUpdated={load}
                 />
+              ) : detailModalResource.photo_data ? (
+                <img
+                  src={detailModalResource.photo_data}
+                  alt={detailModalResource.name}
+                  className="max-h-52 w-full rounded-xl border border-slate-200 object-cover"
+                />
+              ) : (
+                <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-400">
+                  <span>📷</span>
+                  <span>ยังไม่มีภาพถ่ายทรัพยากร</span>
+                </div>
               )}
 
               <div className="space-y-1.5 rounded-xl bg-slate-50 p-3.5 text-xs">

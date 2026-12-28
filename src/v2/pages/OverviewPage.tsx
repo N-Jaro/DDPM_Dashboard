@@ -515,12 +515,17 @@ export function OverviewPage() {
                       </div>
                     )}
 
-                    {selectedIssue.photo_data && (
+                    {selectedIssue.photo_data ? (
                       <img
                         src={selectedIssue.photo_data}
                         alt="ภาพถ่ายพื้นที่ภัยแล้ง"
                         className="h-36 w-full rounded-xl object-cover border border-slate-200"
                       />
+                    ) : (
+                      <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-400">
+                        <span>📷</span>
+                        <span>ยังไม่มีภาพถ่ายหน้างาน</span>
+                      </div>
                     )}
 
                     <div className="grid grid-cols-2 gap-2.5">
@@ -870,7 +875,7 @@ export function OverviewPage() {
                       </h3>
                     </div>
 
-                    {selectedResource.category === "water_source" && (
+                    {selectedResource.category === "water_source" ? (
                       <WaterLevelBox
                         resource={selectedResource}
                         onUpdated={() => {
@@ -879,6 +884,17 @@ export function OverviewPage() {
                         }}
                         compact
                       />
+                    ) : selectedResource.photo_data ? (
+                      <img
+                        src={selectedResource.photo_data}
+                        alt={selectedResource.name}
+                        className="h-36 w-full rounded-xl border border-slate-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-400">
+                        <span>📷</span>
+                        <span>ยังไม่มีภาพถ่ายทรัพยากร</span>
+                      </div>
                     )}
 
                     <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">

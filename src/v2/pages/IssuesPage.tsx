@@ -684,12 +684,17 @@ export function IssuesPage() {
                       </div>
                     )}
 
-                  {selectedMapIssue.photo_data && (
+                  {selectedMapIssue.photo_data ? (
                     <img
                       src={selectedMapIssue.photo_data}
                       alt="ภาพถ่ายหน้างาน"
                       className="h-36 w-full rounded-xl border border-slate-200 object-cover"
                     />
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-400">
+                      <span>📷</span>
+                      <span>ยังไม่มีภาพถ่ายหน้างาน</span>
+                    </div>
                   )}
 
                   <div className="grid grid-cols-3 gap-2 text-center">
@@ -1670,12 +1675,17 @@ export function IssuesPage() {
                   </div>
                 )}
 
-              {detailIssue.photo_data && (
+              {detailIssue.photo_data ? (
                 <img
                   src={detailIssue.photo_data}
                   alt="ภาพถ่ายหน้างาน"
                   className="max-h-56 w-full rounded-xl border border-slate-200 object-cover"
                 />
+              ) : (
+                <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-400">
+                  <span>📷</span>
+                  <span>ยังไม่มีภาพถ่ายหน้างาน</span>
+                </div>
               )}
 
               <div className="grid grid-cols-3 gap-2.5 text-center">
