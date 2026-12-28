@@ -70,6 +70,9 @@ export function ResourcesPage() {
   const [newCategory, setNewCategory] = useState<ResourceCategory>("pump");
   const [newKind, setNewKind] = useState("เครื่องสูบน้ำ");
   const [newSpec, setNewSpec] = useState("");
+  const [newContactName, setNewContactName] = useState("");
+  const [newContactPhone, setNewContactPhone] = useState("");
+  const [newContactLineId, setNewContactLineId] = useState("");
   const [newCapacityM3, setNewCapacityM3] = useState("");
   const [newPercent, setNewPercent] = useState("60");
   const [newLat, setNewLat] = useState<number | undefined>(undefined);
@@ -253,6 +256,9 @@ export function ResourcesPage() {
         spec: newSpec.trim(),
         owner_level: ownerLevel,
         owner_name: user?.organization || "สำนักงาน ปภ. จังหวัดขอนแก่น",
+        owner_contact_name: newContactName.trim() || undefined,
+        owner_contact_phone: newContactPhone.trim() || undefined,
+        owner_contact_line_id: newContactLineId.trim().replace(/^@/, "") || undefined,
         owner_district_code: user?.districtCode,
         owner_subdistrict_code: user?.subdistrictCode,
         latitude: newLat,
@@ -268,6 +274,9 @@ export function ResourcesPage() {
       });
       setNewName("");
       setNewSpec("");
+      setNewContactName("");
+      setNewContactPhone("");
+      setNewContactLineId("");
       setNewCapacityM3("");
       setNewPercent("60");
       setNewLat(undefined);
@@ -689,6 +698,69 @@ export function ResourcesPage() {
                     </div>
                   </div>
 
+                  {(selectedResource.borrowed_issue_id ||
+                    selectedResource.is_borrowed) && (
+                    <div
+                      className={`space-y-1.5 rounded-xl border p-3 text-xs ${
+                        selectedResource.is_borrowed
+                          ? "border-amber-200/90 bg-amber-50/70 text-amber-950"
+                          : "border-sky-200/90 bg-sky-50/70 text-sky-950"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold">
+                          <IconMapPin
+                            size={13}
+                            className={
+                              selectedResource.is_borrowed
+                                ? "text-amber-700"
+                                : "text-sky-700"
+                            }
+                          />
+                          <span>
+                            {selectedResource.is_borrowed
+                              ? "ถูกยืมไปช่วยจุดแจ้งเหตุ"
+                              : "กำลังปฏิบัติงานที่จุดแจ้งเหตุ"}
+                          </span>
+                        </span>
+                        {selectedResource.is_overdue && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            <IconClock size={10} />
+                            เกินกำหนดคืน
+                          </span>
+                        )}
+                      </div>
+                      {selectedResource.borrowed_issue_title && (
+                        <div className="font-semibold text-slate-900">
+                          {selectedResource.borrowed_issue_title}
+                        </div>
+                      )}
+                      {selectedResource.is_borrowed &&
+                        selectedResource.borrowed_by_org && (
+                          <div className="text-[11px] text-amber-900">
+                            หน่วยงานผู้ยืม:{" "}
+                            <span className="font-medium">
+                              {selectedResource.borrowed_by_org}
+                            </span>
+                          </div>
+                        )}
+                      {selectedResource.expected_return_at && (
+                        <div className="text-[11px] text-slate-600">
+                          กำหนดคืน:{" "}
+                          <span className="font-medium text-slate-800">
+                            {new Date(
+                              selectedResource.expected_return_at,
+                            ).toLocaleDateString("th-TH", {
+                              day: "numeric",
+                              month: "short",
+                              year: "2-digit",
+                            })}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {selectedResource.can_manage &&
                     selectedResource.category !== "water_source" && (
                       <div className="space-y-2">
@@ -844,6 +916,14 @@ export function ResourcesPage() {
                               </span>
                             )}
                           </div>
+                          {r.borrowed_issue_title && (
+                            <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-800 truncate">
+                              <IconMapPin size={11} className="shrink-0" />
+                              <span className="truncate">
+                                ช่วยจุด: {r.borrowed_issue_title}
+                              </span>
+                            </div>
+                          )}
                         </button>
                       );
                     },
@@ -934,25 +1014,39 @@ export function ResourcesPage() {
                           </div>
                         </td>
 
-                        <td className="max-w-[240px] px-4 py-3 align-top">
+                        <td className="max-w-[260px] px-4 py-3 align-top">
                           <div className="font-medium text-slate-800">
                             {r.current_location_label}
                           </div>
-                          {r.is_borrowed && (
-                            <div className="mt-0.5 text-[11px] font-medium text-amber-800">
-                              ยืมโดย: {r.borrowed_by_org}
-                              {r.borrowed_issue_title
-                                ? ` (${r.borrowed_issue_title})`
-                                : ""}
+                          {(r.borrowed_issue_title || r.is_borrowed) && (
+                            <div
+                              className={`mt-1.5 rounded-lg border px-2 py-1 text-[11px] ${
+                                r.is_borrowed
+                                  ? "border-amber-200 bg-amber-50/80 text-amber-950"
+                                  : "border-sky-200 bg-sky-50/80 text-sky-950"
+                              }`}
+                            >
+                              {r.borrowed_issue_title && (
+                                <div className="flex items-start gap-1 font-semibold">
+                                  <IconMapPin
+                                    size={11}
+                                    className="mt-0.5 shrink-0"
+                                  />
+                                  <span className="line-clamp-2">
+                                    {r.borrowed_issue_title}
+                                  </span>
+                                </div>
+                              )}
+                              {r.is_borrowed && r.borrowed_by_org && (
+                                <div className="mt-0.5 text-[10px] text-amber-900">
+                                  ยืมโดย: {r.borrowed_by_org}
+                                  {r.expected_return_at
+                                    ? ` · คืน ${new Date(r.expected_return_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}`
+                                    : ""}
+                                </div>
+                              )}
                             </div>
                           )}
-                          {!r.is_borrowed &&
-                            r.status === "in_use" &&
-                            r.borrowed_issue_title && (
-                              <div className="mt-0.5 text-[11px] font-medium text-sky-800">
-                                ปฏิบัติงาน: {r.borrowed_issue_title}
-                              </div>
-                            )}
                         </td>
 
                         <td className="whitespace-nowrap px-4 py-3 align-top">
@@ -964,14 +1058,35 @@ export function ResourcesPage() {
                         </td>
 
                         <td className="whitespace-nowrap px-4 py-3 align-top">
-                          {r.owner_contact_phone ? (
-                            <a
-                              href={`tel:${r.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-[#0F2942] hover:bg-[#0F2942] hover:text-white transition"
-                            >
-                              <IconPhone size={11} />
-                              <span>{r.owner_contact_phone}</span>
-                            </a>
+                          {r.owner_contact_phone || r.owner_contact_line_id ? (
+                            <div className="space-y-1">
+                              {r.owner_contact_name && (
+                                <div className="max-w-[160px] truncate text-[11px] font-medium text-slate-700">
+                                  {r.owner_contact_name}
+                                </div>
+                              )}
+                              <div className="flex flex-wrap items-center gap-1">
+                                {r.owner_contact_phone && (
+                                  <a
+                                    href={`tel:${r.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#0F2942] hover:bg-[#0F2942] hover:text-white transition"
+                                  >
+                                    <IconPhone size={11} />
+                                    <span>{r.owner_contact_phone}</span>
+                                  </a>
+                                )}
+                                {r.owner_contact_line_id && (
+                                  <a
+                                    href={`https://line.me/ti/p/~${encodeURIComponent(r.owner_contact_line_id.replace(/^@/, ""))}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center rounded-lg bg-[#06C755]/12 px-2 py-0.5 text-[10px] font-semibold text-[#048C3C] ring-1 ring-[#06C755]/25 hover:bg-[#06C755] hover:text-white transition"
+                                  >
+                                    LINE: {r.owner_contact_line_id}
+                                  </a>
+                                )}
+                              </div>
+                            </div>
                           ) : (
                             <span className="text-slate-400">—</span>
                           )}
@@ -1366,6 +1481,46 @@ export function ResourcesPage() {
                   onChange={(e) => setNewSpec(e.target.value)}
                   placeholder="เช่น ความจุ 6,000 ลิตร พร้อมสายส่ง 100 เมตร"
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    ผู้ดูแล / ผู้ติดต่อ (ไม่บังคับ)
+                  </label>
+                  <input
+                    type="text"
+                    value={newContactName}
+                    onChange={(e) => setNewContactName(e.target.value)}
+                    placeholder={user?.fullName || "เช่น นายสมชาย (คนขับรถ)"}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    เบอร์โทรผู้ดูแล (ไม่บังคับ)
+                  </label>
+                  <input
+                    type="tel"
+                    value={newContactPhone}
+                    onChange={(e) => setNewContactPhone(e.target.value)}
+                    placeholder={user?.phone || "เช่น 08x-xxx-xxxx"}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  LINE ID ผู้ดูแล (ไม่บังคับ)
+                </label>
+                <input
+                  type="text"
+                  value={newContactLineId}
+                  onChange={(e) => setNewContactLineId(e.target.value)}
+                  placeholder={user?.lineId || "เช่น somchai.kk"}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
 

@@ -894,18 +894,39 @@ export function MobileOfficerPage() {
                               </span>
                             </div>
 
-                            {r.is_borrowed && (
-                              <div className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
-                                ถูกยืมโดย: {r.borrowed_by_org}
+                            {(r.borrowed_issue_title || r.is_borrowed) && (
+                              <div
+                                className={`space-y-0.5 rounded-xl border px-2.5 py-2 text-[11px] ${
+                                  r.is_borrowed
+                                    ? "border-amber-200 bg-amber-50/80 text-amber-950"
+                                    : "border-sky-200 bg-sky-50/80 text-sky-950"
+                                }`}
+                              >
+                                {r.borrowed_issue_title && (
+                                  <div className="flex items-start gap-1 font-semibold text-slate-900">
+                                    <IconMapPin
+                                      size={12}
+                                      className={`mt-0.5 shrink-0 ${
+                                        r.is_borrowed
+                                          ? "text-amber-700"
+                                          : "text-sky-700"
+                                      }`}
+                                    />
+                                    <span>
+                                      กำลังช่วย: {r.borrowed_issue_title}
+                                    </span>
+                                  </div>
+                                )}
+                                {r.is_borrowed && r.borrowed_by_org && (
+                                  <div className="text-amber-900">
+                                    ถูกยืมโดย: {r.borrowed_by_org}
+                                    {r.expected_return_at
+                                      ? ` · คืน ${new Date(r.expected_return_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}`
+                                      : ""}
+                                  </div>
+                                )}
                               </div>
                             )}
-                            {!r.is_borrowed &&
-                              r.status === "in_use" &&
-                              r.borrowed_issue_title && (
-                                <div className="rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] font-medium text-sky-900">
-                                  กำลังปฏิบัติงาน: {r.borrowed_issue_title}
-                                </div>
-                              )}
 
                             {r.can_manage && (
                               <div className="space-y-2">

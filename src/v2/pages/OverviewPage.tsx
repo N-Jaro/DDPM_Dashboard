@@ -803,20 +803,91 @@ export function OverviewPage() {
                           {selectedResource.current_location_label}
                         </span>
                       </div>
-                      {selectedResource.is_borrowed && (
-                        <div className="pt-1 text-amber-800 font-medium">
-                          ถูกยืมใช้งานโดย: {selectedResource.borrowed_by_org}
-                        </div>
-                      )}
-                      {!selectedResource.is_borrowed &&
-                        selectedResource.status === "in_use" &&
-                        selectedResource.borrowed_issue_title && (
-                          <div className="pt-1 text-sky-800 font-medium">
-                            กำลังปฏิบัติงานในพื้นที่:{" "}
-                            {selectedResource.borrowed_issue_title}
-                          </div>
-                        )}
                     </div>
+
+                    {(selectedResource.borrowed_issue_id ||
+                      selectedResource.is_borrowed) && (() => {
+                      const linkedIssue = selectedResource.borrowed_issue_id
+                        ? issues.find(
+                            (i) => i.id === selectedResource.borrowed_issue_id,
+                          )
+                        : null;
+                      const boxTone = selectedResource.is_borrowed
+                        ? "border-amber-200/90 bg-amber-50/70 text-amber-950"
+                        : "border-sky-200/90 bg-sky-50/70 text-sky-950";
+                      const iconTone = selectedResource.is_borrowed
+                        ? "text-amber-700"
+                        : "text-sky-700";
+                      return (
+                        <div
+                          className={`space-y-1.5 rounded-xl border p-3 text-xs ${boxTone}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-semibold">
+                              <IconMapPin size={13} className={iconTone} />
+                              <span>
+                                {selectedResource.is_borrowed
+                                  ? "ถูกยืมไปช่วยจุดแจ้งเหตุ"
+                                  : "กำลังปฏิบัติงานที่จุดแจ้งเหตุ"}
+                              </span>
+                            </span>
+                            {linkedIssue && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedResource(null);
+                                  setSelectedHub(null);
+                                  setSelectedIssue(linkedIssue);
+                                }}
+                                className="shrink-0 font-semibold underline hover:opacity-80"
+                              >
+                                ดูจุดเหตุ →
+                              </button>
+                            )}
+                          </div>
+                          {selectedResource.borrowed_issue_title && (
+                            <div className="font-semibold text-slate-900">
+                              {selectedResource.borrowed_issue_title}
+                            </div>
+                          )}
+                          {linkedIssue && (
+                            <div className="text-[11px] text-slate-600">
+                              {linkedIssue.village_name
+                                ? `${linkedIssue.village_name} · `
+                                : ""}
+                              {linkedIssue.subdistrict_name} อ.
+                              {linkedIssue.district_name} · น้ำเหลือ{" "}
+                              <strong className="text-red-700">
+                                {linkedIssue.water_days_remaining} วัน
+                              </strong>
+                            </div>
+                          )}
+                          {selectedResource.is_borrowed &&
+                            selectedResource.borrowed_by_org && (
+                              <div className="text-[11px] text-amber-900">
+                                หน่วยงานผู้ยืม:{" "}
+                                <span className="font-medium">
+                                  {selectedResource.borrowed_by_org}
+                                </span>
+                              </div>
+                            )}
+                          {selectedResource.expected_return_at && (
+                            <div className="text-[11px] text-slate-600">
+                              กำหนดคืน:{" "}
+                              <span className="font-medium text-slate-800">
+                                {new Date(
+                                  selectedResource.expected_return_at,
+                                ).toLocaleDateString("th-TH", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "2-digit",
+                                })}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {(selectedResource.owner_contact_phone ||
                       selectedResource.owner_contact_line_id) && (
