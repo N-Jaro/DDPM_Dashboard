@@ -860,73 +860,149 @@ export function ResourcesPage() {
                   )}
                 </div>
 
-                <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
-                  {(selectedHub ? selectedHub.resources : activeItems).map(
-                    (r) => {
-                      const meta = RESOURCE_STATUS_META[r.status];
-                      const rel = getRelation(r);
-                      return (
-                        <button
-                          key={r.id}
-                          type="button"
-                          onClick={() => setSelectedResource(r)}
-                          className="w-full px-4 py-3 text-left transition hover:bg-slate-50/70"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="text-xs font-medium text-slate-900 line-clamp-1">
-                              {r.name}
-                            </span>
-                            {r.category === "water_source" &&
-                            r.water_percent !== null &&
-                            r.water_percent !== undefined ? (
-                              <span
-                                className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                  r.water_percent < 20
-                                    ? "bg-red-50 text-red-700"
-                                    : r.water_percent < 50
-                                      ? "bg-amber-50 text-amber-800"
-                                      : "bg-sky-50 text-sky-800"
-                                }`}
-                              >
-                                น้ำ {r.water_percent}%
-                              </span>
-                            ) : (
-                              <span
-                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${meta.bg} ${meta.text}`}
-                              >
-                                {meta.label}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                            <span className="truncate">{r.owner_name}</span>
-                            {rel === "borrowed_in" && (
-                              <span className="shrink-0 rounded bg-indigo-50 px-1.5 text-[10px] font-semibold text-indigo-800">
-                                ยืมเข้ามาช่วย
-                              </span>
-                            )}
-                            {rel === "lent_out" && (
-                              <span className="shrink-0 rounded bg-amber-50 px-1.5 text-[10px] font-semibold text-amber-900">
-                                ให้ยืมออก
-                              </span>
-                            )}
-                            {rel === "own_home" && (
-                              <span className="shrink-0 rounded bg-sky-50 px-1.5 text-[10px] font-semibold text-sky-800">
-                                ของสังกัดฉัน
-                              </span>
-                            )}
-                          </div>
-                          {r.borrowed_issue_title && (
-                            <div className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-800 truncate">
-                              <IconMapPin size={11} className="shrink-0" />
-                              <span className="truncate">
-                                ช่วยจุด: {r.borrowed_issue_title}
-                              </span>
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
+                  {(selectedHub ? selectedHub.resources : activeItems).length ===
+                  0 ? (
+                    <div className="p-8 text-center text-sm text-slate-400">
+                      ไม่พบรายการบนแผนที่ในหมวดนี้
+                    </div>
+                  ) : (
+                    (selectedHub ? selectedHub.resources : activeItems).map(
+                      (r) => {
+                        const rel = getRelation(r);
+                        const isWater = r.category === "water_source";
+                        const pct = r.water_percent ?? null;
+
+                        let cardTone =
+                          "border-slate-200/80 border-l-slate-400 bg-slate-50/70 hover:bg-slate-100/70";
+                        let boxTone = "bg-slate-600 text-white";
+
+                        if (isWater) {
+                          if (pct !== null && pct < 20) {
+                            cardTone =
+                              "border-red-200/80 border-l-red-600 bg-red-50/70 hover:bg-red-50";
+                            boxTone = "bg-red-600 text-white";
+                          } else if (pct !== null && pct < 50) {
+                            cardTone =
+                              "border-amber-200/80 border-l-amber-500 bg-amber-50/70 hover:bg-amber-50";
+                            boxTone = "bg-amber-500 text-white";
+                          } else {
+                            cardTone =
+                              "border-sky-200/80 border-l-sky-600 bg-sky-50/60 hover:bg-sky-50";
+                            boxTone = "bg-sky-600 text-white";
+                          }
+                        } else if (r.is_overdue) {
+                          cardTone =
+                            "border-red-200/80 border-l-red-600 bg-red-50/70 hover:bg-red-50";
+                          boxTone = "bg-red-600 text-white";
+                        } else if (r.status === "available") {
+                          cardTone =
+                            "border-emerald-200/80 border-l-emerald-600 bg-emerald-50/50 hover:bg-emerald-50/80";
+                          boxTone = "bg-emerald-600 text-white";
+                        } else if (r.status === "borrowed") {
+                          cardTone =
+                            "border-amber-200/80 border-l-amber-500 bg-amber-50/70 hover:bg-amber-50";
+                          boxTone = "bg-amber-600 text-white";
+                        } else if (r.status === "in_use") {
+                          cardTone =
+                            "border-sky-200/80 border-l-sky-600 bg-sky-50/60 hover:bg-sky-50";
+                          boxTone = "bg-sky-600 text-white";
+                        }
+
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setSelectedResource(r)}
+                            className={`flex w-full items-center gap-3 rounded-xl border border-l-4 p-2.5 text-left transition ${cardTone}`}
+                          >
+                            {/* Prominent Left Status / Water Block */}
+                            <div
+                              className={`flex h-12 w-14 shrink-0 flex-col items-center justify-center rounded-lg shadow-xs ${boxTone}`}
+                            >
+                              {isWater ? (
+                                pct !== null ? (
+                                  <>
+                                    <span className="text-base font-bold leading-none tabular-nums">
+                                      {pct}%
+                                    </span>
+                                    <span className="mt-0.5 text-[9px] font-medium opacity-95">
+                                      น้ำเหลือ
+                                    </span>
+                                  </>
+                                ) : (
+                                  <IconDroplet size={18} />
+                                )
+                              ) : r.status === "borrowed" ? (
+                                <>
+                                  <IconSwap size={16} />
+                                  <span className="mt-0.5 text-[9px] font-medium opacity-95">
+                                    {r.is_overdue ? "เกินกำหนด" : "ข้ามเขต"}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <IconTruck size={16} />
+                                  <span className="mt-0.5 text-[9px] font-medium opacity-95">
+                                    {r.status === "available"
+                                      ? "พร้อมใช้"
+                                      : r.status === "in_use"
+                                        ? "กำลังใช้"
+                                        : "ซ่อมบำรุง"}
+                                  </span>
+                                </>
+                              )}
                             </div>
-                          )}
-                        </button>
-                      );
-                    },
+
+                            {/* Details */}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-xs font-semibold text-slate-900 truncate">
+                                  {r.name}
+                                </span>
+                                {rel === "borrowed_in" && (
+                                  <span className="shrink-0 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800 ring-1 ring-indigo-200">
+                                    ยืมเข้ามาช่วย
+                                  </span>
+                                )}
+                                {rel === "lent_out" && (
+                                  <span className="shrink-0 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-amber-300">
+                                    ให้ยืมออก
+                                  </span>
+                                )}
+                                {rel === "own_home" && (
+                                  <span className="shrink-0 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800 ring-1 ring-sky-200">
+                                    ของสังกัดฉัน
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="mt-0.5 text-[11px] text-slate-600 truncate">
+                                {r.owner_name}
+                                {isWater &&
+                                r.water_current_m3 !== null &&
+                                r.water_current_m3 !== undefined
+                                  ? ` · ${Number(r.water_current_m3).toLocaleString()} ลบ.ม.`
+                                  : !isWater
+                                    ? ` · ${CATEGORY_LABELS[r.category]}`
+                                    : ""}
+                              </div>
+
+                              {r.borrowed_issue_title && (
+                                <div className="mt-1 flex items-center gap-1">
+                                  <span className="inline-flex max-w-full items-center gap-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-amber-200 truncate">
+                                    <IconMapPin size={10} className="shrink-0" />
+                                    <span className="truncate">
+                                      ช่วยจุด: {r.borrowed_issue_title}
+                                    </span>
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </button>
+                        );
+                      },
+                    )
                   )}
                 </div>
               </>
