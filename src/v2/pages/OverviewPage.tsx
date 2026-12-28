@@ -544,6 +544,85 @@ export function OverviewPage() {
                       )}
                     </div>
 
+                    {selectedIssue.assigned_resources.length > 0 ? (
+                      <div className="space-y-2 rounded-xl border border-sky-200/90 bg-sky-50/50 p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-950">
+                            <IconTruck size={14} className="text-sky-700" />
+                            <span>
+                              ทรัพยากรที่กำลังช่วยเหลือจุดนี้ (
+                              {selectedIssue.assigned_resources.length})
+                            </span>
+                          </div>
+                        </div>
+                        <div className="space-y-1.5">
+                          {selectedIssue.assigned_resources.map((ar) => {
+                            const fullRes = resources.find(
+                              (r) => r.id === ar.id,
+                            );
+                            const stMeta =
+                              RESOURCE_STATUS_META[ar.status] ??
+                              RESOURCE_STATUS_META.in_use;
+                            return (
+                              <div
+                                key={ar.id}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-sky-100 bg-white p-2.5"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (fullRes) {
+                                      setSelectedIssue(null);
+                                      setSelectedHub(null);
+                                      setSelectedResource(fullRes);
+                                    }
+                                  }}
+                                  className="min-w-0 flex-1 text-left hover:opacity-80"
+                                >
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-xs font-semibold text-slate-900 truncate">
+                                      {ar.name}
+                                    </span>
+                                    <span
+                                      className={`shrink-0 rounded-full border px-1.5 py-0.2 text-[10px] font-medium ${stMeta.bg} ${stMeta.text}`}
+                                    >
+                                      {stMeta.label}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                                    สังกัด: {ar.owner_name}
+                                    {fullRes?.expected_return_at
+                                      ? ` · คืน ${new Date(fullRes.expected_return_at).toLocaleDateString("th-TH", { day: "numeric", month: "short" })}`
+                                      : ""}
+                                  </div>
+                                </button>
+                                {fullRes?.can_manage && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleReturnResource(fullRes)
+                                    }
+                                    className="shrink-0 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-600 hover:text-white transition"
+                                  >
+                                    {fullRes.is_borrowed
+                                      ? "ส่งคืน"
+                                      : "เสร็จภารกิจ"}
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : (
+                      selectedIssue.status !== "resolved" && (
+                        <div className="flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/50 px-3 py-2 text-xs text-amber-900">
+                          <IconTruck size={14} className="shrink-0 text-amber-700" />
+                          <span>ยังไม่มีรถน้ำหรือเครื่องจักรส่งเข้าช่วยจุดนี้</span>
+                        </div>
+                      )
+                    )}
+
                     {selectedIssue.status !== "resolved" &&
                       nearestForSelected.length > 0 && (
                         <div className="space-y-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3">
@@ -926,6 +1005,15 @@ export function OverviewPage() {
                               )
                             </span>
                           </div>
+                          {iss.assigned_resources.length > 0 && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-sky-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900 ring-1 ring-sky-200">
+                                <IconTruck size={10} />
+                                ส่งช่วยแล้ว {iss.assigned_resources.length}{" "}
+                                รายการ
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </button>
                     );

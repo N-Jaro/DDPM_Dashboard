@@ -20,6 +20,7 @@ import {
 import {
   CATEGORY_LABELS,
   ISSUE_STATUS_META,
+  RESOURCE_STATUS_META,
   VERIFICATION_STATUS_META,
   type DistrictItem,
   type DroughtIssue,
@@ -35,6 +36,7 @@ type SortField =
   | "affected_people"
   | "fragile_population"
   | "verification_status"
+  | "status"
   | "created_at";
 type SortDir = "asc" | "desc";
 
@@ -176,6 +178,11 @@ export function IssuesPage() {
       verified: 1,
       rejected: 2,
     };
+    const statusOrder: Record<string, number> = {
+      open: 0,
+      in_progress: 1,
+      resolved: 2,
+    };
 
     return [...list].sort((a, b) => {
       switch (sortField) {
@@ -197,6 +204,10 @@ export function IssuesPage() {
             ((verifyOrder[a.verification_status ?? "pending"] ?? 0) -
               (verifyOrder[b.verification_status ?? "pending"] ?? 0)) *
             mult
+          );
+        case "status":
+          return (
+            ((statusOrder[a.status] ?? 0) - (statusOrder[b.status] ?? 0)) * mult
           );
         case "created_at":
           return (
@@ -389,11 +400,10 @@ export function IssuesPage() {
             <button
               type="button"
               onClick={() => setViewMode("table")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                viewMode === "table"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${viewMode === "table"
                   ? "bg-[#0F2942] text-white"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               <IconList size={14} />
               <span>แบบตาราง</span>
@@ -401,11 +411,10 @@ export function IssuesPage() {
             <button
               type="button"
               onClick={() => setViewMode("map")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
-                viewMode === "map"
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${viewMode === "map"
                   ? "bg-[#0F2942] text-white"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               <IconMap size={14} />
               <span>แบบแผนที่</span>
@@ -482,23 +491,21 @@ export function IssuesPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
-                  tab === t.id
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${tab === t.id
                     ? "bg-[#0F2942] text-white"
                     : t.highlight
                       ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                  }`}
               >
                 <span>{t.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
-                    tab === t.id
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${tab === t.id
                       ? "bg-white/20 text-white"
                       : t.highlight
                         ? "bg-amber-500 text-white"
                         : "bg-white text-slate-700"
-                  }`}
+                    }`}
                 >
                   {t.count}
                 </span>
@@ -511,22 +518,20 @@ export function IssuesPage() {
               <button
                 type="button"
                 onClick={() => setScope("my_area")}
-                className={`rounded-lg px-3 py-1 text-xs font-medium ${
-                  scope === "my_area"
+                className={`rounded-lg px-3 py-1 text-xs font-medium ${scope === "my_area"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600"
-                }`}
+                  }`}
               >
                 เขตของฉัน
               </button>
               <button
                 type="button"
                 onClick={() => setScope("all")}
-                className={`rounded-lg px-3 py-1 text-xs font-medium ${
-                  scope === "all"
+                className={`rounded-lg px-3 py-1 text-xs font-medium ${scope === "all"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600"
-                }`}
+                  }`}
               >
                 ทั้งจังหวัด
               </button>
@@ -615,15 +620,13 @@ export function IssuesPage() {
                     ← กลับรายการ ({filteredAndSorted.length})
                   </button>
                   <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                      VERIFICATION_STATUS_META[
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${VERIFICATION_STATUS_META[
                         selectedMapIssue.verification_status ?? "pending"
                       ].bg
-                    } ${
-                      VERIFICATION_STATUS_META[
+                      } ${VERIFICATION_STATUS_META[
                         selectedMapIssue.verification_status ?? "pending"
                       ].text
-                    }`}
+                      }`}
                   >
                     {
                       VERIFICATION_STATUS_META[
@@ -706,6 +709,55 @@ export function IssuesPage() {
                     )}
                   </div>
 
+                  {selectedMapIssue.assigned_resources.length > 0 ? (
+                    <div className="space-y-2 rounded-xl border border-sky-200/90 bg-sky-50/50 p-3">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-950">
+                        <IconTruck size={14} className="text-sky-700" />
+                        <span>
+                          ทรัพยากรที่กำลังช่วยเหลือจุดนี้ (
+                          {selectedMapIssue.assigned_resources.length})
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {selectedMapIssue.assigned_resources.map((ar) => {
+                          const stMeta =
+                            RESOURCE_STATUS_META[ar.status] ??
+                            RESOURCE_STATUS_META.in_use;
+                          return (
+                            <div
+                              key={ar.id}
+                              className="rounded-lg border border-sky-100 bg-white px-2.5 py-2"
+                            >
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-xs font-semibold text-slate-900 truncate">
+                                  {ar.name}
+                                </span>
+                                <span
+                                  className={`shrink-0 rounded-full border px-1.5 py-0.2 text-[10px] font-medium ${stMeta.bg} ${stMeta.text}`}
+                                >
+                                  {stMeta.label}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 text-[11px] text-slate-500 truncate">
+                                สังกัด: {ar.owner_name}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    selectedMapIssue.status !== "resolved" && (
+                      <div className="flex items-center gap-2 rounded-xl border border-amber-200/80 bg-amber-50/50 px-3 py-2 text-xs text-amber-900">
+                        <IconTruck
+                          size={14}
+                          className="shrink-0 text-amber-700"
+                        />
+                        <span>ยังไม่มีรถน้ำหรือเครื่องจักรส่งเข้าช่วยจุดนี้</span>
+                      </div>
+                    )
+                  )}
+
                   <div className="space-y-2 pt-1">
                     {(selectedMapIssue.verification_status ?? "pending") ===
                       "pending" &&
@@ -780,13 +832,12 @@ export function IssuesPage() {
                               : `${iss.subdistrict_name} อ.${iss.district_name}`}
                           </span>
                           <span
-                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
-                              iss.water_days_remaining < 7
+                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${iss.water_days_remaining < 7
                                 ? "bg-red-600 text-white"
                                 : iss.water_days_remaining <= 15
-                                  ? "bg-amber-500 text-white"
-                                  : "bg-sky-600 text-white"
-                            }`}
+                                  ? "bg-orange-600 text-white"
+                                  : "bg-yellow-400 text-yellow-950"
+                              }`}
                           >
                             {iss.water_days_remaining} วัน
                           </span>
@@ -798,11 +849,19 @@ export function IssuesPage() {
                               {iss.fragile_population}
                             </strong>
                           </span>
-                          <span
-                            className={`rounded-full border px-1.5 py-0.2 text-[9px] font-semibold ${vMeta.bg} ${vMeta.text}`}
-                          >
-                            {vMeta.label}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            {iss.assigned_resources.length > 0 && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-100 px-1.5 py-0.2 text-[9px] font-semibold text-sky-900">
+                                <IconTruck size={9} />
+                                {iss.assigned_resources.length}
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-full border px-1.5 py-0.2 text-[9px] font-semibold ${vMeta.bg} ${vMeta.text}`}
+                            >
+                              {vMeta.label}
+                            </span>
+                          </div>
                         </div>
                       </button>
                     );
@@ -816,281 +875,289 @@ export function IssuesPage() {
 
       {/* Sortable Data Table */}
       {viewMode === "table" && (
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600">
-              <tr>
-                <th className="whitespace-nowrap px-3.5 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("water_days_remaining")}
-                    className="hover:text-slate-900"
-                  >
-                    น้ำเหลือ{sortArrow("water_days_remaining")}
-                  </button>
-                </th>
-                <th className="px-3.5 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("district_name")}
-                    className="hover:text-slate-900"
-                  >
-                    พื้นที่ / จุดแจ้งเหตุ{sortArrow("district_name")}
-                  </button>
-                </th>
-                <th className="whitespace-nowrap px-3.5 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("affected_people")}
-                    className="hover:text-slate-900"
-                  >
-                    ผู้ได้รับผลกระทบ{sortArrow("affected_people")}
-                  </button>
-                </th>
-                <th className="whitespace-nowrap px-3.5 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("fragile_population")}
-                    className="hover:text-slate-900"
-                  >
-                    เปราะบาง{sortArrow("fragile_population")}
-                  </button>
-                </th>
-                <th className="whitespace-nowrap px-3.5 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("verification_status")}
-                    className="hover:text-slate-900"
-                  >
-                    การยืนยัน / สถานะ{sortArrow("verification_status")}
-                  </button>
-                </th>
-                <th className="whitespace-nowrap px-3.5 py-3">
-                  ผู้แจ้งเหตุ (โทรตรวจ)
-                </th>
-                <th className="whitespace-nowrap px-3.5 py-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort("created_at")}
-                    className="hover:text-slate-900"
-                  >
-                    วันที่แจ้ง{sortArrow("created_at")}
-                  </button>
-                </th>
-                <th className="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-3.5 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
-                  จัดการ
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {filteredAndSorted.length === 0 ? (
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+              <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600">
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="px-6 py-12 text-center text-sm text-slate-400"
-                  >
-                    ไม่พบรายการแจ้งเหตุที่ตรงกับเงื่อนไขการค้นหา
-                  </td>
-                </tr>
-              ) : (
-                filteredAndSorted.map((iss) => {
-                  const vKey = iss.verification_status ?? "pending";
-                  const vMeta = VERIFICATION_STATUS_META[vKey];
-                  const sMeta = ISSUE_STATUS_META[iss.status];
-                  const dayTone =
-                    iss.water_days_remaining < 7
-                      ? "bg-red-600 text-white"
-                      : iss.water_days_remaining <= 15
-                        ? "bg-amber-500 text-white"
-                        : "bg-sky-600 text-white";
-
-                  return (
-                    <tr
-                      key={iss.id}
-                      className={`transition hover:bg-slate-50/80 ${
-                        vKey === "pending" && iss.status !== "resolved"
-                          ? "bg-amber-50/25"
-                          : ""
-                      }`}
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("water_days_remaining")}
+                      className="hover:text-slate-900"
                     >
-                      {/* Water Days + Next Delivery Deadline */}
-                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
-                        <span
-                          className={`inline-flex min-w-[54px] items-center justify-center rounded-lg px-2 py-1 text-xs font-bold tabular-nums shadow-xs ${dayTone}`}
-                        >
-                          {iss.water_days_remaining} วัน
-                        </span>
-                        {iss.status !== "resolved" && (
-                          <div className="mt-1 text-[10px] font-medium text-slate-500">
-                            ภายใน{" "}
-                            {formatRunOutDate(
-                              iss.updated_at,
-                              iss.water_days_remaining,
-                            )}
-                          </div>
-                        )}
-                      </td>
+                      น้ำเหลือ{sortArrow("water_days_remaining")}
+                    </button>
+                  </th>
+                  <th className="px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("district_name")}
+                      className="hover:text-slate-900"
+                    >
+                      พื้นที่ / จุดแจ้งเหตุ{sortArrow("district_name")}
+                    </button>
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("affected_people")}
+                      className="hover:text-slate-900"
+                    >
+                      ผู้ได้รับผลกระทบ{sortArrow("affected_people")}
+                    </button>
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("fragile_population")}
+                      className="hover:text-slate-900"
+                    >
+                      เปราะบาง{sortArrow("fragile_population")}
+                    </button>
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("verification_status")}
+                      className="hover:text-slate-900"
+                    >
+                      การยืนยัน{sortArrow("verification_status")}
+                    </button>
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("status")}
+                      className="hover:text-slate-900"
+                    >
+                      สถานะช่วยเหลือ{sortArrow("status")}
+                    </button>
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    ผู้แจ้งเหตุ (โทรตรวจ)
+                  </th>
+                  <th className="whitespace-nowrap px-3.5 py-3">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("created_at")}
+                      className="hover:text-slate-900"
+                    >
+                      วันที่แจ้ง{sortArrow("created_at")}
+                    </button>
+                  </th>
+                  <th className="sticky right-0 z-10 whitespace-nowrap bg-slate-50 px-3.5 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
+                    จัดการ
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {filteredAndSorted.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={9}
+                      className="px-6 py-12 text-center text-sm text-slate-400"
+                    >
+                      ไม่พบรายการแจ้งเหตุที่ตรงกับเงื่อนไขการค้นหา
+                    </td>
+                  </tr>
+                ) : (
+                  filteredAndSorted.map((iss) => {
+                    const vKey = iss.verification_status ?? "pending";
+                    const vMeta = VERIFICATION_STATUS_META[vKey];
+                    const sMeta = ISSUE_STATUS_META[iss.status];
+                    const dayTone =
+                      iss.water_days_remaining < 7
+                        ? "bg-red-600 text-white"
+                        : iss.water_days_remaining <= 15
+                          ? "bg-orange-600 text-white"
+                          : "bg-yellow-400 text-yellow-950";
 
-                      {/* Location + Title */}
-                      <td className="max-w-[280px] px-3.5 py-3 align-top">
-                        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 leading-snug">
-                          {iss.source_channel === "line" && (
-                            <span className="inline-flex items-center rounded bg-[#06C755] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wide text-white">
-                              LINE
-                            </span>
-                          )}
-                          <span>
-                            {iss.village_name
-                              ? `${iss.village_name} · ${iss.subdistrict_name}`
-                              : iss.subdistrict_name}{" "}
-                            <span className="font-medium text-slate-600">
-                              อ.{iss.district_name}
-                            </span>
+                    return (
+                      <tr
+                        key={iss.id}
+                        className={`transition hover:bg-slate-50/80 ${vKey === "pending" && iss.status !== "resolved"
+                            ? "bg-amber-50/25"
+                            : ""
+                          }`}
+                      >
+                        {/* Water Days + Next Delivery Deadline */}
+                        <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                          <span
+                            className={`inline-flex min-w-[54px] items-center justify-center rounded-lg px-2 py-1 text-xs font-bold tabular-nums shadow-xs ${dayTone}`}
+                          >
+                            {iss.water_days_remaining} วัน
                           </span>
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
-                          {iss.title}
-                        </div>
-                        {iss.assigned_resources.length > 0 && (
-                          <div className="mt-1.5 flex flex-wrap gap-1">
-                            {iss.assigned_resources.map((ar) => (
-                              <span
-                                key={ar.id}
-                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 ring-1 ring-emerald-200"
-                              >
-                                <IconTruck size={10} />
-                                {ar.name}
+                          {iss.status !== "resolved" && (
+                            <div className="mt-1 text-[10px] font-medium text-slate-500">
+                              ภายใน{" "}
+                              {formatRunOutDate(
+                                iss.updated_at,
+                                iss.water_days_remaining,
+                              )}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Location + Title */}
+                        <td className="max-w-[280px] px-3.5 py-3 align-top">
+                          <div className="flex flex-wrap items-center gap-1.5 font-semibold text-slate-900 leading-snug">
+                            {iss.source_channel === "line" && (
+                              <span className="inline-flex items-center rounded bg-[#06C755] px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wide text-white">
+                                LINE
                               </span>
-                            ))}
+                            )}
+                            <span>
+                              {iss.village_name
+                                ? `${iss.village_name} · ${iss.subdistrict_name}`
+                                : iss.subdistrict_name}{" "}
+                              <span className="font-medium text-slate-600">
+                                อ.{iss.district_name}
+                              </span>
+                            </span>
                           </div>
-                        )}
-                      </td>
+                          <div className="mt-0.5 text-[11px] text-slate-500 line-clamp-1">
+                            {iss.title}
+                          </div>
+                          {iss.assigned_resources.length > 0 && (
+                            <div className="mt-1.5 flex flex-wrap gap-1">
+                              {iss.assigned_resources.map((ar) => (
+                                <span
+                                  key={ar.id}
+                                  className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 ring-1 ring-emerald-200"
+                                >
+                                  <IconTruck size={10} />
+                                  {ar.name}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </td>
 
-                      {/* People & Households */}
-                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
-                        <div className="font-bold tabular-nums text-slate-900">
-                          {iss.affected_people.toLocaleString()} คน
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {iss.affected_households.toLocaleString()} ครัวเรือน
-                        </div>
-                      </td>
+                        {/* People & Households */}
+                        <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                          <div className="font-bold tabular-nums text-slate-900">
+                            {iss.affected_people.toLocaleString()} คน
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {iss.affected_households.toLocaleString()} ครัวเรือน
+                          </div>
+                        </td>
 
-                      {/* Fragile */}
-                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
-                        <span className="font-bold tabular-nums text-red-700">
-                          {iss.fragile_population} คน
-                        </span>
-                      </td>
+                        {/* Fragile */}
+                        <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                          <span className="font-bold tabular-nums text-red-700">
+                            {iss.fragile_population} คน
+                          </span>
+                        </td>
 
-                      {/* Verification & Status */}
-                      <td className="whitespace-nowrap px-3.5 py-3 align-top space-y-1">
-                        <div>
+                        {/* Verification */}
+                        <td className="whitespace-nowrap px-3.5 py-3 align-top">
                           <span
                             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${vMeta.bg} ${vMeta.text}`}
                           >
                             {vMeta.label}
                           </span>
-                        </div>
-                        <div>
+                        </td>
+
+                        {/* Relief Status */}
+                        <td className="whitespace-nowrap px-3.5 py-3 align-top">
                           <span
                             className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium ${sMeta.bg} ${sMeta.text}`}
                           >
                             {sMeta.label}
                           </span>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Reporter + Direct Call / LINE Contact */}
-                      <td className="whitespace-nowrap px-3.5 py-3 align-top">
-                        <div className="font-medium text-slate-800">
-                          {iss.reporter_name}
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1">
-                          {iss.reporter_phone && (
-                            <a
-                              href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}
-                              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#0F2942] hover:bg-[#0F2942] hover:text-white transition"
-                            >
-                              <IconPhone size={11} />
-                              <span>{iss.reporter_phone}</span>
-                            </a>
-                          )}
-                          {iss.reporter_line_id && (
-                            <a
-                              href={`https://line.me/ti/p/~${encodeURIComponent(iss.reporter_line_id.replace(/^@/, ""))}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#06C755]/12 px-2 py-0.5 text-[11px] font-semibold text-[#059669] ring-1 ring-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition"
-                            >
-                              <span>LINE: {iss.reporter_line_id}</span>
-                            </a>
-                          )}
-                        </div>
-                      </td>
+                        {/* Reporter + Direct Call / LINE Contact */}
+                        <td className="whitespace-nowrap px-3.5 py-3 align-top">
+                          <div className="font-medium text-slate-800">
+                            {iss.reporter_name}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {iss.reporter_phone && (
+                              <a
+                                href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}
+                                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-[#0F2942] hover:bg-[#0F2942] hover:text-white transition"
+                              >
+                                <IconPhone size={11} />
+                                <span>{iss.reporter_phone}</span>
+                              </a>
+                            )}
+                            {iss.reporter_line_id && (
+                              <a
+                                href={`https://line.me/ti/p/~${encodeURIComponent(iss.reporter_line_id.replace(/^@/, ""))}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#06C755]/12 px-2 py-0.5 text-[11px] font-semibold text-[#059669] ring-1 ring-[#06C755]/30 hover:bg-[#06C755] hover:text-white transition"
+                              >
+                                <span>LINE: {iss.reporter_line_id}</span>
+                              </a>
+                            )}
+                          </div>
+                        </td>
 
-                      {/* Created Date */}
-                      <td className="whitespace-nowrap px-3.5 py-3 align-top text-[11px] text-slate-500">
-                        {new Date(iss.created_at).toLocaleDateString("th-TH", {
-                          day: "numeric",
-                          month: "short",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </td>
+                        {/* Created Date */}
+                        <td className="whitespace-nowrap px-3.5 py-3 align-top text-[11px] text-slate-500">
+                          {new Date(iss.created_at).toLocaleDateString("th-TH", {
+                            day: "numeric",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </td>
 
-                      {/* Actions */}
-                      <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-3 align-top text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
-                        <div className="inline-flex flex-wrap justify-end gap-1.5">
-                          {vKey === "pending" &&
-                            iss.status !== "resolved" &&
-                            iss.can_verify && (
+                        {/* Actions */}
+                        <td className="sticky right-0 z-10 whitespace-nowrap bg-white px-3.5 py-3 align-top text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
+                          <div className="inline-flex flex-wrap justify-end gap-1.5">
+                            {vKey === "pending" &&
+                              iss.status !== "resolved" &&
+                              iss.can_verify && (
+                                <button
+                                  type="button"
+                                  onClick={() => openVerifyModal(iss)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-700"
+                                >
+                                  <IconPhone size={12} />
+                                  <span>โทรตรวจ / ยืนยัน</span>
+                                </button>
+                              )}
+
+                            {iss.status !== "resolved" && canWrite && (
                               <button
                                 type="button"
-                                onClick={() => openVerifyModal(iss)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-amber-700"
+                                onClick={() => {
+                                  setPickerCategory("all");
+                                  setPickerSearch("");
+                                  setPickerIssue(iss);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#173a5c]"
                               >
-                                <IconPhone size={12} />
-                                <span>โทรตรวจ / ยืนยัน</span>
+                                <IconTruck size={12} />
+                                <span>ส่งทรัพยากร</span>
                               </button>
                             )}
 
-                          {iss.status !== "resolved" && canWrite && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPickerCategory("all");
-                                setPickerSearch("");
-                                setPickerIssue(iss);
-                              }}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-medium text-white hover:bg-[#173a5c]"
-                            >
-                              <IconTruck size={12} />
-                              <span>ส่งทรัพยากร</span>
-                            </button>
-                          )}
-
-                          {iss.status !== "resolved" && iss.can_manage && (
-                            <button
-                              type="button"
-                              onClick={() => updateStatus(iss, "resolved")}
-                              className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
-                            >
-                              <IconCheck size={12} />
-                              <span>แก้ไขแล้ว</span>
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                            {iss.status !== "resolved" && iss.can_manage && (
+                              <button
+                                type="button"
+                                onClick={() => updateStatus(iss, "resolved")}
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                              >
+                                <IconCheck size={12} />
+                                <span>แก้ไขแล้ว</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
       )}
 
       {/* Verify Phone Call Modal */}
@@ -1305,11 +1372,10 @@ export function IssuesPage() {
                     key={c.id}
                     type="button"
                     onClick={() => setPickerCategory(c.id)}
-                    className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                      pickerCategory === c.id
+                    className={`rounded-lg px-3 py-1 text-xs font-medium transition ${pickerCategory === c.id
                         ? "bg-[#0F2942] text-white"
                         : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     {c.label}
                   </button>
@@ -1358,34 +1424,69 @@ export function IssuesPage() {
                         สังกัด: {resource.owner_name} ·{" "}
                         {resource.current_location_label}
                       </div>
+                      {(resource.owner_contact_name ||
+                        resource.owner_contact_phone) && (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-600">
+                            <span>
+                              ผู้ติดต่อ:{" "}
+                              <strong className="font-medium text-slate-800">
+                                {resource.owner_contact_name ||
+                                  resource.owner_name}
+                              </strong>
+                            </span>
+                            {resource.owner_contact_phone && (
+                              <span className="font-semibold text-[#0F2942]">
+                                {resource.owner_contact_phone}
+                              </span>
+                            )}
+                            {resource.owner_contact_line_id && (
+                              <a
+                                href={`https://line.me/ti/p/~${encodeURIComponent(resource.owner_contact_line_id.replace(/^@/, ""))}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center rounded bg-[#06C755]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#048C3C] hover:bg-[#06C755] hover:text-white transition"
+                              >
+                                LINE: {resource.owner_contact_line_id}
+                              </a>
+                            )}
+                          </div>
+                        )}
                     </div>
 
-                    {resource.can_manage ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const targetIssueId = pickerIssue.id;
-                          setPickerIssue(null);
-                          setBorrowModal({
-                            resource,
-                            issueId: targetIssueId,
-                          });
-                        }}
-                        className="shrink-0 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700"
-                      >
-                        ส่งช่วย
-                      </button>
-                    ) : (
-                      resource.owner_contact_phone && (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {resource.owner_contact_phone && (
                         <a
                           href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#0F2942] px-3 py-2 text-xs font-medium text-white hover:bg-[#173a5c]"
+                          className={`inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-medium transition ${resource.can_manage
+                              ? "border border-slate-200 bg-slate-50 text-[#0F2942] hover:bg-[#0F2942] hover:text-white"
+                              : "bg-[#0F2942] text-white hover:bg-[#173a5c]"
+                            }`}
                         >
                           <IconPhone size={12} />
-                          <span>โทรขอ ({resource.owner_contact_phone})</span>
+                          <span>
+                            {resource.can_manage
+                              ? "โทร"
+                              : `โทรขอ (${resource.owner_contact_phone})`}
+                          </span>
                         </a>
-                      )
-                    )}
+                      )}
+                      {resource.can_manage && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetIssueId = pickerIssue.id;
+                            setPickerIssue(null);
+                            setBorrowModal({
+                              resource,
+                              issueId: targetIssueId,
+                            });
+                          }}
+                          className="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-amber-700"
+                        >
+                          ส่งช่วย
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))
               )}

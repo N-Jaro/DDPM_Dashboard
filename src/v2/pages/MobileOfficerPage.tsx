@@ -112,23 +112,23 @@ export function MobileOfficerPage() {
       const isMine =
         user?.role === "tambon_officer"
           ? Boolean(
-              user.subdistrictCode &&
-                r.owner_subdistrict_code === user.subdistrictCode,
-            )
+            user.subdistrictCode &&
+            r.owner_subdistrict_code === user.subdistrictCode,
+          )
           : Boolean(
-              user?.districtCode &&
-                r.owner_district_code === user.districtCode,
-            );
+            user?.districtCode &&
+            r.owner_district_code === user.districtCode,
+          );
       const isHere =
         user?.role === "tambon_officer"
           ? Boolean(
-              user.subdistrictCode &&
-                r.current_subdistrict_code === user.subdistrictCode,
-            )
+            user.subdistrictCode &&
+            r.current_subdistrict_code === user.subdistrictCode,
+          )
           : Boolean(
-              user?.districtCode &&
-                r.current_district_code === user.districtCode,
-            );
+            user?.districtCode &&
+            r.current_district_code === user.districtCode,
+          );
       if (isMine && r.is_borrowed) return "lent_out";
       if (isMine) return "own_home";
       if (!isMine && r.is_borrowed && isHere) return "borrowed_in";
@@ -471,23 +471,21 @@ export function MobileOfficerPage() {
                     key={t.id}
                     type="button"
                     onClick={() => setIssueSubTab(t.id)}
-                    className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
-                      issueSubTab === t.id
+                    className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium transition ${issueSubTab === t.id
                         ? "bg-[#0F2942] text-white"
                         : t.highlight
                           ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300"
                           : "bg-white text-slate-600 ring-1 ring-slate-200"
-                    }`}
+                      }`}
                   >
                     <span>{t.label}</span>
                     <span
-                      className={`rounded-full px-1.5 text-[10px] font-bold ${
-                        issueSubTab === t.id
+                      className={`rounded-full px-1.5 text-[10px] font-bold ${issueSubTab === t.id
                           ? "bg-white/20 text-white"
                           : t.highlight
                             ? "bg-amber-500 text-white"
                             : "bg-slate-100 text-slate-700"
-                      }`}
+                        }`}
                     >
                       {t.count}
                     </span>
@@ -511,13 +509,13 @@ export function MobileOfficerPage() {
                         : isCritical
                           ? "border-red-200 border-l-red-600 bg-red-50/40"
                           : isUrgent
-                            ? "border-amber-200 border-l-amber-500 bg-amber-50/40"
-                            : "border-sky-200 border-l-sky-500 bg-sky-50/30";
+                            ? "border-orange-200 border-l-orange-500 bg-orange-50/40"
+                            : "border-yellow-200 border-l-yellow-500 bg-yellow-50/35";
                     const dayTone = isCritical
                       ? "bg-red-600 text-white"
                       : isUrgent
-                        ? "bg-amber-500 text-white"
-                        : "bg-sky-600 text-white";
+                        ? "bg-orange-600 text-white"
+                        : "bg-yellow-400 text-yellow-950";
                     const vKey = iss.verification_status ?? "pending";
                     const vMeta = VERIFICATION_STATUS_META[vKey];
 
@@ -590,6 +588,43 @@ export function MobileOfficerPage() {
                             alt="ภาพถ่ายหน้างาน"
                             className="h-32 w-full rounded-xl border border-slate-200 object-cover"
                           />
+                        )}
+
+                        {iss.assigned_resources.length > 0 && (
+                          <div className="space-y-1.5 rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs">
+                            <div className="flex items-center gap-1.5 font-semibold text-sky-950">
+                              <IconTruck size={13} className="text-sky-700" />
+                              <span>
+                                ทรัพยากรที่กำลังช่วยเหลือ (
+                                {iss.assigned_resources.length})
+                              </span>
+                            </div>
+                            {iss.assigned_resources.map((ar) => {
+                              const stMeta =
+                                RESOURCE_STATUS_META[ar.status] ??
+                                RESOURCE_STATUS_META.in_use;
+                              return (
+                                <div
+                                  key={ar.id}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-sky-100 bg-white px-2.5 py-1.5"
+                                >
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-slate-900 truncate">
+                                      {ar.name}
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 truncate">
+                                      สังกัด: {ar.owner_name}
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${stMeta.bg} ${stMeta.text}`}
+                                  >
+                                    {stMeta.label}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
                         )}
 
                         {iss.reporter_phone && (
@@ -689,11 +724,10 @@ export function MobileOfficerPage() {
                 <button
                   type="button"
                   onClick={() => setResSection("equipment")}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
-                    resSection === "equipment"
+                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${resSection === "equipment"
                       ? "bg-[#0F2942] text-white"
                       : "text-slate-600"
-                  }`}
+                    }`}
                 >
                   <IconTruck size={14} />
                   <span>อุปกรณ์ ({allEquipment.length})</span>
@@ -701,11 +735,10 @@ export function MobileOfficerPage() {
                 <button
                   type="button"
                   onClick={() => setResSection("water_source")}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${
-                    resSection === "water_source"
+                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition ${resSection === "water_source"
                       ? "bg-sky-700 text-white"
                       : "text-slate-600"
-                  }`}
+                    }`}
                 >
                   <IconDroplet size={14} />
                   <span>แหล่งน้ำ ({allWaterSources.length})</span>
@@ -737,81 +770,79 @@ export function MobileOfficerPage() {
                   <div className="flex flex-wrap gap-1.5">
                     {isLocal
                       ? (
-                          [
-                            {
-                              id: "all",
-                              label: "ทั้งหมดในเขต",
-                              count: relationCounts.all,
-                            },
-                            {
-                              id: "own",
-                              label: "ของสังกัดฉัน",
-                              count: relationCounts.own,
-                            },
-                            {
-                              id: "borrowed_in",
-                              label: "ยืมเข้ามาช่วย",
-                              count: relationCounts.borrowedIn,
-                            },
-                            {
-                              id: "lent_out",
-                              label: "ให้ยืมออก",
-                              count: relationCounts.lentOut,
-                            },
-                          ] as const
-                        ).map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setRelationFilter(t.id)}
-                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-medium ${
-                              relationFilter === t.id
-                                ? "bg-[#0F2942] text-white"
-                                : "bg-white text-slate-700 ring-1 ring-slate-200"
+                        [
+                          {
+                            id: "all",
+                            label: "ทั้งหมดในเขต",
+                            count: relationCounts.all,
+                          },
+                          {
+                            id: "own",
+                            label: "ของสังกัดฉัน",
+                            count: relationCounts.own,
+                          },
+                          {
+                            id: "borrowed_in",
+                            label: "ยืมเข้ามาช่วย",
+                            count: relationCounts.borrowedIn,
+                          },
+                          {
+                            id: "lent_out",
+                            label: "ให้ยืมออก",
+                            count: relationCounts.lentOut,
+                          },
+                        ] as const
+                      ).map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setRelationFilter(t.id)}
+                          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-medium ${relationFilter === t.id
+                              ? "bg-[#0F2942] text-white"
+                              : "bg-white text-slate-700 ring-1 ring-slate-200"
                             }`}
-                          >
-                            <span>{t.label}</span>
-                            <span className="font-bold">({t.count})</span>
-                          </button>
-                        ))
+                        >
+                          <span>{t.label}</span>
+                          <span className="font-bold">({t.count})</span>
+                        </button>
+                      ))
                       : (
-                          [
-                            {
-                              id: "all",
-                              label: "ทั้งหมด",
-                              count: statusCounts.all,
-                            },
-                            {
-                              id: "available",
-                              label: "พร้อมใช้",
-                              count: statusCounts.available,
-                            },
-                            {
-                              id: "in_use",
-                              label: "กำลังใช้",
-                              count: statusCounts.in_use,
-                            },
-                            {
-                              id: "borrowed",
-                              label: "ถูกยืม",
-                              count: statusCounts.borrowed,
-                            },
-                          ] as const
-                        ).map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setStatusQuickFilter(t.id)}
-                            className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-medium ${
-                              statusQuickFilter === t.id
-                                ? "bg-[#0F2942] text-white"
-                                : "bg-white text-slate-700 ring-1 ring-slate-200"
+                        [
+                          {
+                            id: "all",
+                            label: "ทั้งหมด",
+                            count: statusCounts.all,
+                          },
+                          {
+                            id: "available",
+                            label: "พร้อมใช้",
+                            count: statusCounts.available,
+                          },
+                          {
+                            id: "in_use",
+                            label: "กำลังใช้",
+                            count: statusCounts.in_use,
+                          },
+                          {
+                            id: "borrowed",
+                            label: "ถูกยืม",
+                            count: statusCounts.borrowed,
+                          },
+                        ] as const
+                      ).map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setStatusQuickFilter(t.id)}
+                          className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-medium ${statusQuickFilter === t.id
+                              ? "bg-[#0F2942] text-white"
+                              : "bg-white text-slate-700 ring-1 ring-slate-200"
                             }`}
-                          >
-                            <span>{t.label}</span>
-                            <span className="font-bold">({t.count})</span>
-                          </button>
-                        ))}
+                        >
+                          <span>{t.label}</span>
+                          <span className="font-bold">({t.count})</span>
+                        </button>
+                      ))}
                   </div>
 
                   {/* Compact Equipment List */}
@@ -894,11 +925,10 @@ export function MobileOfficerPage() {
                                         onClick={() =>
                                           handleResourceStatus(r, b.st)
                                         }
-                                        className={`rounded-lg py-1.5 text-[11px] font-medium ${
-                                          r.status === b.st
+                                        className={`rounded-lg py-1.5 text-[11px] font-medium ${r.status === b.st
                                             ? "bg-[#0F2942] text-white"
                                             : "bg-slate-100 text-slate-600"
-                                        }`}
+                                          }`}
                                       >
                                         {b.label}
                                       </button>
@@ -995,22 +1025,20 @@ export function MobileOfficerPage() {
                   <button
                     type="button"
                     onClick={() => setTrackView("list")}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                      trackView === "list"
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium ${trackView === "list"
                         ? "bg-[#0F2942] text-white"
                         : "text-slate-600"
-                    }`}
+                      }`}
                   >
                     รายการ
                   </button>
                   <button
                     type="button"
                     onClick={() => setTrackView("map")}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                      trackView === "map"
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium ${trackView === "map"
                         ? "bg-[#0F2942] text-white"
                         : "text-slate-600"
-                    }`}
+                      }`}
                   >
                     แผนที่
                   </button>
@@ -1096,11 +1124,10 @@ export function MobileOfficerPage() {
               key={id}
               type="button"
               onClick={() => setTab(id as MobileTab)}
-              className={`relative flex flex-col items-center justify-center gap-1 py-3 text-xs font-medium transition ${
-                tab === id
+              className={`relative flex flex-col items-center justify-center gap-1 py-3 text-xs font-medium transition ${tab === id
                   ? "border-t-2 border-[#0F2942] bg-slate-50 text-[#0F2942]"
                   : "text-slate-500"
-              }`}
+                }`}
             >
               <Icon size={19} />
               <span>{label}</span>
@@ -1272,11 +1299,10 @@ export function MobileOfficerPage() {
                       key={c.id}
                       type="button"
                       onClick={() => setPickerCategory(c.id)}
-                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${
-                        pickerCategory === c.id
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-medium ${pickerCategory === c.id
                           ? "bg-[#0F2942] text-white"
                           : "bg-white text-slate-600 ring-1 ring-slate-200"
-                      }`}
+                        }`}
                     >
                       {c.label}
                     </button>
@@ -1308,29 +1334,43 @@ export function MobileOfficerPage() {
                       <div className="truncate text-[11px] text-slate-500">
                         {resource.owner_name}
                       </div>
+                      {(resource.owner_contact_name ||
+                        resource.owner_contact_phone) && (
+                          <div className="truncate text-[11px] text-slate-600">
+                            {resource.owner_contact_name || resource.owner_name}
+                            {resource.owner_contact_phone
+                              ? ` · ${resource.owner_contact_phone}`
+                              : ""}
+                          </div>
+                        )}
                     </div>
-                    {resource.can_manage ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const targetId = pickerIssue.id;
-                          setPickerIssue(null);
-                          setBorrowModal({ resource, issueId: targetId });
-                        }}
-                        className="shrink-0 rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white"
-                      >
-                        ส่งช่วย
-                      </button>
-                    ) : (
-                      resource.owner_contact_phone && (
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {resource.owner_contact_phone && (
                         <a
                           href={`tel:${resource.owner_contact_phone.replace(/[^0-9+]/g, "")}`}
-                          className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1.5 text-[11px] font-medium text-white"
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium ${resource.can_manage
+                              ? "border border-slate-200 bg-slate-50 text-[#0F2942]"
+                              : "bg-[#0F2942] text-white"
+                            }`}
                         >
-                          โทรขอ
+                          <IconPhone size={11} />
+                          <span>{resource.can_manage ? "โทร" : "โทรขอ"}</span>
                         </a>
-                      )
-                    )}
+                      )}
+                      {resource.can_manage && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetId = pickerIssue.id;
+                            setPickerIssue(null);
+                            setBorrowModal({ resource, issueId: targetId });
+                          }}
+                          className="rounded-lg bg-amber-600 px-3 py-1.5 text-[11px] font-semibold text-white"
+                        >
+                          ส่งช่วย
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
