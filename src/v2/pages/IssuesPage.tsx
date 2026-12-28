@@ -821,58 +821,139 @@ export function IssuesPage() {
                     คลิกรายการหรือหมุดบนแผนที่เพื่อซูมและตรวจสอบ
                   </div>
                 </div>
-                <div className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
-                  {filteredAndSorted.map((iss) => {
-                    const vKey = iss.verification_status ?? "pending";
-                    const vMeta = VERIFICATION_STATUS_META[vKey];
-                    return (
-                      <button
-                        key={iss.id}
-                        type="button"
-                        onClick={() => setSelectedMapIssue(iss)}
-                        className="w-full px-4 py-3 text-left transition hover:bg-slate-50"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-semibold text-slate-900 line-clamp-1">
-                            {iss.village_name
-                              ? `${iss.village_name} · ${iss.subdistrict_name}`
-                              : `${iss.subdistrict_name} อ.${iss.district_name}`}
-                          </span>
-                          <span
-                            className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${iss.water_days_remaining < 7
-                                ? "bg-red-600 text-white"
-                                : iss.water_days_remaining <= 15
-                                  ? "bg-orange-600 text-white"
-                                  : "bg-yellow-400 text-yellow-950"
-                              }`}
+                <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
+                  {filteredAndSorted.length === 0 ? (
+                    <div className="p-8 text-center text-sm text-slate-400">
+                      ไม่พบจุดแจ้งเหตุที่ตรงกับเงื่อนไข
+                    </div>
+                  ) : (
+                    filteredAndSorted.map((iss) => {
+                      const isResolved = iss.status === "resolved";
+                      const isCritical =
+                        !isResolved && iss.water_days_remaining < 7;
+                      const isUrgent =
+                        !isResolved &&
+                        !isCritical &&
+                        iss.water_days_remaining <= 15;
+                      const cardTone = isResolved
+                        ? "border-emerald-200/80 border-l-emerald-600 bg-emerald-50/40 hover:bg-emerald-50/70"
+                        : isCritical
+                          ? "border-red-200/80 border-l-red-600 bg-red-50/70 hover:bg-red-50"
+                          : isUrgent
+                            ? "border-orange-200/80 border-l-orange-500 bg-orange-50/70 hover:bg-orange-50"
+                            : "border-yellow-200/80 border-l-yellow-500 bg-yellow-50/60 hover:bg-yellow-50";
+                      const dayBoxTone = isResolved
+                        ? "bg-emerald-600 text-white"
+                        : isCritical
+                          ? "bg-red-600 text-white"
+                          : isUrgent
+                            ? "bg-orange-600 text-white"
+                            : "bg-yellow-400 text-yellow-950";
+                      const vKey = iss.verification_status ?? "pending";
+
+                      return (
+                        <button
+                          key={iss.id}
+                          type="button"
+                          onClick={() => setSelectedMapIssue(iss)}
+                          className={`flex w-full items-center gap-3 rounded-xl border border-l-4 p-2.5 text-left transition ${cardTone}`}
+                        >
+                          {/* Prominent Water Days Left Block */}
+                          <div
+                            className={`flex h-12 w-14 shrink-0 flex-col items-center justify-center rounded-lg shadow-xs ${dayBoxTone}`}
                           >
-                            {iss.water_days_remaining} วัน
-                          </span>
-                        </div>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-                          <span>
-                            {iss.affected_people.toLocaleString()} คน · เปราะบาง{" "}
-                            <strong className="text-red-600">
-                              {iss.fragile_population}
-                            </strong>
-                          </span>
-                          <div className="flex items-center gap-1">
-                            {iss.assigned_resources.length > 0 && (
-                              <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-100 px-1.5 py-0.2 text-[9px] font-semibold text-sky-900">
-                                <IconTruck size={9} />
-                                {iss.assigned_resources.length}
-                              </span>
+                            {isResolved ? (
+                              <>
+                                <IconCheck size={18} />
+                                <span className="mt-0.5 text-[9px] font-medium">
+                                  แก้ไขแล้ว
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="text-xl font-bold leading-none tabular-nums">
+                                  {iss.water_days_remaining}
+                                </span>
+                                <span className="mt-0.5 text-[10px] font-medium opacity-95">
+                                  วัน
+                                </span>
+                              </>
                             )}
-                            <span
-                              className={`rounded-full border px-1.5 py-0.2 text-[9px] font-semibold ${vMeta.bg} ${vMeta.text}`}
-                            >
-                              {vMeta.label}
-                            </span>
                           </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+
+                          {/* Location + Prominent Impact Numbers */}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-xs font-semibold text-slate-900 truncate">
+                                {iss.village_name
+                                  ? `${iss.village_name} · ${iss.subdistrict_name}`
+                                  : `${iss.subdistrict_name} อ.${iss.district_name}`}
+                              </span>
+                              {vKey === "pending" && !isResolved ? (
+                                <span className="shrink-0 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900 ring-1 ring-amber-300">
+                                  รอตรวจ
+                                </span>
+                              ) : (
+                                <span
+                                  className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                    isResolved
+                                      ? "bg-white/90 text-emerald-800 ring-1 ring-emerald-200"
+                                      : iss.status === "in_progress"
+                                        ? "bg-white/90 text-amber-800 ring-1 ring-amber-200"
+                                        : "bg-white/90 text-emerald-800 ring-1 ring-emerald-200"
+                                  }`}
+                                >
+                                  {isResolved
+                                    ? "แก้ไขแล้ว"
+                                    : iss.status === "in_progress"
+                                      ? "กำลังช่วย"
+                                      : "ยืนยันแล้ว"}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                              <span className="text-sm font-bold tabular-nums text-slate-900">
+                                {iss.affected_people.toLocaleString()}{" "}
+                                <span className="text-[11px] font-medium text-slate-600">
+                                  คน
+                                </span>
+                              </span>
+                              <span className="text-sm font-bold tabular-nums text-red-700">
+                                เปราะบาง {iss.fragile_population}
+                              </span>
+                              <span className="text-[11px] text-slate-500">
+                                ({iss.affected_households} คร.
+                                {!isResolved && (
+                                  <>
+                                    {" "}
+                                    · ส่งภายใน{" "}
+                                    <strong className="text-slate-700">
+                                      {formatRunOutDate(
+                                        iss.updated_at,
+                                        iss.water_days_remaining,
+                                      )}
+                                    </strong>
+                                  </>
+                                )}
+                                )
+                              </span>
+                            </div>
+
+                            {iss.assigned_resources.length > 0 && (
+                              <div className="mt-1 flex flex-wrap items-center gap-1">
+                                <span className="inline-flex items-center gap-1 rounded-md bg-sky-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900 ring-1 ring-sky-200">
+                                  <IconTruck size={10} />
+                                  ส่งช่วยแล้ว {iss.assigned_resources.length}{" "}
+                                  รายการ
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
                 </div>
               </>
             )}
