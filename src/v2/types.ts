@@ -1,4 +1,5 @@
 export type UserRole =
+  | "super_admin"
   | "executive"
   | "admin"
   | "amphoe_officer"
@@ -15,6 +16,7 @@ export interface UserProfile {
   subdistrictName: string | null;
   organization: string;
   phone: string;
+  lineId?: string;
 }
 
 export interface DemoAccount {
@@ -90,6 +92,7 @@ export interface ResourceRecord {
   owner_lng?: number;
   owner_contact_name?: string;
   owner_contact_phone?: string;
+  owner_contact_line_id?: string;
   is_overdue?: boolean;
   current_district_code: string | null;
   current_district_name: string | null;
@@ -118,6 +121,7 @@ export interface AssignedResourceSummary {
   name: string;
   kind: string;
   owner_name: string;
+  owner_level?: "province" | "amphoe" | "tambon";
   status: ResourceStatus;
 }
 
@@ -189,10 +193,43 @@ export interface OfficerContact {
   role: UserRole;
   organization: string;
   phone: string;
+  line_id?: string;
   district_code: string | null;
   district_name: string | null;
   subdistrict_code: string | null;
   subdistrict_name: string | null;
+}
+
+export interface ManagedUser {
+  id: number;
+  username: string;
+  full_name: string;
+  role: UserRole;
+  organization: string;
+  phone: string;
+  line_id: string;
+  district_code: string | null;
+  district_name: string | null;
+  subdistrict_code: string | null;
+  subdistrict_name: string | null;
+  is_active: boolean;
+  approval_status?: "pending" | "approved" | "rejected";
+  created_at: string;
+}
+
+export interface UserInviteRecord {
+  token: string;
+  role: UserRole;
+  district_code: string | null;
+  district_name: string | null;
+  subdistrict_code: string | null;
+  subdistrict_name: string | null;
+  organization: string;
+  max_uses: number;
+  used_count: number;
+  expires_at: string;
+  created_by_name?: string | null;
+  remaining_uses?: number;
 }
 
 export interface ResourceHistoryItem {
@@ -207,6 +244,7 @@ export interface ResourceHistoryItem {
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {
+  super_admin: "ผู้ดูแลระบบสูงสุด (Super Admin)",
   executive: "ผู้บริหารจังหวัด",
   admin: "ผู้ดูแลระบบ (ปภ.จังหวัด)",
   amphoe_officer: "เจ้าหน้าที่อำเภอ",
@@ -238,7 +276,7 @@ export const RESOURCE_STATUS_META: Record<
     dot: "#0284C7",
   },
   borrowed: {
-    label: "ถูกยืมไปช่วยพื้นที่อื่น",
+    label: "ใช้งานข้ามพื้นที่",
     bg: "bg-amber-50 border-amber-300",
     text: "text-amber-900",
     dot: "#D97706",
@@ -307,3 +345,44 @@ export const OWNER_LEVEL_LABELS: Record<
   amphoe: "ระดับอำเภอ",
   tambon: "ระดับตำบล",
 };
+
+/** Context-aware badge for a resource shown inside an Issue detail panel */
+export function getIssueAssignedResourceBadge(ar: AssignedResourceSummary): {
+  label: string;
+  bg: string;
+  text: string;
+} {
+  if (ar.status === "maintenance") {
+    return {
+      label: "ขัดข้อง / ซ่อมบำรุง",
+      bg: "bg-red-50 border-red-200",
+      text: "text-red-800",
+    };
+  }
+  if (ar.status === "in_transit") {
+    return {
+      label: "กำลังเดินทางมา",
+      bg: "bg-cyan-50 border-cyan-200",
+      text: "text-cyan-900",
+    };
+  }
+  if (ar.owner_level === "province") {
+    return {
+      label: "สนับสนุนจากจังหวัด",
+      bg: "bg-indigo-50 border-indigo-200",
+      text: "text-indigo-900",
+    };
+  }
+  if (ar.status === "borrowed") {
+    return {
+      label: "ยืมจากต่างพื้นที่",
+      bg: "bg-amber-50 border-amber-300",
+      text: "text-amber-900",
+    };
+  }
+  return {
+    label: "ทรัพยากรในพื้นที่",
+    bg: "bg-sky-50 border-sky-200",
+    text: "text-sky-900",
+  };
+}

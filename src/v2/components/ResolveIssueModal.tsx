@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { api } from "../api";
-import { RESOURCE_STATUS_META, type DroughtIssue } from "../types";
+import {
+  getIssueAssignedResourceBadge,
+  type DroughtIssue,
+} from "../types";
 import { IconCheck, IconMapPin, IconTruck, IconX } from "./Icons";
 
 interface Props {
@@ -111,9 +114,7 @@ export function ResolveIssueModal({ issue, onClose, onResolved }: Props) {
               <div className="space-y-1.5">
                 {assigned.map((ar) => {
                   const checked = selectedIds.includes(ar.id);
-                  const stMeta =
-                    RESOURCE_STATUS_META[ar.status] ??
-                    RESOURCE_STATUS_META.in_use;
+                  const stMeta = getIssueAssignedResourceBadge(ar);
                   const isBorrowed = ar.status === "borrowed";
                   return (
                     <label

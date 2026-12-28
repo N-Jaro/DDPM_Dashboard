@@ -88,7 +88,8 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
             COALESCE(
               (SELECT json_agg(json_build_object(
                 'id', r.id, 'name', r.name, 'kind', r.kind,
-                'owner_name', r.owner_name, 'status', r.status
+                'owner_name', r.owner_name, 'owner_level', r.owner_level,
+                'status', r.status
               ))
               FROM resources r WHERE r.borrowed_issue_id = i.id),
               '[]'::json

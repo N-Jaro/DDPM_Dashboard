@@ -24,6 +24,7 @@ import {
 import { WaterLevelBox } from "../components/WaterLevelBox";
 import {
   CATEGORY_LABELS,
+  getIssueAssignedResourceBadge,
   ISSUE_STATUS_META,
   RESOURCE_STATUS_META,
   ROLE_LABELS,
@@ -586,9 +587,7 @@ export function MobileOfficerPage() {
                               </span>
                             </div>
                             {iss.assigned_resources.map((ar) => {
-                              const stMeta =
-                                RESOURCE_STATUS_META[ar.status] ??
-                                RESOURCE_STATUS_META.in_use;
+                              const stMeta = getIssueAssignedResourceBadge(ar);
                               return (
                                 <div
                                   key={ar.id}

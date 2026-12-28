@@ -21,6 +21,7 @@ import {
   IconUsers,
 } from "../components/Icons";
 import {
+  getIssueAssignedResourceBadge,
   ISSUE_STATUS_META,
   RESOURCE_STATUS_META,
   type DashboardSummary,
@@ -556,9 +557,7 @@ export function OverviewPage() {
                             const fullRes = resources.find(
                               (r) => r.id === ar.id,
                             );
-                            const stMeta =
-                              RESOURCE_STATUS_META[ar.status] ??
-                              RESOURCE_STATUS_META.in_use;
+                            const stMeta = getIssueAssignedResourceBadge(ar);
                             return (
                               <div
                                 key={ar.id}

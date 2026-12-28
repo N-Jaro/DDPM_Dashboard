@@ -20,8 +20,8 @@ import {
 } from "../components/Icons";
 import {
   CATEGORY_LABELS,
+  getIssueAssignedResourceBadge,
   ISSUE_STATUS_META,
-  RESOURCE_STATUS_META,
   VERIFICATION_STATUS_META,
   type DistrictItem,
   type DroughtIssue,
@@ -731,9 +731,7 @@ export function IssuesPage() {
                       </div>
                       <div className="space-y-1.5">
                         {selectedMapIssue.assigned_resources.map((ar) => {
-                          const stMeta =
-                            RESOURCE_STATUS_META[ar.status] ??
-                            RESOURCE_STATUS_META.in_use;
+                          const stMeta = getIssueAssignedResourceBadge(ar);
                           return (
                             <div
                               key={ar.id}
@@ -1638,9 +1636,7 @@ export function IssuesPage() {
                   </div>
                   <div className="space-y-1.5">
                     {detailIssue.assigned_resources.map((ar) => {
-                      const stMeta =
-                        RESOURCE_STATUS_META[ar.status] ??
-                        RESOURCE_STATUS_META.in_use;
+                      const stMeta = getIssueAssignedResourceBadge(ar);
                       return (
                         <div
                           key={ar.id}
