@@ -1007,6 +1007,14 @@ export function IssuesPage() {
                         <div className="font-medium text-slate-800">
                           {iss.reporter_name}
                         </div>
+                        {iss.reporter_line_user_id && (
+                          <div
+                            title={`LINE User ID: ${iss.reporter_line_user_id}`}
+                            className="mt-0.5 font-mono text-[10px] text-[#059669]"
+                          >
+                            LINE: {iss.reporter_line_user_id.slice(0, 12)}…
+                          </div>
+                        )}
                         {iss.reporter_phone && (
                           <a
                             href={`tel:${iss.reporter_phone.replace(/[^0-9+]/g, "")}`}

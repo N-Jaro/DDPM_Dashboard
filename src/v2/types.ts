@@ -147,6 +147,7 @@ export interface DroughtIssue {
   verified_by_name?: string | null;
   verification_note?: string;
   source_channel?: "web" | "mobile" | "line";
+  reporter_line_user_id?: string | null;
   photo_data?: string | null;
   created_at: string;
   updated_at: string;

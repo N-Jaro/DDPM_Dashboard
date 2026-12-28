@@ -60,6 +60,7 @@ ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS verified_by INTEGER REFERENC
 ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS verified_at TIMESTAMPTZ;
 ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS verification_note TEXT NOT NULL DEFAULT '';
 ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS source_channel TEXT NOT NULL DEFAULT 'web';
+ALTER TABLE drought_issues ADD COLUMN IF NOT EXISTS reporter_line_user_id TEXT;
 UPDATE drought_issues
 SET verification_status = 'verified', verified_at = COALESCE(verified_at, updated_at)
 WHERE status IN ('in_progress', 'resolved') AND verification_status = 'pending';

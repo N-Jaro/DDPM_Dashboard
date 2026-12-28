@@ -69,6 +69,30 @@ async function replyLine(replyToken: string, messages: unknown[]) {
   }
 }
 
+export async function pushLineText(toUserId: string | null | undefined, text: string) {
+  const { channelAccessToken } = getLineConfig();
+  if (!channelAccessToken || !toUserId) return;
+  try {
+    const res = await fetch("https://api.line.me/v2/bot/message/push", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${channelAccessToken}`,
+      },
+      body: JSON.stringify({
+        to: toUserId,
+        messages: [{ type: "text", text }],
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.text().catch(() => "");
+      console.error("[line] push failed:", res.status, err);
+    }
+  } catch (err) {
+    console.error("[line] push error:", err);
+  }
+}
+
 async function getLineDisplayName(userId: string): Promise<string> {
   const { channelAccessToken } = getLineConfig();
   if (!channelAccessToken || !userId) return "ผู้แจ้งผ่าน LINE";
@@ -343,9 +367,9 @@ async function createIssueFromLine(params: {
     `INSERT INTO drought_issues (
       title, description, district_code, subdistrict_code, village_name,
       water_days_remaining, affected_households, affected_people, fragile_population,
-      severity, status, verification_status, source_channel,
+      severity, status, verification_status, source_channel, reporter_line_user_id,
       latitude, longitude, reporter_name, reporter_phone
-    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open','pending','line',$11,$12,$13,$14)
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'open','pending','line',$11,$12,$13,$14,$15)
     RETURNING id`,
     [
       title,
@@ -358,6 +382,7 @@ async function createIssueFromLine(params: {
       params.people,
       params.fragile,
       severity,
+      params.userId || null,
       params.lat,
       params.lng,
       reporterName,

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
 import { canManageArea, requireAuth } from "../middleware/auth.js";
+import { pushLineText } from "./lineWebhook.js";
 
 export const issuesRouter = Router();
 
@@ -273,6 +274,13 @@ issuesRouter.patch("/:id", requireAuth, async (req, res) => {
     );
   }
 
+  if (d.status === "resolved" && issue.reporter_line_user_id) {
+    void pushLineText(
+      issue.reporter_line_user_id,
+      `✅ เรื่องแจ้งเหตุภัยแล้ง #${issue.id} (${issue.village_name || issue.title}) ได้รับการดำเนินการแก้ไขเรียบร้อยแล้วครับ`,
+    );
+  }
+
   res.json({ issue: updated.rows[0] });
 });
 
@@ -359,6 +367,15 @@ issuesRouter.post("/:id/verify", requireAuth, async (req, res) => {
      VALUES ($1, $2, $3, $4)`,
     [issue.id, nextStatus, noteText, user.id],
   );
+
+  if (issue.reporter_line_user_id) {
+    void pushLineText(
+      issue.reporter_line_user_id,
+      isRejected
+        ? `ℹ️ เรื่องแจ้งเหตุ #${issue.id} ถูกบันทึกเป็น: ${noteText}`
+        : `✅ ปภ. ตรวจสอบและยืนยันเรื่องแจ้งเหตุ #${issue.id} (${issue.village_name || issue.title}) เรียบร้อยแล้ว กำลังประสานจัดส่งทรัพยากรเข้าช่วยเหลือครับ`,
+    );
+  }
 
   res.json({ issue: updated.rows[0] });
 });
