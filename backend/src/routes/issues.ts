@@ -49,6 +49,37 @@ function computeSeverity(waterDays: number): "critical" | "urgent" | "watch" {
   return "watch";
 }
 
+function canUserVerifyIssue(
+  user: NonNullable<Express.Request["user"]>,
+  row: {
+    created_by?: number | null;
+    source_channel?: string | null;
+    district_code: string;
+    subdistrict_code: string;
+  },
+): boolean {
+  if (user.role === "super_admin" || user.role === "admin") {
+    return true;
+  }
+  if (row.source_channel !== "line" && row.created_by === user.id) {
+    return false;
+  }
+  if (
+    user.role === "amphoe_officer" &&
+    user.districtCode === row.district_code
+  ) {
+    return true;
+  }
+  if (
+    user.role === "tambon_officer" &&
+    row.source_channel === "line" &&
+    user.subdistrictCode === row.subdistrict_code
+  ) {
+    return true;
+  }
+  return false;
+}
+
 issuesRouter.get("/", requireAuth, async (req, res) => {
   const user = req.user!;
   const { status, districtCode, scope } = req.query;
@@ -111,12 +142,7 @@ issuesRouter.get("/", requireAuth, async (req, res) => {
   const enriched = rows.map((row) => ({
     ...row,
     can_manage: canManageArea(user, row.district_code, row.subdistrict_code),
-    can_verify:
-      row.created_by !== user.id &&
-      (user.role === "super_admin" ||
-        user.role === "admin" ||
-        (user.role === "amphoe_officer" &&
-          user.districtCode === row.district_code)),
+    can_verify: canUserVerifyIssue(user, row),
   }));
 
   res.json({ issues: enriched });
@@ -402,22 +428,14 @@ issuesRouter.post("/:id/verify", requireAuth, async (req, res) => {
     return;
   }
 
-  if (issue.created_by === user.id) {
-    res
-      .status(403)
-      .json({ error: "ผู้แจ้งเหตุไม่สามารถกดยืนยันเรื่องที่ตนเองแจ้งได้" });
-    return;
-  }
-
-  const canVerify =
-    user.role === "super_admin" ||
-    user.role === "admin" ||
-    (user.role === "amphoe_officer" &&
-      user.districtCode === issue.district_code);
-  if (!canVerify) {
-    res
-      .status(403)
-      .json({ error: "เฉพาะผู้ดูแลระบบ (ปภ.) หรือเจ้าหน้าที่อำเภอในเขตเท่านั้นที่สามารถยืนยันเหตุได้" });
+  if (!canUserVerifyIssue(user, issue)) {
+    const isSelf =
+      issue.source_channel !== "line" && issue.created_by === user.id;
+    res.status(403).json({
+      error: isSelf
+        ? "ผู้แจ้งเหตุไม่สามารถกดยืนยันเรื่องที่ตนเองแจ้งได้"
+        : "ไม่มีสิทธิ์ยืนยันเหตุภัยแล้งนอกเขตพื้นที่รับผิดชอบ",
+    });
     return;
   }
 
