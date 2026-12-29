@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import {
   IconClipboard,
+  IconMap,
   IconMapPin,
   IconShield,
   IconSmartphone,
+  IconTruck,
 } from "../components/Icons";
 import { ROLE_LABELS, type DemoAccount, type UserRole } from "../types";
 
@@ -14,55 +16,54 @@ const DEMO_ROLE_CONFIG: Array<{
   role: UserRole;
   preferredUsername: string;
   badgeClass: string;
-  desc: string;
 }> = [
   {
     role: "super_admin",
     preferredUsername: "superadmin",
-    badgeClass: "bg-purple-400/20 text-purple-200 ring-1 ring-purple-300/30",
-    desc: "จัดการบัญชีผู้ใช้งานทั้งหมดและควบคุมระบบ",
+    badgeClass: "bg-purple-100 text-purple-800",
   },
   {
     role: "executive",
     preferredUsername: "executive",
-    badgeClass: "bg-indigo-400/20 text-indigo-200 ring-1 ring-indigo-300/30",
-    desc: "ดูภาพรวมสถานการณ์และรายงานสรุปทั้ง 26 อำเภอ",
+    badgeClass: "bg-indigo-100 text-indigo-800",
   },
   {
     role: "admin",
     preferredUsername: "admin",
-    badgeClass: "bg-amber-400/20 text-amber-200 ring-1 ring-amber-300/30",
-    desc: "ยืนยันเหตุและจัดสรร/ยืมทรัพยากรทั้งจังหวัด",
+    badgeClass: "bg-amber-100 text-amber-900",
   },
   {
     role: "amphoe_officer",
     preferredUsername: "amphoe_banphai",
-    badgeClass: "bg-sky-400/20 text-sky-200 ring-1 ring-sky-300/30",
-    desc: "ตรวจสอบเหตุและจัดการทรัพยากรภายในอำเภอ",
+    badgeClass: "bg-sky-100 text-sky-900",
   },
   {
     role: "tambon_officer",
     preferredUsername: "tambon_dongkheng",
-    badgeClass: "bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-300/30",
-    desc: "แจ้งเหตุภัยแล้งและอัปเดตสถานะในเขตตำบล",
+    badgeClass: "bg-emerald-100 text-emerald-900",
   },
 ];
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [accounts, setAccounts] = useState<DemoAccount[]>([]);
+  const [showDemo, setShowDemo] = useState(
+    () => searchParams.get("demo") === "1",
+  );
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (!showDemo || accounts.length > 0) return;
     api
       .getDemoAccounts()
       .then((res) => setAccounts(res.accounts))
       .catch(() => {});
-  }, []);
+  }, [showDemo, accounts.length]);
 
   const roleDemoItems = useMemo(() => {
     return DEMO_ROLE_CONFIG.map((cfg) => {
@@ -89,48 +90,59 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-slate-50">
-      {/* Left: Executive Dark Navy Hero & Quick Demo Switcher */}
-      <div className="relative overflow-hidden lg:col-span-7 bg-gradient-to-br from-[#091A2B] via-[#0F2942] to-[#133554] text-white px-6 py-8 sm:px-10 lg:px-12 lg:py-10 flex flex-col justify-between">
-        {/* Subtle atmospheric grid + amber/sky glow */}
+      {/* Left: Official Government Command Portal Hero */}
+      <div className="relative overflow-hidden lg:col-span-7 bg-gradient-to-br from-[#081726] via-[#0F2942] to-[#133554] text-white px-6 py-10 sm:px-12 lg:px-14 lg:py-12 flex flex-col justify-between">
+        {/* Subtle dot grid + warm/sky atmospheric glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
           style={{
             backgroundImage:
-              "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.85) 1px, transparent 0)",
+              "radial-gradient(circle at 1px 1px, rgba(255,255,255,0.9) 1px, transparent 0)",
             backgroundSize: "28px 28px",
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-24 h-80 w-80 rounded-full bg-amber-500/15 blur-3xl"
+          className="pointer-events-none absolute -top-28 -right-24 h-96 w-96 rounded-full bg-amber-500/15 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-sky-400/10 blur-3xl"
+          className="pointer-events-none absolute -bottom-28 -left-24 h-96 w-96 rounded-full bg-sky-400/10 blur-3xl"
         />
 
-        <div className="relative z-10 mx-auto w-full max-w-2xl space-y-6">
-          {/* Official Crest & Title */}
-          <div className="flex items-start gap-4">
-            <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-[#0F2942] shadow-lg shadow-amber-500/25">
-              <IconShield size={26} />
+        {/* Top Official Identity */}
+        <div className="relative z-10 mx-auto w-full max-w-xl">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-[#0F2942] shadow-lg shadow-amber-500/25">
+              <IconShield size={25} />
             </div>
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/15 px-3 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-400/25">
-                กรมป้องกันและบรรเทาสาธารณภัย · จังหวัดขอนแก่น
+              <div className="text-xs font-semibold tracking-wide text-amber-300">
+                กรมป้องกันและบรรเทาสาธารณภัย
               </div>
-              <h1 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white leading-snug">
-                ระบบบริหารจัดการภัยแล้งและทรัพยากร
-              </h1>
-              <p className="mt-1 text-sm text-slate-300">
-                ติดตามจุดขาดแคลนน้ำ ตรวจสอบยืนยันเหตุ และประสานจัดสรรรถน้ำ–เครื่องจักรข้ามพื้นที่แบบเรียลไทม์
-              </p>
+              <div className="text-sm font-medium text-slate-200">
+                สำนักงาน ปภ. จังหวัดขอนแก่น
+              </div>
             </div>
           </div>
+        </div>
 
-          {/* Coverage Stats Strip */}
-          <div className="grid grid-cols-3 gap-2.5">
+        {/* Center Hero Copy + Coverage Stats + 3 Capabilities */}
+        <div className="relative z-10 mx-auto my-10 w-full max-w-xl space-y-7">
+          <div>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white leading-tight">
+              ระบบบริหารจัดการภัยแล้ง
+              <span className="block text-amber-300">และทรัพยากรจังหวัดขอนแก่น</span>
+            </h1>
+            <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-300">
+              ศูนย์รวมข้อมูลจุดขาดแคลนน้ำ รถบรรทุกน้ำ เครื่องสูบน้ำ และแหล่งน้ำดิบทั้งจังหวัด
+              เพื่อสนับสนุนการตัดสินใจและส่งความช่วยเหลือถึงหมู่บ้านได้อย่างรวดเร็ว
+            </p>
+          </div>
+
+          {/* 3 Coverage KPI Tiles */}
+          <div className="grid grid-cols-3 gap-3">
             {[
               { value: "26", label: "อำเภอครอบคลุม" },
               { value: "199", label: "ตำบล / อปท." },
@@ -138,98 +150,59 @@ export function LoginPage() {
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-2.5 backdrop-blur-xs"
+                className="rounded-2xl border border-white/10 bg-white/[0.06] px-4 py-3.5 backdrop-blur-xs"
               >
-                <div className="text-xl font-bold tabular-nums text-white">
+                <div className="text-2xl font-bold tabular-nums text-white">
                   {stat.value}
                 </div>
-                <div className="text-[11px] text-slate-300">{stat.label}</div>
+                <div className="mt-0.5 text-xs text-slate-300">
+                  {stat.label}
+                </div>
               </div>
             ))}
           </div>
 
-          {/* Compact Glassmorphic Demo Role Switcher */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                ทดลองเข้าใช้งานตามบทบาท (Demo)
-              </span>
-              <span className="text-[11px] text-slate-400">
-                คลิกเพื่อเข้าสู่ระบบทันที
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {roleDemoItems.map(({ role, badgeClass, desc, account }) => {
-                if (!account) return null;
-                const isLocal =
-                  role === "tambon_officer" || role === "amphoe_officer";
-                const areaLabel = account.subdistrict_name
-                  ? `${account.subdistrict_name} อ.${account.district_name}`
-                  : account.district_name
-                    ? `อ.${account.district_name}`
-                    : "ทั้งจังหวัดขอนแก่น";
-
-                return (
-                  <div
-                    key={role}
-                    className="group flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] px-4 py-3 transition hover:border-white/20 hover:bg-white/[0.09]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-lg px-2 py-0.5 text-[11px] font-semibold ${badgeClass}`}
-                        >
-                          {ROLE_LABELS[role]}
-                        </span>
-                        <span className="text-[11px] font-mono text-slate-400">
-                          @{account.username}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-400">
-                          <IconMapPin size={10} />
-                          <span>{areaLabel}</span>
-                        </span>
-                      </div>
-                      <div className="mt-1 text-xs text-slate-200/90 truncate">
-                        {desc}
-                      </div>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          doLogin(account.username, "ddpm1234", false)
-                        }
-                        className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F2942] shadow-xs transition hover:bg-amber-400 hover:text-[#0F2942] disabled:opacity-50"
-                      >
-                        เข้าใช้งาน
-                      </button>
-                      {isLocal && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            doLogin(account.username, "ddpm1234", true)
-                          }
-                          title="เปิดโหมดมือถือภาคสนาม"
-                          className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/30 bg-emerald-400/15 px-2.5 py-1.5 text-xs font-medium text-emerald-200 transition hover:bg-emerald-400/25 disabled:opacity-50"
-                        >
-                          <IconSmartphone size={13} />
-                          <span>มือถือ</span>
-                        </button>
-                      )}
-                    </div>
+          {/* 3 Core Platform Capabilities */}
+          <div className="space-y-3">
+            {[
+              {
+                icon: <IconMap size={18} />,
+                title: "ศูนย์บัญชาการแผนที่แบบเรียลไทม์",
+                desc: "จัดลำดับหมู่บ้านวิกฤตตามวันน้ำคงเหลือ พร้อมกำหนดวันส่งน้ำและขอบเขตปกครอง",
+              },
+              {
+                icon: <IconTruck size={18} />,
+                title: "บริหารรถน้ำ–เครื่องจักร และยืมข้ามพื้นที่",
+                desc: "ค้นหาทรัพยากรพร้อมใช้ที่ใกล้จุดเกิดเหตุที่สุด พร้อมประสานต้นสังกัดและติดตามการคืน",
+              },
+              {
+                icon: <IconSmartphone size={18} />,
+                title: "รับแจ้งเหตุผ่าน LINE OA (@201blisz) และมือถือ",
+                desc: "พื้นที่รายงานพิกัดพร้อมภาพถ่ายได้ทันที และเจ้าหน้าที่โทรตรวจสอบยืนยันก่อนสั่งการ",
+              },
+            ].map((item) => (
+              <div
+                key={item.title}
+                className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3.5"
+              >
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300 ring-1 ring-amber-400/25">
+                  {item.icon}
+                </div>
+                <div>
+                  <div className="text-sm font-semibold text-white">
+                    {item.title}
                   </div>
-                );
-              })}
-            </div>
+                  <div className="mt-0.5 text-xs leading-relaxed text-slate-300">
+                    {item.desc}
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 
-        {/* Left Footer Links */}
-        <div className="relative z-10 mx-auto mt-6 flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs text-slate-300">
+        {/* Bottom Public Links */}
+        <div className="relative z-10 mx-auto flex w-full max-w-xl flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-5 text-xs text-slate-300">
           <div className="flex flex-wrap items-center gap-2">
             <a
               href="/manual/"
@@ -248,21 +221,21 @@ export function LoginPage() {
             </Link>
           </div>
           <span className="text-[11px] text-slate-400">
-            DDPM Khon Kaen Platform v2
+            DDPM Khon Kaen v2
           </span>
         </div>
       </div>
 
-      {/* Right: Clean Centered Officer Sign-In Panel */}
-      <div className="lg:col-span-5 flex items-center justify-center px-6 py-10 sm:px-10 bg-slate-50">
-        <div className="w-full max-w-md space-y-6">
+      {/* Right: Clean Production Officer Sign-In Panel */}
+      <div className="lg:col-span-5 flex flex-col items-center justify-center px-6 py-10 sm:px-10 bg-slate-50">
+        <div className="w-full max-w-md space-y-5">
           <div className="rounded-3xl border border-slate-200/90 bg-white p-7 sm:p-8 shadow-sm">
             <div>
               <h2 className="text-xl font-bold tracking-tight text-slate-900">
                 เข้าสู่ระบบสำหรับเจ้าหน้าที่
               </h2>
               <p className="mt-1 text-xs text-slate-500">
-                กรอกชื่อผู้ใช้หรือเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับหน่วยงาน
+                ใช้ชื่อผู้ใช้หรือเบอร์โทรศัพท์ที่ลงทะเบียนไว้กับหน่วยงาน
               </p>
             </div>
 
@@ -288,7 +261,7 @@ export function LoginPage() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="เช่น 0897112233 หรือ admin"
+                  placeholder="เช่น 0897112233 หรือชื่อผู้ใช้"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-sm text-slate-900 transition focus:border-[#0F2942] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -328,26 +301,99 @@ export function LoginPage() {
             >
               ลงทะเบียนบัญชีเจ้าหน้าที่ใหม่ (อำเภอ / ตำบล)
             </Link>
-
-            <div className="mt-5 rounded-xl bg-slate-50 px-3.5 py-2.5 text-center text-[11px] text-slate-500">
-              รหัสผ่านสำหรับบัญชีทดสอบทุกบทบาท:{" "}
-              <code className="rounded bg-slate-200/80 px-1.5 py-0.5 font-semibold text-slate-800">
-                ddpm1234
-              </code>
-            </div>
           </div>
 
-          <div className="text-center text-xs text-slate-500">
-            ต้องการดูขั้นตอนการใช้งาน?{" "}
+          {/* Subtle Footer Links + Collapsible Hidden Demo Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
             <a
               href="/manual/"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[#0F2942] underline underline-offset-2 hover:text-amber-700"
+              className="font-medium text-[#0F2942] hover:underline"
             >
-              เปิดคู่มือการใช้งานระบบ (เปิดดู / พิมพ์ PDF)
+              คู่มือการใช้งานระบบ (PDF)
             </a>
+            <button
+              type="button"
+              onClick={() => setShowDemo((v) => !v)}
+              className="text-[11px] font-medium text-slate-400 transition hover:text-slate-700"
+            >
+              {showDemo ? "ซ่อนบัญชีทดสอบ" : "โหมดทดสอบระบบ (Demo)"}
+            </button>
           </div>
+
+          {/* Hidden by default — revealed only when clicked or /login?demo=1 */}
+          {showDemo && (
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-800">
+                  เข้าใช้งานด่วนด้วยบัญชีทดสอบ
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  รหัสผ่าน{" "}
+                  <code className="rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700">
+                    ddpm1234
+                  </code>
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {roleDemoItems.map(({ role, badgeClass, account }) => {
+                  if (!account) return null;
+                  const isLocal =
+                    role === "tambon_officer" || role === "amphoe_officer";
+                  const areaLabel = account.subdistrict_name
+                    ? `${account.subdistrict_name} อ.${account.district_name}`
+                    : account.district_name
+                      ? `อ.${account.district_name}`
+                      : "ทั้งจังหวัด";
+                  return (
+                    <div
+                      key={role}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${badgeClass}`}
+                          >
+                            {ROLE_LABELS[role]}
+                          </span>
+                          <span className="truncate text-[10px] text-slate-400">
+                            <IconMapPin size={9} className="mr-0.5 inline" />
+                            {areaLabel}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            doLogin(account.username, "ddpm1234", false)
+                          }
+                          className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#173a5c] disabled:opacity-50"
+                        >
+                          เข้าใช้
+                        </button>
+                        {isLocal && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              doLogin(account.username, "ddpm1234", true)
+                            }
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            มือถือ
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
