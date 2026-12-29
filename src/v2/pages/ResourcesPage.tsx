@@ -639,17 +639,28 @@ export function ResourcesPage() {
           <div className="lg:col-span-4 flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs max-h-[540px] lg:max-h-none lg:h-full">
             {selectedResource ? (
               <>
-                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
                   <button
                     type="button"
                     onClick={() => setSelectedResource(null)}
-                    className="text-xs font-medium text-[#0F2942] hover:underline"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#173a5c]"
                   >
-                    ← กลับรายการทั้งหมด
+                    <span>←</span>
+                    <span>กลับรายการทั้งหมด</span>
                   </button>
-                  <span className="rounded-md bg-slate-200/70 px-2 py-0.5 text-[10px] font-medium text-slate-700">
-                    {CATEGORY_LABELS[selectedResource.category]}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-md bg-slate-200/70 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                      {CATEGORY_LABELS[selectedResource.category]}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedResource(null)}
+                      aria-label="ปิดรายละเอียด"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
+                    >
+                      <IconX size={14} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto p-4">

@@ -20,6 +20,7 @@ import {
   IconSwap,
   IconTruck,
   IconUsers,
+  IconX,
 } from "../components/Icons";
 import {
   getIssueAssignedResourceBadge,
@@ -429,14 +430,23 @@ export function OverviewPage() {
         <div className="lg:col-span-4 flex min-h-0 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden max-h-[560px] lg:max-h-none lg:h-full">
           {hasDetailOpen ? (
             <>
-              {/* Clean Back Bar */}
-              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+              {/* Prominent Back & Close Bar */}
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
                 <button
                   type="button"
                   onClick={clearSelection}
-                  className="text-xs font-medium text-[#0F2942] hover:underline"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#173a5c]"
                 >
-                  ← กลับรายการจุดแจ้งเหตุ ({activeIssues.length})
+                  <span>←</span>
+                  <span>กลับรายการ ({activeIssues.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  aria-label="ปิดรายละเอียด"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 transition hover:bg-red-600 hover:text-white"
+                >
+                  <IconX size={14} />
                 </button>
               </div>
 
