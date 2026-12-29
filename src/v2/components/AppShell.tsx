@@ -95,7 +95,8 @@ export function AppShell() {
         </NavLink>
         {(user.role === "super_admin" ||
           user.role === "admin" ||
-          user.role === "amphoe_officer") && (
+          user.role === "amphoe_officer" ||
+          user.role === "tambon_officer") && (
           <NavLink
             to="/users"
             onClick={() => setMobileMenuOpen(false)}
@@ -105,7 +106,9 @@ export function AppShell() {
             <span>
               {user.role === "super_admin"
                 ? "จัดการผู้ใช้งาน"
-                : "อนุมัติ / เชิญเจ้าหน้าที่"}
+                : user.role === "tambon_officer"
+                  ? "เชิญ / ทีมงานตำบล"
+                  : "อนุมัติ / เชิญเจ้าหน้าที่"}
             </span>
           </NavLink>
         )}

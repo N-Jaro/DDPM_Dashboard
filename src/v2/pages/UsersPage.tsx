@@ -50,13 +50,15 @@ function parseCsvLines(text: string): string[][] {
 export function UsersPage() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === "super_admin";
+  const isTambon = user?.role === "tambon_officer";
   const canOnboard =
     user?.role === "super_admin" ||
     user?.role === "admin" ||
-    user?.role === "amphoe_officer";
+    user?.role === "amphoe_officer" ||
+    user?.role === "tambon_officer";
 
   const [activeTab, setActiveTab] = useState<PageTab>(
-    isSuperAdmin ? "users" : "pending",
+    isSuperAdmin ? "users" : isTambon ? "invites" : "pending",
   );
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [pendingUsers, setPendingUsers] = useState<ManagedUser[]>([]);
@@ -97,9 +99,13 @@ export function UsersPage() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [invRole, setInvRole] = useState<UserRole>("tambon_officer");
   const [invDistrict, setInvDistrict] = useState(user?.districtCode || "");
-  const [invSubdistrict, setInvSubdistrict] = useState("");
+  const [invSubdistrict, setInvSubdistrict] = useState(
+    user?.subdistrictCode || "",
+  );
   const [invSubdistricts, setInvSubdistricts] = useState<SubdistrictItem[]>([]);
-  const [invOrg, setInvOrg] = useState("");
+  const [invOrg, setInvOrg] = useState(
+    user?.role === "tambon_officer" ? user.organization || "" : "",
+  );
   const [invMaxUses, setInvMaxUses] = useState(10);
   const [invDays, setInvDays] = useState(7);
   const [invError, setInvError] = useState("");
@@ -341,16 +347,22 @@ export function UsersPage() {
     setInvSaving(true);
     try {
       const effectiveRole: UserRole =
-        user?.role === "amphoe_officer" ? "tambon_officer" : invRole;
+        user?.role === "amphoe_officer" || user?.role === "tambon_officer"
+          ? "tambon_officer"
+          : invRole;
       const effectiveDist =
-        user?.role === "amphoe_officer"
+        user?.role === "amphoe_officer" || user?.role === "tambon_officer"
           ? user.districtCode
           : effectiveRole === "amphoe_officer" ||
               effectiveRole === "tambon_officer"
             ? invDistrict || null
             : null;
       const effectiveSub =
-        effectiveRole === "tambon_officer" ? invSubdistrict || null : null;
+        user?.role === "tambon_officer"
+          ? user.subdistrictCode
+          : effectiveRole === "tambon_officer"
+            ? invSubdistrict || null
+            : null;
 
       await api.createInvite({
         role: effectiveRole,
@@ -614,7 +626,8 @@ export function UsersPage() {
           <span>
             {isSuperAdmin
               ? "รายชื่อผู้ใช้งานทั้งหมด"
-              : user?.role === "amphoe_officer"
+              : user?.role === "amphoe_officer" ||
+                  user?.role === "tambon_officer"
                 ? "เจ้าหน้าที่ในเขตของฉัน"
                 : "รายชื่อเจ้าหน้าที่ในพื้นที่"}
           </span>
@@ -766,7 +779,8 @@ export function UsersPage() {
                 </option>
               ))}
             </select>
-            {user?.role !== "amphoe_officer" && (
+            {user?.role !== "amphoe_officer" &&
+              user?.role !== "tambon_officer" && (
               <select
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
@@ -1082,7 +1096,8 @@ export function UsersPage() {
                   {invError}
                 </div>
               )}
-              {user?.role !== "amphoe_officer" && (
+              {user?.role !== "amphoe_officer" &&
+                user?.role !== "tambon_officer" && (
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     บทบาทที่จะได้รับ
@@ -1105,7 +1120,8 @@ export function UsersPage() {
               )}
               {(invRole === "amphoe_officer" ||
                 invRole === "tambon_officer" ||
-                user?.role === "amphoe_officer") && (
+                user?.role === "amphoe_officer" ||
+                user?.role === "tambon_officer") && (
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1113,7 +1129,10 @@ export function UsersPage() {
                     </label>
                     <select
                       required
-                      disabled={user?.role === "amphoe_officer"}
+                      disabled={
+                        user?.role === "amphoe_officer" ||
+                        user?.role === "tambon_officer"
+                      }
                       value={invDistrict}
                       onChange={(e) => {
                         setInvDistrict(e.target.value);
@@ -1130,16 +1149,18 @@ export function UsersPage() {
                     </select>
                   </div>
                   {(invRole === "tambon_officer" ||
-                    user?.role === "amphoe_officer") && (
+                    user?.role === "amphoe_officer" ||
+                    user?.role === "tambon_officer") && (
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         ตำบล
                       </label>
                       <select
                         required
+                        disabled={user?.role === "tambon_officer"}
                         value={invSubdistrict}
                         onChange={(e) => setInvSubdistrict(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm disabled:bg-slate-100"
                       >
                         <option value="">— เลือกตำบล —</option>
                         {invSubdistricts.map((s) => (

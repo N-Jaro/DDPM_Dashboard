@@ -84,13 +84,14 @@ const bulkImportSchema = z.object({
 
 usersRouter.use(requireAuth);
 
-// ─── Delegated Approval Queue (super_admin, admin, amphoe_officer) ───
+// ─── Delegated Approval Queue (super_admin, admin, amphoe_officer, tambon_officer) ───
 usersRouter.get("/pending", async (req, res) => {
   const actor = req.user!;
   if (
     actor.role !== "super_admin" &&
     actor.role !== "admin" &&
-    actor.role !== "amphoe_officer"
+    actor.role !== "amphoe_officer" &&
+    actor.role !== "tambon_officer"
   ) {
     res.status(403).json({ error: "ไม่มีสิทธิ์ดูคำขอลงทะเบียน" });
     return;
@@ -105,6 +106,11 @@ usersRouter.get("/pending", async (req, res) => {
     params.push(actor.districtCode);
     where.push(
       `u.role = 'tambon_officer' AND u.district_code = $${params.length}`,
+    );
+  } else if (actor.role === "tambon_officer") {
+    params.push(actor.subdistrictCode);
+    where.push(
+      `u.role = 'tambon_officer' AND u.subdistrict_code = $${params.length}`,
     );
   }
 
@@ -128,7 +134,8 @@ usersRouter.post("/:id/approve", async (req, res) => {
   if (
     actor.role !== "super_admin" &&
     actor.role !== "admin" &&
-    actor.role !== "amphoe_officer"
+    actor.role !== "amphoe_officer" &&
+    actor.role !== "tambon_officer"
   ) {
     res.status(403).json({ error: "ไม่มีสิทธิ์อนุมัติคำขอลงทะเบียน" });
     return;
@@ -171,6 +178,16 @@ usersRouter.post("/:id/approve", async (req, res) => {
     });
     return;
   }
+  if (
+    actor.role === "tambon_officer" &&
+    (target.role !== "tambon_officer" ||
+      target.subdistrict_code !== actor.subdistrictCode)
+  ) {
+    res.status(403).json({
+      error: "เจ้าหน้าที่ตำบลสามารถอนุมัติได้เฉพาะเจ้าหน้าที่ในเขตตำบลของตนเท่านั้น",
+    });
+    return;
+  }
 
   const approved = parsed.data.decision === "approved";
   const { rows } = await pool.query(
@@ -184,13 +201,14 @@ usersRouter.post("/:id/approve", async (req, res) => {
   res.json({ user: rows[0] });
 });
 
-// ─── Area Invite Links (super_admin, admin, amphoe_officer) ───
+// ─── Area Invite Links (super_admin, admin, amphoe_officer, tambon_officer) ───
 usersRouter.get("/invites", async (req, res) => {
   const actor = req.user!;
   if (
     actor.role !== "super_admin" &&
     actor.role !== "admin" &&
-    actor.role !== "amphoe_officer"
+    actor.role !== "amphoe_officer" &&
+    actor.role !== "tambon_officer"
   ) {
     res.status(403).json({ error: "ไม่มีสิทธิ์ดูลิงก์เชิญ" });
     return;
@@ -201,6 +219,9 @@ usersRouter.get("/invites", async (req, res) => {
   if (actor.role === "amphoe_officer") {
     params.push(actor.districtCode);
     where.push(`i.district_code = $${params.length}`);
+  } else if (actor.role === "tambon_officer") {
+    params.push(actor.subdistrictCode);
+    where.push(`i.subdistrict_code = $${params.length}`);
   }
 
   const { rows } = await pool.query(
@@ -223,7 +244,8 @@ usersRouter.post("/invites", async (req, res) => {
   if (
     actor.role !== "super_admin" &&
     actor.role !== "admin" &&
-    actor.role !== "amphoe_officer"
+    actor.role !== "amphoe_officer" &&
+    actor.role !== "tambon_officer"
   ) {
     res.status(403).json({ error: "ไม่มีสิทธิ์สร้างลิงก์เชิญ" });
     return;
@@ -240,7 +262,11 @@ usersRouter.post("/invites", async (req, res) => {
   let districtCode: string | null = d.district_code || null;
   let subdistrictCode: string | null = d.subdistrict_code || null;
 
-  if (actor.role === "amphoe_officer") {
+  if (actor.role === "tambon_officer") {
+    role = "tambon_officer";
+    districtCode = actor.districtCode;
+    subdistrictCode = actor.subdistrictCode;
+  } else if (actor.role === "amphoe_officer") {
     role = "tambon_officer";
     districtCode = actor.districtCode;
   } else if (actor.role === "admin") {
@@ -291,13 +317,14 @@ usersRouter.post("/invites", async (req, res) => {
   res.status(201).json({ invite: rows[0] });
 });
 
-// ─── Scoped Officer Roster (super_admin: all, admin: province+local, amphoe_officer: own district) ───
+// ─── Scoped Officer Roster (super_admin: all, admin: province+local, amphoe_officer: own district, tambon_officer: own subdistrict) ───
 usersRouter.get("/", async (req, res) => {
   const actor = req.user!;
   if (
     actor.role !== "super_admin" &&
     actor.role !== "admin" &&
-    actor.role !== "amphoe_officer"
+    actor.role !== "amphoe_officer" &&
+    actor.role !== "tambon_officer"
   ) {
     res.status(403).json({ error: "ไม่มีสิทธิ์ดูรายชื่อผู้ใช้งาน" });
     return;
@@ -313,6 +340,11 @@ usersRouter.get("/", async (req, res) => {
     params.push(actor.districtCode);
     where.push(
       `u.district_code = $${params.length} AND u.role IN ('amphoe_officer', 'tambon_officer')`,
+    );
+  } else if (actor.role === "tambon_officer") {
+    params.push(actor.subdistrictCode);
+    where.push(
+      `u.subdistrict_code = $${params.length} AND u.role = 'tambon_officer'`,
     );
   }
 
