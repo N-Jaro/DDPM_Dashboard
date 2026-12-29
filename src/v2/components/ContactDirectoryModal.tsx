@@ -114,9 +114,12 @@ export function ContactDirectoryModal({ onClose }: ContactDirectoryModalProps) {
 
   const copyPhone = async (c: OfficerContact) => {
     try {
-      await navigator.clipboard.writeText(
-        `${cleanDisplayName(c.full_name)} (${c.organization}) โทร ${c.phone}`,
-      );
+      const parts = [
+        `${cleanDisplayName(c.full_name)} (${c.organization})`,
+        c.phone ? `โทร ${c.phone}` : "",
+        c.line_id ? `LINE: ${c.line_id}` : "",
+      ].filter(Boolean);
+      await navigator.clipboard.writeText(parts.join(" "));
       setCopiedId(c.id);
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
@@ -190,31 +193,41 @@ export function ContactDirectoryModal({ onClose }: ContactDirectoryModalProps) {
                 </div>
 
                 {/* Consistently aligned action column */}
-                <div className="flex shrink-0 items-center gap-2 sm:pl-3">
-                  {c.phone ? (
-                    <>
-                      <a
-                        href={`tel:${c.phone.replace(/[^0-9+]/g, "")}`}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-medium tabular-nums text-white shadow-xs transition hover:bg-[#173a5c]"
-                      >
-                        <IconPhone size={13} />
-                        <span>{c.phone}</span>
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => copyPhone(c)}
-                        title="คัดลอกชื่อและเบอร์โทร"
-                        className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                      >
-                        {copiedId === c.id ? (
-                          <IconCheck size={14} className="text-emerald-600" />
-                        ) : (
-                          <IconClipboard size={14} />
-                        )}
-                      </button>
-                    </>
+                <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pl-3">
+                  {c.phone && (
+                    <a
+                      href={`tel:${c.phone.replace(/[^0-9+]/g, "")}`}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-medium tabular-nums text-white shadow-xs transition hover:bg-[#173a5c]"
+                    >
+                      <IconPhone size={13} />
+                      <span>{c.phone}</span>
+                    </a>
+                  )}
+                  {c.line_id && (
+                    <a
+                      href={`https://line.me/ti/p/~${encodeURIComponent(c.line_id.replace(/^@/, ""))}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#06C755]/12 px-3 py-2 text-xs font-semibold text-[#048C3C] ring-1 ring-[#06C755]/30 transition hover:bg-[#06C755] hover:text-white"
+                    >
+                      <span>LINE: {c.line_id}</span>
+                    </a>
+                  )}
+                  {c.phone || c.line_id ? (
+                    <button
+                      type="button"
+                      onClick={() => copyPhone(c)}
+                      title="คัดลอกชื่อ เบอร์โทร และ LINE"
+                      className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      {copiedId === c.id ? (
+                        <IconCheck size={14} className="text-emerald-600" />
+                      ) : (
+                        <IconClipboard size={14} />
+                      )}
+                    </button>
                   ) : (
-                    <span className="text-xs text-slate-400">ยังไม่มีเบอร์โทร</span>
+                    <span className="text-xs text-slate-400">ยังไม่มีข้อมูลติดต่อ</span>
                   )}
                 </div>
               </div>

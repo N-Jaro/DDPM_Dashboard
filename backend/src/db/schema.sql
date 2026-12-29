@@ -20,12 +20,32 @@ CREATE TABLE IF NOT EXISTS users (
   username TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   full_name TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('executive', 'admin', 'amphoe_officer', 'tambon_officer')),
+  role TEXT NOT NULL CHECK (role IN ('super_admin', 'executive', 'admin', 'amphoe_officer', 'tambon_officer')),
   district_code TEXT REFERENCES districts(code),
   subdistrict_code TEXT REFERENCES subdistricts(code),
   organization TEXT NOT NULL,
   phone TEXT DEFAULT '',
+  line_id TEXT NOT NULL DEFAULT '',
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  approval_status TEXT NOT NULL DEFAULT 'approved' CHECK (approval_status IN ('pending', 'approved', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS line_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS approval_status TEXT NOT NULL DEFAULT 'approved';
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('super_admin', 'executive', 'admin', 'amphoe_officer', 'tambon_officer'));
+
+CREATE TABLE IF NOT EXISTS user_invites (
+  token TEXT PRIMARY KEY,
+  role TEXT NOT NULL CHECK (role IN ('admin', 'executive', 'amphoe_officer', 'tambon_officer')),
+  district_code TEXT REFERENCES districts(code),
+  subdistrict_code TEXT REFERENCES subdistricts(code),
+  organization TEXT NOT NULL DEFAULT '',
+  max_uses INTEGER NOT NULL DEFAULT 5,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_by INTEGER REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -100,6 +120,9 @@ ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_capacity_m3 DOUBLE PRECISIO
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_current_m3 DOUBLE PRECISION;
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS water_percent INTEGER;
 ALTER TABLE resources ADD COLUMN IF NOT EXISTS photo_data TEXT;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS owner_contact_name TEXT;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS owner_contact_phone TEXT;
+ALTER TABLE resources ADD COLUMN IF NOT EXISTS owner_contact_line_id TEXT;
 
 CREATE TABLE IF NOT EXISTS resource_assignments (
   id SERIAL PRIMARY KEY,

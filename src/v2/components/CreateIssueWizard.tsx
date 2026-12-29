@@ -206,13 +206,12 @@ export function CreateIssueWizard({
           ].map((s) => (
             <div
               key={s.n}
-              className={`rounded-lg py-2 ${
-                step === s.n
-                  ? "bg-[#0F2942] text-white shadow-xs"
-                  : step > s.n
-                    ? "bg-emerald-50 text-emerald-800"
-                    : "bg-white text-slate-400"
-              }`}
+              className={`rounded-lg py-2 ${step === s.n
+                ? "bg-[#0F2942] text-white shadow-xs"
+                : step > s.n
+                  ? "bg-emerald-50 text-emerald-800"
+                  : "bg-white text-slate-400"
+                }`}
             >
               {s.label}
             </div>
@@ -355,11 +354,10 @@ export function CreateIssueWizard({
                       key={d}
                       type="button"
                       onClick={() => setWaterDays(String(d))}
-                      className={`rounded-xl border px-3.5 py-2 text-xs font-medium ${
-                        waterDays === String(d)
-                          ? "border-[#0F2942] bg-[#0F2942] text-white"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      }`}
+                      className={`rounded-xl border px-3.5 py-2 text-xs font-medium ${waterDays === String(d)
+                        ? "border-[#0F2942] bg-[#0F2942] text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
                     >
                       {d} วัน
                     </button>
@@ -527,13 +525,12 @@ export function CreateIssueWizard({
                     </div>
                   </div>
                   <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${
-                      Number(waterDays) < 7
-                        ? "bg-red-600"
-                        : Number(waterDays) <= 15
-                          ? "bg-orange-600"
-                          : "bg-yellow-600"
-                    }`}
+                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold text-white ${Number(waterDays) < 7
+                      ? "bg-red-600"
+                      : Number(waterDays) <= 15
+                        ? "bg-orange-600"
+                        : "bg-yellow-600"
+                      }`}
                   >
                     น้ำเหลือ {waterDays || 0} วัน
                   </span>

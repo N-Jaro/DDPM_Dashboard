@@ -184,12 +184,12 @@ areasRouter.get("/contacts", requireAuth, async (req, res) => {
   if (typeof search === "string" && search.trim()) {
     params.push(`%${search.trim()}%`);
     where.push(
-      `(u.full_name ILIKE $${params.length} OR u.organization ILIKE $${params.length} OR COALESCE(d.name_th,'') ILIKE $${params.length} OR COALESCE(s.name_th,'') ILIKE $${params.length})`,
+      `(u.full_name ILIKE $${params.length} OR u.organization ILIKE $${params.length} OR u.phone ILIKE $${params.length} OR u.line_id ILIKE $${params.length} OR COALESCE(d.name_th,'') ILIKE $${params.length} OR COALESCE(s.name_th,'') ILIKE $${params.length})`,
     );
   }
 
   const { rows } = await pool.query(
-    `SELECT u.id, u.full_name, u.role, u.organization, u.phone,
+    `SELECT u.id, u.full_name, u.role, u.organization, u.phone, u.line_id,
             u.district_code, d.name_th AS district_name,
             u.subdistrict_code, s.name_th AS subdistrict_name
      FROM users u
@@ -197,6 +197,7 @@ areasRouter.get("/contacts", requireAuth, async (req, res) => {
      LEFT JOIN subdistricts s ON s.code = u.subdistrict_code
      WHERE ${where.join(" AND ")}
      ORDER BY CASE u.role
+       WHEN 'super_admin' THEN 0
        WHEN 'admin' THEN 1
        WHEN 'amphoe_officer' THEN 2
        WHEN 'tambon_officer' THEN 3

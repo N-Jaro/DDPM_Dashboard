@@ -6,7 +6,7 @@ import type {
   ResourceRecord,
   SubdistrictItem,
 } from "../types";
-import { IconX } from "./Icons";
+import { IconCheck, IconClipboard, IconPhone, IconX } from "./Icons";
 
 interface BorrowResourceModalProps {
   resource: ResourceRecord;
@@ -39,6 +39,8 @@ export function BorrowResourceModal({
   const [borrowedByOrg, setBorrowedByOrg] = useState("");
   const [expectedReturnAt, setExpectedReturnAt] = useState("");
   const [note, setNote] = useState("");
+  const [ownerContacted, setOwnerContacted] = useState(false);
+  const [copiedField, setCopiedField] = useState<"phone" | "brief" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -82,6 +84,59 @@ export function BorrowResourceModal({
         Boolean(targetSubdistrictCode) &&
         targetSubdistrictCode === resource.owner_subdistrict_code));
 
+  const contactName = resource.owner_contact_name || resource.owner_name;
+  const contactPhone = resource.owner_contact_phone || "";
+  const contactLineId = resource.owner_contact_line_id || "";
+  const telHref = contactPhone
+    ? `tel:${contactPhone.replace(/[^0-9+]/g, "")}`
+    : "";
+  const lineHref = contactLineId
+    ? `https://line.me/ti/p/~${encodeURIComponent(contactLineId.replace(/^@/, ""))}`
+    : "";
+
+  const copyText = (text: string, field: "phone" | "brief") => {
+    if (!text) return;
+    navigator.clipboard?.writeText(text).catch(() => { });
+    setCopiedField(field);
+    window.setTimeout(() => {
+      setCopiedField((prev) => (prev === field ? null : prev));
+    }, 2000);
+  };
+
+  const buildCoordinationBrief = () => {
+    const selectedIssue = issueId
+      ? activeIssues.find((i) => i.id === Number(issueId))
+      : null;
+    const distName =
+      districts.find((d) => d.code === targetDistrictCode)?.name_th || "";
+    const subName =
+      subdistricts.find((s) => s.code === targetSubdistrictCode)?.name_th || "";
+    const targetArea = selectedIssue
+      ? `${selectedIssue.subdistrict_name} อ.${selectedIssue.district_name}`
+      : [subName, distName ? `อ.${distName}` : ""].filter(Boolean).join(" ") ||
+      "พื้นที่ประสบภัยแล้ง";
+    const lines = [
+      `ประสานขอสนับสนุนทรัพยากร: ${resource.name}`,
+      `สังกัดเจ้าของ: ${resource.owner_name}`,
+      `พื้นที่ปลายทาง: ${targetArea}`,
+    ];
+    if (selectedIssue) {
+      lines.push(
+        `เหตุแจ้ง: ${selectedIssue.title} (น้ำเหลือ ${selectedIssue.water_days_remaining} วัน)`,
+      );
+    }
+    if (!isSameBoundary && borrowedByOrg.trim()) {
+      lines.push(`หน่วยงานรับยืม: ${borrowedByOrg.trim()}`);
+    }
+    if (!isSameBoundary && expectedReturnAt) {
+      lines.push(`กำหนดส่งคืน: ${expectedReturnAt}`);
+    }
+    if (note.trim()) {
+      lines.push(`หมายเหตุ: ${note.trim()}`);
+    }
+    return lines.join("\n");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -91,6 +146,10 @@ export function BorrowResourceModal({
     }
     if (!isSameBoundary && !borrowedByOrg.trim()) {
       setError("กรุณาระบุหน่วยงานที่ขอยืม");
+      return;
+    }
+    if (!isSameBoundary && !ownerContacted) {
+      setError("กรุณาติดต่อประสานงานและยืนยันกับเจ้าของทรัพยากรก่อนส่งออก");
       return;
     }
     setSubmitting(true);
@@ -104,6 +163,7 @@ export function BorrowResourceModal({
         issue_id: issueId ? Number(issueId) : null,
         expected_return_at: isSameBoundary ? null : expectedReturnAt || null,
         note: note.trim(),
+        owner_contacted: isSameBoundary ? true : ownerContacted,
       });
       onSuccess();
       onClose();
@@ -145,6 +205,102 @@ export function BorrowResourceModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {/* Step 1: Owner Contact Card */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  {isSameBoundary
+                    ? "ข้อมูลผู้ดูแลทรัพยากร (สังกัดเดียวกัน)"
+                    : "ขั้นตอนที่ 1 · ติดต่อประสานเจ้าของทรัพยากรก่อนส่งออก"}
+                </div>
+                <div className="mt-1 text-sm font-bold text-slate-900">
+                  {contactName}
+                </div>
+                <div className="text-xs text-slate-600">
+                  สังกัด: {resource.owner_name}
+                </div>
+                {contactPhone ? (
+                  <div className="mt-1 text-sm font-semibold text-[#0F2942]">
+                    โทร. {contactPhone}
+                  </div>
+                ) : (
+                  <div className="mt-1 text-xs text-slate-400">
+                    ไม่พบเบอร์โทรศัพท์ในระบบ
+                  </div>
+                )}
+                {contactLineId && (
+                  <div className="mt-0.5 text-xs font-semibold text-[#048C3C]">
+                    LINE: {contactLineId}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex shrink-0 flex-col gap-1.5">
+                {contactPhone && (
+                  <a
+                    href={telHref}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#173a5c]"
+                  >
+                    <IconPhone size={13} />
+                    <span>โทรประสาน</span>
+                  </a>
+                )}
+                {contactLineId && (
+                  <a
+                    href={lineHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#06C755] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#05a847]"
+                  >
+                    <span>ทัก LINE</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex flex-wrap gap-2 border-t border-slate-200/80 pt-2.5">
+              {contactPhone && (
+                <button
+                  type="button"
+                  onClick={() => copyText(contactPhone, "phone")}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  {copiedField === "phone" ? (
+                    <>
+                      <IconCheck size={12} className="text-emerald-600" />
+                      <span className="text-emerald-700">คัดลอกเบอร์แล้ว</span>
+                    </>
+                  ) : (
+                    <>
+                      <IconClipboard size={12} />
+                      <span>คัดลอกเบอร์</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => copyText(buildCoordinationBrief(), "brief")}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+              >
+                {copiedField === "brief" ? (
+                  <>
+                    <IconCheck size={12} className="text-emerald-600" />
+                    <span className="text-emerald-700">
+                      คัดลอกข้อความประสานแล้ว
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <IconClipboard size={12} />
+                    <span>คัดลอกข้อความประสาน (LINE)</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
           {/* Ownership / Dispatch Mode Banner */}
           {isSameBoundary ? (
             <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
@@ -293,6 +449,26 @@ export function BorrowResourceModal({
             </div>
           </div>
 
+          {!isSameBoundary && (
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-3 text-xs text-amber-950">
+              <input
+                type="checkbox"
+                checked={ownerContacted}
+                onChange={(e) => {
+                  setOwnerContacted(e.target.checked);
+                  if (e.target.checked) setError("");
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
+              />
+              <span>
+                <strong>ยืนยันการประสานงานเจ้าของทรัพยากรแล้ว:</strong>{" "}
+                ติดต่อ {contactName}
+                {contactPhone ? ` (${contactPhone})` : ""} แล้ว
+                และยืนยันพร้อมส่งออกปฏิบัติงาน
+              </span>
+            </label>
+          )}
+
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
@@ -303,12 +479,11 @@ export function BorrowResourceModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className={`rounded-xl px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50 ${
-                isSameBoundary
+              disabled={submitting || (!isSameBoundary && !ownerContacted)}
+              className={`rounded-xl px-6 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 ${isSameBoundary
                   ? "bg-[#0F2942] hover:bg-[#173a5c]"
                   : "bg-amber-600 hover:bg-amber-700"
-              }`}
+                }`}
             >
               {submitting
                 ? "กำลังบันทึก..."

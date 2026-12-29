@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 
 export type UserRole =
+  | "super_admin"
   | "executive"
   | "admin"
   | "amphoe_officer"
@@ -52,12 +53,26 @@ export function requireAuth(
   }
 }
 
+export function requireSuperAdmin(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
+  if (req.user?.role !== "super_admin") {
+    res
+      .status(403)
+      .json({ error: "เฉพาะผู้ดูแลระบบสูงสุด (Super Admin) เท่านั้น" });
+    return;
+  }
+  next();
+}
+
 export function canManageArea(
   user: AuthUser,
   districtCode: string | null,
   subdistrictCode: string | null,
 ): boolean {
-  if (user.role === "admin") return true;
+  if (user.role === "super_admin" || user.role === "admin") return true;
   if (user.role === "executive") return false;
   if (user.role === "amphoe_officer") {
     return Boolean(user.districtCode && user.districtCode === districtCode);
@@ -79,7 +94,7 @@ export function canManageResource(
     current_subdistrict_code: string | null;
   },
 ): boolean {
-  if (user.role === "admin") return true;
+  if (user.role === "super_admin" || user.role === "admin") return true;
   if (user.role === "executive") return false;
   if (user.role === "amphoe_officer") {
     return (

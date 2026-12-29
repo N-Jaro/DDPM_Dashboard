@@ -6,7 +6,9 @@ import { LineReportPage } from "./v2/pages/LineReportPage";
 import { LoginPage } from "./v2/pages/LoginPage";
 import { MobileOfficerPage } from "./v2/pages/MobileOfficerPage";
 import { OverviewPage } from "./v2/pages/OverviewPage";
+import { RegisterPage } from "./v2/pages/RegisterPage";
 import { ResourcesPage } from "./v2/pages/ResourcesPage";
+import { UsersPage } from "./v2/pages/UsersPage";
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -27,6 +29,7 @@ function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
           <Route path="/line-report" element={<LineReportPage />} />
           <Route
             path="/mobile"
@@ -46,6 +49,7 @@ function App() {
             <Route path="/" element={<OverviewPage />} />
             <Route path="/issues" element={<IssuesPage />} />
             <Route path="/resources" element={<ResourcesPage />} />
+            <Route path="/users" element={<UsersPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
