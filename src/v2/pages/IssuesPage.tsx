@@ -567,25 +567,37 @@ export function IssuesPage() {
                   badge: "bg-white text-slate-700",
                 },
               ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
-                  tab === t.id ? "bg-[#0F2942] text-white" : t.tone
-                }`}
-              >
-                <span>{t.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
-                    tab === t.id ? "bg-white/20 text-white" : t.badge
+            ).map((t) => {
+              const isActive = tab === t.id;
+              const isClearable = isActive && t.id !== "all";
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() =>
+                    setTab(isClearable ? "all" : t.id)
+                  }
+                  title={isClearable ? "คลิกอีกครั้งเพื่อล้างตัวกรอง" : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
+                    isActive
+                      ? "bg-[#0F2942] text-white shadow-xs ring-2 ring-[#0F2942]/20"
+                      : t.tone
                   }`}
                 >
-                  {t.count}
-                </span>
-              </button>
-            ))}
+                  <span>{t.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                      isActive ? "bg-white/20 text-white" : t.badge
+                    }`}
+                  >
+                    {t.count}
+                  </span>
+                  {isClearable && (
+                    <IconX size={12} className="ml-0.5 opacity-80" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           {isLocal && (
@@ -662,6 +674,95 @@ export function IssuesPage() {
             </select>
           </div>
         </div>
+
+        {/* Active Filter Indicator Strip */}
+        {(tab !== "all" ||
+          search.trim() !== "" ||
+          districtFilter !== "all" ||
+          urgencyFilter !== "all") && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold">
+                กำลังกรองข้อมูล: แสดง{" "}
+                <strong className="text-[#0F2942]">
+                  {filteredAndSorted.length}
+                </strong>{" "}
+                จากทั้งหมด <strong>{issues.length}</strong> รายการ
+              </span>
+              {tab !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setTab("all")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 ring-1 ring-amber-300 hover:bg-amber-100"
+                >
+                  <span>
+                    หมวด:{" "}
+                    {tab === "pending_verify"
+                      ? "รอโทรยืนยัน"
+                      : tab === "unassigned"
+                        ? "รอจัดสรรทรัพยากร"
+                        : tab === "monitoring"
+                          ? "กำลังช่วยเหลือ / ติดตาม"
+                          : "แก้ไขแล้ว"}
+                  </span>
+                  <IconX size={11} />
+                </button>
+              )}
+              {districtFilter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setDistrictFilter("all")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 ring-1 ring-amber-300 hover:bg-amber-100"
+                >
+                  <span>
+                    อ.
+                    {districts.find((d) => d.code === districtFilter)?.name_th ||
+                      districtFilter}
+                  </span>
+                  <IconX size={11} />
+                </button>
+              )}
+              {urgencyFilter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setUrgencyFilter("all")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 ring-1 ring-amber-300 hover:bg-amber-100"
+                >
+                  <span>
+                    {urgencyFilter === "critical"
+                      ? "วิกฤต (<7 วัน)"
+                      : urgencyFilter === "urgent"
+                        ? "เร่งด่วน (7–15 วัน)"
+                        : "เฝ้าระวัง (>15 วัน)"}
+                  </span>
+                  <IconX size={11} />
+                </button>
+              )}
+              {search.trim() !== "" && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 ring-1 ring-amber-300 hover:bg-amber-100"
+                >
+                  <span>ค้นหา: “{search.trim()}”</span>
+                  <IconX size={11} />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("all");
+                setSearch("");
+                setDistrictFilter("all");
+                setUrgencyFilter("all");
+              }}
+              className="shrink-0 rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#173a5c]"
+            >
+              แสดงทั้งหมด ({issues.length})
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Map View Mode */}

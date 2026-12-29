@@ -498,29 +498,41 @@ export function ResourcesPage() {
                       tone: "bg-amber-50 text-amber-900 ring-1 ring-amber-200",
                     },
                   ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setRelationFilter(t.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
-                      relationFilter === t.id
-                        ? "bg-[#0F2942] text-white"
-                        : `${t.tone} hover:opacity-90`
-                    }`}
-                  >
-                    <span>{t.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 text-[10px] font-bold ${
-                        relationFilter === t.id
-                          ? "bg-white/20 text-white"
-                          : "bg-white/90 text-slate-700"
+                ).map((t) => {
+                  const isActive = relationFilter === t.id;
+                  const isClearable = isActive && t.id !== "all";
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() =>
+                        setRelationFilter(isClearable ? "all" : t.id)
+                      }
+                      title={
+                        isClearable ? "คลิกอีกครั้งเพื่อล้างตัวกรอง" : undefined
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
+                        isActive
+                          ? "bg-[#0F2942] text-white shadow-xs ring-2 ring-[#0F2942]/20"
+                          : `${t.tone} hover:opacity-90`
                       }`}
                     >
-                      {t.count}
-                    </span>
-                  </button>
-                ))}
+                      <span>{t.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 text-[10px] font-bold ${
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-white/90 text-slate-700"
+                        }`}
+                      >
+                        {t.count}
+                      </span>
+                      {isClearable && (
+                        <IconX size={11} className="ml-0.5 opacity-80" />
+                      )}
+                    </button>
+                  );
+                })}
               </>
             ) : (
               <>
@@ -551,29 +563,41 @@ export function ResourcesPage() {
                       tone: "bg-amber-50 text-amber-900 ring-1 ring-amber-200",
                     },
                   ] as const
-                ).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setStatusQuickFilter(t.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
-                      statusQuickFilter === t.id
-                        ? "bg-[#0F2942] text-white"
-                        : `${t.tone} hover:opacity-90`
-                    }`}
-                  >
-                    <span>{t.label}</span>
-                    <span
-                      className={`rounded-full px-1.5 text-[10px] font-bold ${
-                        statusQuickFilter === t.id
-                          ? "bg-white/20 text-white"
-                          : "bg-white/90 text-slate-700"
+                ).map((t) => {
+                  const isActive = statusQuickFilter === t.id;
+                  const isClearable = isActive && t.id !== "all";
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() =>
+                        setStatusQuickFilter(isClearable ? "all" : t.id)
+                      }
+                      title={
+                        isClearable ? "คลิกอีกครั้งเพื่อล้างตัวกรอง" : undefined
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition ${
+                        isActive
+                          ? "bg-[#0F2942] text-white shadow-xs ring-2 ring-[#0F2942]/20"
+                          : `${t.tone} hover:opacity-90`
                       }`}
                     >
-                      {t.count}
-                    </span>
-                  </button>
-                ))}
+                      <span>{t.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 text-[10px] font-bold ${
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-white/90 text-slate-700"
+                        }`}
+                      >
+                        {t.count}
+                      </span>
+                      {isClearable && (
+                        <IconX size={11} className="ml-0.5 opacity-80" />
+                      )}
+                    </button>
+                  );
+                })}
               </>
             )}
 
