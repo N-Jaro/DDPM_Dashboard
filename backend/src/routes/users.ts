@@ -267,15 +267,9 @@ usersRouter.post("/invites", async (req, res) => {
     districtCode = actor.districtCode;
     subdistrictCode = actor.subdistrictCode;
   } else if (actor.role === "amphoe_officer") {
-    role = "tambon_officer";
+    role = "amphoe_officer";
     districtCode = actor.districtCode;
-  } else if (actor.role === "admin") {
-    if (role !== "amphoe_officer" && role !== "tambon_officer") {
-      res.status(403).json({
-        error: "ปภ.จังหวัดสร้างลิงก์เชิญได้เฉพาะเจ้าหน้าที่อำเภอและตำบล",
-      });
-      return;
-    }
+    subdistrictCode = null;
   }
 
   if (role === "amphoe_officer") {

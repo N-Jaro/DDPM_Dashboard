@@ -347,9 +347,11 @@ export function UsersPage() {
     setInvSaving(true);
     try {
       const effectiveRole: UserRole =
-        user?.role === "amphoe_officer" || user?.role === "tambon_officer"
+        user?.role === "tambon_officer"
           ? "tambon_officer"
-          : invRole;
+          : user?.role === "amphoe_officer"
+            ? "amphoe_officer"
+            : invRole;
       const effectiveDist =
         user?.role === "amphoe_officer" || user?.role === "tambon_officer"
           ? user.districtCode
@@ -1109,7 +1111,7 @@ export function UsersPage() {
                   >
                     <option value="tambon_officer">เจ้าหน้าที่ตำบล</option>
                     <option value="amphoe_officer">เจ้าหน้าที่อำเภอ</option>
-                    {isSuperAdmin && (
+                    {(isSuperAdmin || user?.role === "admin") && (
                       <>
                         <option value="admin">ผู้ดูแลระบบ (ปภ.จังหวัด)</option>
                         <option value="executive">ผู้บริหารจังหวัด</option>
@@ -1122,7 +1124,13 @@ export function UsersPage() {
                 invRole === "tambon_officer" ||
                 user?.role === "amphoe_officer" ||
                 user?.role === "tambon_officer") && (
-                <div className="grid grid-cols-2 gap-2.5">
+                <div
+                  className={
+                    user?.role === "amphoe_officer"
+                      ? ""
+                      : "grid grid-cols-2 gap-2.5"
+                  }
+                >
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-700">
                       อำเภอ
@@ -1148,9 +1156,9 @@ export function UsersPage() {
                       ))}
                     </select>
                   </div>
-                  {(invRole === "tambon_officer" ||
-                    user?.role === "amphoe_officer" ||
-                    user?.role === "tambon_officer") && (
+                  {user?.role !== "amphoe_officer" &&
+                    (invRole === "tambon_officer" ||
+                      user?.role === "tambon_officer") && (
                     <div>
                       <label className="mb-1 block text-xs font-semibold text-slate-700">
                         ตำบล
