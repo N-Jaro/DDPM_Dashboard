@@ -28,9 +28,9 @@ import {
   type ResourceCategory,
   type ResourceRecord,
 } from "../types";
-import { formatRunOutDate, haversineKm } from "../utils/geo";
+import { formatRunOutDate, haversineKm, isStaleIssue } from "../utils/geo";
 
-type TabKey = "pending_verify" | "active" | "resolved" | "all";
+type TabKey = "pending_verify" | "unassigned" | "monitoring" | "resolved" | "all";
 type SortField =
   | "water_days_remaining"
   | "district_name"
@@ -57,8 +57,17 @@ export function IssuesPage() {
     isLocal ? "my_area" : "all",
   );
   const [searchParams] = useSearchParams();
-  const initialTab =
-    searchParams.get("tab") === "pending_verify" ? "pending_verify" : "active";
+  const rawTab = searchParams.get("tab");
+  const initialTab: TabKey =
+    rawTab === "pending_verify"
+      ? "pending_verify"
+      : rawTab === "monitoring"
+        ? "monitoring"
+        : rawTab === "resolved"
+          ? "resolved"
+          : rawTab === "all"
+            ? "all"
+            : "unassigned";
   const [tab, setTab] = useState<TabKey>(initialTab);
   const [search, setSearch] = useState("");
   const [districtFilter, setDistrictFilter] = useState("all");
@@ -148,11 +157,20 @@ export function IssuesPage() {
         (i.verification_status ?? "pending") === "pending" &&
         i.status !== "resolved",
     ).length;
-    const active = issues.filter(
-      (i) => i.status !== "resolved" && i.verification_status !== "rejected",
+    const unassigned = issues.filter(
+      (i) =>
+        i.status !== "resolved" &&
+        (i.verification_status ?? "pending") === "verified" &&
+        i.assigned_resources.length === 0,
+    ).length;
+    const monitoring = issues.filter(
+      (i) =>
+        i.status !== "resolved" &&
+        i.verification_status !== "rejected" &&
+        i.assigned_resources.length > 0,
     ).length;
     const resolved = issues.filter((i) => i.status === "resolved").length;
-    return { pending, active, resolved, all: issues.length };
+    return { pending, unassigned, monitoring, resolved, all: issues.length };
   }, [issues]);
 
   const filteredAndSorted = useMemo(() => {
@@ -161,8 +179,20 @@ export function IssuesPage() {
       const vStatus = i.verification_status ?? "pending";
       if (tab === "pending_verify") {
         if (vStatus !== "pending" || i.status === "resolved") return false;
-      } else if (tab === "active") {
-        if (i.status === "resolved" || vStatus === "rejected") return false;
+      } else if (tab === "unassigned") {
+        if (
+          i.status === "resolved" ||
+          vStatus !== "verified" ||
+          i.assigned_resources.length > 0
+        )
+          return false;
+      } else if (tab === "monitoring") {
+        if (
+          i.status === "resolved" ||
+          vStatus === "rejected" ||
+          i.assigned_resources.length === 0
+        )
+          return false;
       } else if (tab === "resolved") {
         if (i.status !== "resolved") return false;
       }
@@ -212,8 +242,19 @@ export function IssuesPage() {
 
     return [...list].sort((a, b) => {
       switch (sortField) {
-        case "water_days_remaining":
+        case "water_days_remaining": {
+          if (tab === "all") {
+            const rank = (x: DroughtIssue) =>
+              x.status === "resolved"
+                ? 2
+                : x.assigned_resources.length === 0
+                  ? 0
+                  : 1;
+            const rDiff = rank(a) - rank(b);
+            if (rDiff !== 0) return rDiff;
+          }
           return (a.water_days_remaining - b.water_days_remaining) * mult;
+        }
         case "district_name":
           return (
             `${a.district_name}${a.subdistrict_name}${a.village_name}`.localeCompare(
@@ -476,25 +517,54 @@ export function IssuesPage() {
                   id: "pending_verify",
                   label: "รอโทรยืนยัน",
                   count: counts.pending,
-                  highlight: counts.pending > 0,
+                  tone:
+                    counts.pending > 0
+                      ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                  badge:
+                    counts.pending > 0
+                      ? "bg-amber-500 text-white"
+                      : "bg-white text-slate-700",
                 },
                 {
-                  id: "active",
-                  label: "ยังไม่คลี่คลาย",
-                  count: counts.active,
-                  highlight: false,
+                  id: "unassigned",
+                  label: "รอจัดสรรทรัพยากร",
+                  count: counts.unassigned,
+                  tone:
+                    counts.unassigned > 0
+                      ? "bg-red-50 text-red-900 ring-1 ring-red-200 hover:bg-red-100"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                  badge:
+                    counts.unassigned > 0
+                      ? "bg-red-600 text-white"
+                      : "bg-white text-slate-700",
+                },
+                {
+                  id: "monitoring",
+                  label: "กำลังช่วยเหลือ / ติดตาม",
+                  count: counts.monitoring,
+                  tone:
+                    counts.monitoring > 0
+                      ? "bg-sky-50 text-sky-900 ring-1 ring-sky-200 hover:bg-sky-100"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                  badge:
+                    counts.monitoring > 0
+                      ? "bg-sky-600 text-white"
+                      : "bg-white text-slate-700",
                 },
                 {
                   id: "resolved",
                   label: "แก้ไขแล้ว",
                   count: counts.resolved,
-                  highlight: false,
+                  tone: "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                  badge: "bg-white text-slate-700",
                 },
                 {
                   id: "all",
                   label: "ทั้งหมด",
                   count: counts.all,
-                  highlight: false,
+                  tone: "bg-slate-100 text-slate-600 hover:bg-slate-200",
+                  badge: "bg-white text-slate-700",
                 },
               ] as const
             ).map((t) => (
@@ -502,21 +572,15 @@ export function IssuesPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${tab === t.id
-                    ? "bg-[#0F2942] text-white"
-                    : t.highlight
-                      ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium transition ${
+                  tab === t.id ? "bg-[#0F2942] text-white" : t.tone
+                }`}
               >
                 <span>{t.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${tab === t.id
-                      ? "bg-white/20 text-white"
-                      : t.highlight
-                        ? "bg-amber-500 text-white"
-                        : "bg-white text-slate-700"
-                    }`}
+                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-semibold ${
+                    tab === t.id ? "bg-white/20 text-white" : t.badge
+                  }`}
                 >
                   {t.count}
                 </span>
@@ -976,13 +1040,23 @@ export function IssuesPage() {
                               </span>
                             </div>
 
-                            {iss.assigned_resources.length > 0 && (
+                            {(iss.assigned_resources.length > 0 ||
+                              (!isResolved &&
+                                isStaleIssue(iss.updated_at, 3))) && (
                               <div className="mt-1 flex flex-wrap items-center gap-1">
-                                <span className="inline-flex items-center gap-1 rounded-md bg-sky-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900 ring-1 ring-sky-200">
-                                  <IconTruck size={10} />
-                                  ส่งช่วยแล้ว {iss.assigned_resources.length}{" "}
-                                  รายการ
-                                </span>
+                                {iss.assigned_resources.length > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-sky-100/90 px-1.5 py-0.5 text-[10px] font-semibold text-sky-900 ring-1 ring-sky-200">
+                                    <IconTruck size={10} />
+                                    ส่งช่วยแล้ว {iss.assigned_resources.length}{" "}
+                                    รายการ
+                                  </span>
+                                )}
+                                {!isResolved &&
+                                  isStaleIssue(iss.updated_at, 3) && (
+                                    <span className="inline-flex items-center rounded-md bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800 ring-1 ring-red-200">
+                                      ขาดอัปเดต 3+ วัน
+                                    </span>
+                                  )}
                               </div>
                             )}
                           </div>
