@@ -143,6 +143,41 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  importResources: (payload: {
+    mode: "upsert" | "skip";
+    rows: Array<{
+      id?: string;
+      name: string;
+      category: string;
+      kind: string;
+      spec?: string;
+      status?: string;
+      owner_level?: string;
+      owner_name: string;
+      district_name?: string;
+      subdistrict_name?: string;
+      owner_contact_name?: string;
+      owner_contact_phone?: string;
+      owner_contact_line_id?: string;
+      latitude?: number | null;
+      longitude?: number | null;
+      water_capacity_m3?: number | null;
+      water_current_m3?: number | null;
+      water_percent?: number | null;
+      notes?: string;
+      row_label?: string;
+    }>;
+  }) =>
+    request<{
+      created: number;
+      updated: number;
+      skipped: number;
+      errors: string[];
+    }>("/api/resources/import", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
   updateResourceStatus: (id: string, status: ResourceStatus, notes?: string) =>
     request<{ resource: ResourceRecord }>(
       `/api/resources/${encodeURIComponent(id)}/status`,

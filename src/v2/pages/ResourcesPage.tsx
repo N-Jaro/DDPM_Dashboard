@@ -3,8 +3,10 @@ import { api } from "../api";
 import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { DroughtMap, type ResourceHub } from "../components/DroughtMap";
+import { ImportResourcesModal } from "../components/ImportResourcesModal";
 import {
   IconCheck,
+  IconClipboard,
   IconClock,
   IconDroplet,
   IconList,
@@ -61,6 +63,7 @@ export function ResourcesPage() {
   const [showResourcesOnMap, setShowResourcesOnMap] = useState(true);
   const [borrowItem, setBorrowItem] = useState<ResourceRecord | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [historyMap, setHistoryMap] = useState<
     Record<string, ResourceHistoryItem[]>
@@ -348,18 +351,28 @@ export function ResourcesPage() {
           </div>
 
           {canWrite && (
-            <button
-              type="button"
-              onClick={openAddModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#173a5c]"
-            >
-              <IconPlus size={15} />
-              <span>
-                {section === "water_source"
-                  ? "เพิ่มแหล่งน้ำ"
-                  : "เพิ่มทรัพยากร"}
-              </span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 shadow-xs transition hover:bg-emerald-100"
+              >
+                <IconClipboard size={14} />
+                <span>นำเข้า Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#173a5c]"
+              >
+                <IconPlus size={15} />
+                <span>
+                  {section === "water_source"
+                    ? "เพิ่มแหล่งน้ำ"
+                    : "เพิ่มทรัพยากร"}
+                </span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1964,6 +1977,15 @@ export function ResourcesPage() {
           issues={issues}
           onClose={() => setBorrowItem(null)}
           onSuccess={load}
+        />
+      )}
+
+      {showImportModal && (
+        <ImportResourcesModal
+          onClose={() => setShowImportModal(false)}
+          onImported={() => {
+            load();
+          }}
         />
       )}
     </div>

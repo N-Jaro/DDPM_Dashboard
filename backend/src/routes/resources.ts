@@ -294,6 +294,356 @@ resourcesRouter.post("/", requireAuth, async (req, res) => {
   res.status(201).json({ resource: rows[0] });
 });
 
+const importResourcesSchema = z.object({
+  mode: z.enum(["upsert", "skip"]).optional().default("upsert"),
+  rows: z
+    .array(
+      z.object({
+        id: z.string().optional().default(""),
+        name: z.string().optional().default(""),
+        category: z.string().optional().default(""),
+        kind: z.string().optional().default(""),
+        spec: z.string().optional().default(""),
+        status: z.string().optional().default(""),
+        owner_level: z.string().optional().default(""),
+        owner_name: z.string().optional().default(""),
+        district_name: z.string().optional().default(""),
+        subdistrict_name: z.string().optional().default(""),
+        owner_contact_name: z.string().optional().default(""),
+        owner_contact_phone: z.string().optional().default(""),
+        owner_contact_line_id: z.string().optional().default(""),
+        latitude: z.number().nullable().optional(),
+        longitude: z.number().nullable().optional(),
+        water_capacity_m3: z.number().min(0).nullable().optional(),
+        water_current_m3: z.number().min(0).nullable().optional(),
+        water_percent: z.number().min(0).max(100).nullable().optional(),
+        notes: z.string().optional().default(""),
+        row_label: z.string().optional().default(""),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
+function normalizeCategory(raw: string): "water_source" | "pump" | "vehicle" | "machine" | "other" | null {
+  const s = raw.trim().toLowerCase();
+  if (!s) return null;
+  if (s === "water_source" || s.includes("แหล่งน้ำ")) return "water_source";
+  if (s === "vehicle" || s.includes("ยานพาหนะ") || s.includes("รถน้ำ") || s.includes("รถบรรทุก")) return "vehicle";
+  if (s === "pump" || s.includes("สูบน้ำ") || s.includes("เครื่องสูบ")) return "pump";
+  if (s === "machine" || s.includes("เครื่องจักร") || s.includes("แบ็คโฮ") || s.includes("ขุด")) return "machine";
+  if (s === "other" || s.includes("อื่น") || s.includes("อุปกรณ์")) return "other";
+  return null;
+}
+
+function normalizeStatus(raw: string): "available" | "in_use" | "borrowed" | "in_transit" | "maintenance" {
+  const s = raw.trim().toLowerCase();
+  if (s === "in_use" || s.includes("กำลังใช้") || s.includes("ปฏิบัติงาน")) return "in_use";
+  if (s === "maintenance" || s.includes("ซ่อม") || s.includes("ชำรุด") || s.includes("ขัดข้อง")) return "maintenance";
+  if (s === "in_transit" || s.includes("เดินทาง")) return "in_transit";
+  if (s === "borrowed" || s.includes("ยืม")) return "borrowed";
+  return "available";
+}
+
+function normalizeOwnerLevel(raw: string): "province" | "amphoe" | "tambon" | null {
+  const s = raw.trim().toLowerCase();
+  if (!s) return null;
+  if (s === "province" || s.includes("จังหวัด") || s.includes("ปภ")) return "province";
+  if (s === "amphoe" || s.includes("อำเภอ")) return "amphoe";
+  if (s === "tambon" || s.includes("ตำบล") || s.includes("อบต") || s.includes("เทศบาล")) return "tambon";
+  return null;
+}
+
+function cleanThaiAreaName(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^(อำเภอ|อ\.|ตำบล|ต\.)\s*/g, "")
+    .trim();
+}
+
+resourcesRouter.post("/import", requireAuth, async (req, res) => {
+  const user = req.user!;
+  if (user.role === "executive") {
+    res.status(403).json({ error: "ผู้บริหารมีสิทธิ์ดูข้อมูลเท่านั้น" });
+    return;
+  }
+
+  const parsed = importResourcesSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "รูปแบบข้อมูลนำเข้าไม่ถูกต้อง (รองรับสูงสุด 500 รายการต่อครั้ง)" });
+    return;
+  }
+
+  const { mode, rows: inputRows } = parsed.data;
+
+  // Preload Khon Kaen districts & subdistricts for fast name/code lookup
+  const [distRes, subRes] = await Promise.all([
+    pool.query("SELECT code, name_th, center_lat, center_lng FROM districts"),
+    pool.query(
+      `SELECT s.code, s.district_code, s.name_th, s.center_lat, s.center_lng, d.name_th AS district_name
+       FROM subdistricts s JOIN districts d ON d.code = s.district_code`,
+    ),
+  ]);
+
+  const districtsByCode = new Map<string, { code: string; name_th: string; center_lat: number; center_lng: number }>();
+  const districtsByName = new Map<string, { code: string; name_th: string; center_lat: number; center_lng: number }>();
+  for (const d of distRes.rows) {
+    districtsByCode.set(d.code, d);
+    districtsByName.set(cleanThaiAreaName(d.name_th).toLowerCase(), d);
+  }
+
+  const subByCode = new Map<string, { code: string; district_code: string; name_th: string; district_name: string; center_lat: number; center_lng: number }>();
+  const subByKey = new Map<string, { code: string; district_code: string; name_th: string; district_name: string; center_lat: number; center_lng: number }>();
+  const subByNameOnly = new Map<string, Array<{ code: string; district_code: string; name_th: string; district_name: string; center_lat: number; center_lng: number }>>();
+  for (const s of subRes.rows) {
+    subByCode.set(s.code, s);
+    const clean = cleanThaiAreaName(s.name_th).toLowerCase();
+    subByKey.set(`${s.district_code}:${clean}`, s);
+    const list = subByNameOnly.get(clean) || [];
+    list.push(s);
+    subByNameOnly.set(clean, list);
+  }
+
+  let created = 0;
+  let updated = 0;
+  let skipped = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < inputRows.length; i++) {
+    const row = inputRows[i];
+    const label = row.row_label || `แถวที่ ${i + 2}`;
+
+    const name = row.name.trim();
+    const kind = row.kind.trim();
+    const ownerName = row.owner_name.trim() || user.organization || "";
+    const category = normalizeCategory(row.category);
+
+    if (!name) {
+      errors.push(`${label}: ขาดชื่อทรัพยากร`);
+      continue;
+    }
+    if (!category) {
+      errors.push(`${label} (${name}): หมวดหมู่ไม่ถูกต้อง ("${row.category}")`);
+      continue;
+    }
+    if (!kind) {
+      errors.push(`${label} (${name}): ขาดชนิด/ประเภทย่อย`);
+      continue;
+    }
+    if (!ownerName) {
+      errors.push(`${label} (${name}): ขาดหน่วยงานเจ้าของ`);
+      continue;
+    }
+
+    // Resolve district & subdistrict
+    let distObj: { code: string; name_th: string; center_lat: number; center_lng: number } | undefined;
+    let subObj: { code: string; district_code: string; name_th: string; district_name: string; center_lat: number; center_lng: number } | undefined;
+
+    const rawDist = cleanThaiAreaName(row.district_name);
+    const rawSub = cleanThaiAreaName(row.subdistrict_name);
+
+    if (rawDist) {
+      distObj = districtsByCode.get(rawDist) || districtsByName.get(rawDist.toLowerCase());
+      if (!distObj) {
+        errors.push(`${label} (${name}): ไม่พบอำเภอ "${row.district_name}" ในจังหวัดขอนแก่น`);
+        continue;
+      }
+    } else if (user.role === "amphoe_officer" || user.role === "tambon_officer") {
+      if (user.districtCode) distObj = districtsByCode.get(user.districtCode);
+    }
+
+    if (rawSub) {
+      if (distObj) {
+        subObj = subByCode.get(rawSub) || subByKey.get(`${distObj.code}:${rawSub.toLowerCase()}`);
+      } else {
+        const matches = subByNameOnly.get(rawSub.toLowerCase()) || [];
+        if (matches.length === 1) {
+          subObj = matches[0];
+          distObj = districtsByCode.get(subObj.district_code);
+        } else if (matches.length > 1) {
+          errors.push(`${label} (${name}): ตำบล "${row.subdistrict_name}" มีหลายอำเภอ กรุณาระบุชื่ออำเภอด้วย`);
+          continue;
+        }
+      }
+      if (!subObj) {
+        errors.push(`${label} (${name}): ไม่พบตำบล "${row.subdistrict_name}"`);
+        continue;
+      }
+    } else if (user.role === "tambon_officer" && user.subdistrictCode) {
+      subObj = subByCode.get(user.subdistrictCode);
+      if (subObj && !distObj) distObj = districtsByCode.get(subObj.district_code);
+    }
+
+    const ownerDistrictCode = distObj?.code ?? null;
+    const ownerSubdistrictCode = subObj?.code ?? null;
+
+    // Permission check
+    if (!canManageArea(user, ownerDistrictCode, ownerSubdistrictCode)) {
+      errors.push(`${label} (${name}): นอกเขตพื้นที่รับผิดชอบของคุณ`);
+      continue;
+    }
+
+    const ownerLevel =
+      user.role === "tambon_officer"
+        ? "tambon"
+        : normalizeOwnerLevel(row.owner_level) ||
+          (ownerSubdistrictCode
+            ? "tambon"
+            : ownerDistrictCode
+              ? "amphoe"
+              : "province");
+
+    const status = normalizeStatus(row.status);
+    const lat =
+      typeof row.latitude === "number" && Number.isFinite(row.latitude)
+        ? row.latitude
+        : subObj?.center_lat ?? distObj?.center_lat ?? 16.4419;
+    const lng =
+      typeof row.longitude === "number" && Number.isFinite(row.longitude)
+        ? row.longitude
+        : subObj?.center_lng ?? distObj?.center_lng ?? 102.836;
+    const locLabel = subObj
+      ? `${subObj.name_th} อ.${subObj.district_name}`
+      : distObj
+        ? `อ.${distObj.name_th}`
+        : ownerName;
+
+    const cap = row.water_capacity_m3 ?? null;
+    let curr = row.water_current_m3 ?? null;
+    let pct =
+      row.water_percent !== undefined && row.water_percent !== null
+        ? Math.max(0, Math.min(100, Math.round(row.water_percent)))
+        : null;
+    if (cap && cap > 0) {
+      if (curr !== null && pct === null) {
+        pct = Math.max(0, Math.min(100, Math.round((curr / cap) * 100)));
+      } else if (pct !== null && curr === null) {
+        curr = Math.round((cap * pct) / 100);
+      }
+    }
+
+    const customId = row.id.trim().slice(0, 48);
+
+    // Check existing record by custom ID or (name + owner_name + subdistrict)
+    const existingRes = customId
+      ? await pool.query(
+          "SELECT id, owner_level, owner_district_code, owner_subdistrict_code FROM resources WHERE id = $1 LIMIT 1",
+          [customId],
+        )
+      : await pool.query(
+          `SELECT id, owner_level, owner_district_code, owner_subdistrict_code
+           FROM resources
+           WHERE LOWER(name) = LOWER($1)
+             AND LOWER(owner_name) = LOWER($2)
+             AND COALESCE(owner_subdistrict_code, '') = COALESCE($3, '')
+           LIMIT 1`,
+          [name, ownerName, ownerSubdistrictCode || ""],
+        );
+
+    const existing = existingRes.rows[0];
+    if (existing) {
+      if (!canManageResource(user, existing)) {
+        errors.push(`${label} (${name}): รหัส/ชื่อซ้ำกับทรัพยากรของหน่วยงานอื่น`);
+        continue;
+      }
+      if (mode === "skip") {
+        skipped++;
+        continue;
+      }
+      await pool.query(
+        `UPDATE resources
+         SET name = $1,
+             category = $2,
+             kind = $3,
+             spec = $4,
+             status = $5,
+             owner_level = $6,
+             owner_name = $7,
+             owner_contact_name = COALESCE(NULLIF($8, ''), owner_contact_name),
+             owner_contact_phone = COALESCE(NULLIF($9, ''), owner_contact_phone),
+             owner_contact_line_id = COALESCE(NULLIF($10, ''), owner_contact_line_id),
+             owner_district_code = $11,
+             owner_subdistrict_code = $12,
+             latitude = $13,
+             longitude = $14,
+             water_capacity_m3 = COALESCE($15, water_capacity_m3),
+             water_current_m3 = COALESCE($16, water_current_m3),
+             water_percent = COALESCE($17, water_percent),
+             notes = CASE WHEN $18 <> '' THEN $18 ELSE notes END,
+             updated_by = $19,
+             updated_at = NOW()
+         WHERE id = $20`,
+        [
+          name,
+          category,
+          kind,
+          row.spec.trim(),
+          status,
+          ownerLevel,
+          ownerName,
+          row.owner_contact_name.trim(),
+          row.owner_contact_phone.trim(),
+          row.owner_contact_line_id.trim().replace(/^@/, ""),
+          ownerDistrictCode,
+          ownerSubdistrictCode,
+          lat,
+          lng,
+          cap,
+          curr,
+          pct,
+          row.notes.trim(),
+          user.id,
+          existing.id,
+        ],
+      );
+      updated++;
+      continue;
+    }
+
+    const newId =
+      customId ||
+      `RES-${Date.now().toString(36).toUpperCase()}-${(i + 1).toString(36).toUpperCase()}`;
+
+    await pool.query(
+      `INSERT INTO resources (
+        id, name, category, kind, spec, status,
+        owner_level, owner_name, owner_contact_name, owner_contact_phone, owner_contact_line_id,
+        owner_district_code, owner_subdistrict_code,
+        current_district_code, current_subdistrict_code, current_location_label,
+        is_borrowed, latitude, longitude, water_capacity_m3, water_current_m3, water_percent, notes, updated_by
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,FALSE,$17,$18,$19,$20,$21,$22,$23)`,
+      [
+        newId,
+        name,
+        category,
+        kind,
+        row.spec.trim(),
+        status,
+        ownerLevel,
+        ownerName,
+        row.owner_contact_name.trim() || null,
+        row.owner_contact_phone.trim() || null,
+        row.owner_contact_line_id.trim().replace(/^@/, "") || null,
+        ownerDistrictCode,
+        ownerSubdistrictCode,
+        ownerDistrictCode,
+        ownerSubdistrictCode,
+        locLabel,
+        lat,
+        lng,
+        cap,
+        curr,
+        pct,
+        row.notes.trim(),
+        user.id,
+      ],
+    );
+    created++;
+  }
+
+  res.json({ created, updated, skipped, errors });
+});
+
 resourcesRouter.patch("/:id/status", requireAuth, async (req, res) => {
   const user = req.user!;
   const parsed = statusSchema.safeParse(req.body);
