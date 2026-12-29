@@ -5,6 +5,7 @@ import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap } from "../components/DroughtMap";
+import { InviteQrModal } from "../components/InviteQrModal";
 import { ResolveIssueModal } from "../components/ResolveIssueModal";
 import {
   IconAlert,
@@ -19,6 +20,7 @@ import {
   IconSearch,
   IconSwap,
   IconTruck,
+  IconUsers,
   IconX,
 } from "../components/Icons";
 import { WaterLevelBox } from "../components/WaterLevelBox";
@@ -33,6 +35,7 @@ import {
   type ResourceCategory,
   type ResourceRecord,
   type ResourceStatus,
+  type UserInviteRecord,
 } from "../types";
 import { formatRunOutDate, haversineKm } from "../utils/geo";
 
@@ -47,6 +50,11 @@ export function MobileOfficerPage() {
   const navigate = useNavigate();
   const isLocal =
     user?.role === "tambon_officer" || user?.role === "amphoe_officer";
+  const canCreateInvite =
+    user?.role === "super_admin" ||
+    user?.role === "admin" ||
+    user?.role === "amphoe_officer" ||
+    user?.role === "tambon_officer";
 
   const [tab, setTab] = useState<MobileTab>("issues");
   const [issueSubTab, setIssueSubTab] = useState<IssueSubTab>("active");
@@ -87,6 +95,49 @@ export function MobileOfficerPage() {
     "all" | ResourceCategory
   >("all");
   const [pickerSearch, setPickerSearch] = useState("");
+
+  // Mobile Invite Link + QR Modal
+  const [showInviteSheet, setShowInviteSheet] = useState(false);
+  const [invMaxUses, setInvMaxUses] = useState(10);
+  const [invDays, setInvDays] = useState(7);
+  const [invBusy, setInvBusy] = useState(false);
+  const [invError, setInvError] = useState("");
+  const [qrInvite, setQrInvite] = useState<{
+    invite: UserInviteRecord;
+    areaLabel?: string;
+  } | null>(null);
+
+  const handleQuickCreateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setInvError("");
+    setInvBusy(true);
+    try {
+      const role =
+        user.role === "tambon_officer" ? "tambon_officer" : "amphoe_officer";
+      const res = await api.createInvite({
+        role,
+        district_code: user.districtCode,
+        subdistrict_code:
+          role === "tambon_officer" ? user.subdistrictCode : null,
+        organization: user.organization || "",
+        max_uses: invMaxUses,
+        expires_days: invDays,
+      });
+      setShowInviteSheet(false);
+      setQrInvite({
+        invite: res.invite,
+        areaLabel: boundaryText,
+      });
+      flash("สร้างลิงก์เชิญและ QR Code เรียบร้อยแล้ว");
+    } catch (err) {
+      setInvError(
+        err instanceof Error ? err.message : "สร้างลิงก์เชิญไม่สำเร็จ",
+      );
+    } finally {
+      setInvBusy(false);
+    }
+  };
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -382,13 +433,32 @@ export function MobileOfficerPage() {
               </div>
             </div>
             <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <Link
-                to="/"
-                className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
-              >
-                <IconMap size={12} />
-                <span>หน้าเว็บหลัก</span>
-              </Link>
+              <div className="flex items-center gap-1.5">
+                {canCreateInvite && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isLocal) {
+                        setInvError("");
+                        setShowInviteSheet(true);
+                      } else {
+                        navigate("/users");
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
+                  >
+                    <IconUsers size={12} />
+                    <span>เชิญ (QR)</span>
+                  </button>
+                )}
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
+                >
+                  <IconMap size={12} />
+                  <span>หน้าเว็บหลัก</span>
+                </Link>
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -1413,6 +1483,89 @@ export function MobileOfficerPage() {
               load();
               flash("บันทึกการส่งทรัพยากรเรียบร้อยแล้ว");
             }}
+          />
+        )}
+
+        {showInviteSheet && isLocal && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 sm:items-center sm:p-3">
+            <div className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <div className="text-[11px] font-medium text-emerald-700">
+                    เชิญทีมงานเข้าเขต (อนุมัติอัตโนมัติ)
+                  </div>
+                  <h3 className="text-base font-bold text-slate-900">
+                    สร้างลิงก์เชิญ & QR Code
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowInviteSheet(false)}
+                  aria-label="ปิดหน้าต่าง"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200 hover:bg-red-600 hover:text-white"
+                >
+                  <IconX size={16} />
+                </button>
+              </div>
+              <form onSubmit={handleQuickCreateInvite} className="mt-3.5 space-y-3.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs">
+                  <div className="font-bold text-slate-900">
+                    บทบาท: {ROLE_LABELS[user.role]}
+                  </div>
+                  <div className="mt-0.5 text-slate-600">
+                    พื้นที่: {boundaryText}
+                  </div>
+                </div>
+                {invError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                    {invError}
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      จำกัดจำนวน (คน)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={200}
+                      value={invMaxUses}
+                      onChange={(e) => setInvMaxUses(Number(e.target.value) || 5)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      หมดอายุใน (วัน)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={90}
+                      value={invDays}
+                      onChange={(e) => setInvDays(Number(e.target.value) || 7)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={invBusy}
+                  className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {invBusy ? "กำลังสร้าง..." : "สร้างลิงก์และแสดง QR Code"}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {qrInvite && (
+          <InviteQrModal
+            invite={qrInvite.invite}
+            areaLabel={qrInvite.areaLabel}
+            onClose={() => setQrInvite(null)}
           />
         )}
       </div>

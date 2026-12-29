@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
+import { InviteQrModal } from "../components/InviteQrModal";
 import {
   IconCheck,
   IconClipboard,
@@ -110,6 +111,10 @@ export function UsersPage() {
   const [invDays, setInvDays] = useState(7);
   const [invError, setInvError] = useState("");
   const [invSaving, setInvSaving] = useState(false);
+  const [qrInvite, setQrInvite] = useState<{
+    invite: UserInviteRecord;
+    areaLabel?: string;
+  } | null>(null);
 
   // Bulk CSV Import modal state
   const [showImportModal, setShowImportModal] = useState(false);
@@ -366,7 +371,7 @@ export function UsersPage() {
             ? invSubdistrict || null
             : null;
 
-      await api.createInvite({
+      const res = await api.createInvite({
         role: effectiveRole,
         district_code: effectiveDist,
         subdistrict_code: effectiveSub,
@@ -374,8 +379,25 @@ export function UsersPage() {
         max_uses: invMaxUses,
         expires_days: invDays,
       });
+      const distName =
+        districts.find((d) => d.code === effectiveDist)?.name_th ||
+        (effectiveDist && user?.districtCode === effectiveDist
+          ? user.districtName
+          : null);
+      const subName =
+        invSubdistricts.find((s) => s.code === effectiveSub)?.name_th ||
+        (effectiveSub && user?.subdistrictCode === effectiveSub
+          ? user.subdistrictName
+          : null);
+      const areaLabel = subName
+        ? `${subName}${distName ? ` อ.${distName}` : ""}`
+        : distName
+          ? `อ.${distName}`
+          : "ทั้งจังหวัดขอนแก่น";
+
       setShowInviteModal(false);
       setActiveTab("invites");
+      setQrInvite({ invite: res.invite, areaLabel });
       flash("สร้างลิงก์เชิญเฉพาะพื้นที่เรียบร้อยแล้ว");
       await load();
     } catch (err) {
@@ -1046,6 +1068,13 @@ export function UsersPage() {
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => setQrInvite({ invite: inv, areaLabel: areaText })}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#0F2942]/30 bg-[#0F2942]/5 px-3 py-2 text-xs font-semibold text-[#0F2942] hover:bg-[#0F2942]/10"
+                    >
+                      <span>แสดง QR</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => copyInvite(inv, false)}
                       className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
@@ -1596,6 +1625,14 @@ export function UsersPage() {
             </form>
           </div>
         </div>
+      )}
+      {/* Auto-open QR Code Modal */}
+      {qrInvite && (
+        <InviteQrModal
+          invite={qrInvite.invite}
+          areaLabel={qrInvite.areaLabel}
+          onClose={() => setQrInvite(null)}
+        />
       )}
     </div>
   );
