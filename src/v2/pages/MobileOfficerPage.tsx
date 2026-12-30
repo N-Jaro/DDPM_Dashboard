@@ -1284,15 +1284,13 @@ export function MobileOfficerPage() {
               </div>
 
               {trackView === "map" ? (
-                <div className="h-[460px]">
-                  <DroughtMap
-                    issues={issues.filter((i) => i.status !== "resolved")}
-                    resources={resources}
-                    showIssues
-                    showResources
-                    fillHeight
-                  />
-                </div>
+                <DroughtMap
+                  issues={issues.filter((i) => i.status !== "resolved")}
+                  resources={resources}
+                  showIssues
+                  showResources
+                  heightClass="h-[400px]"
+                />
               ) : (
                 <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
                   {issues.map((iss) => {
