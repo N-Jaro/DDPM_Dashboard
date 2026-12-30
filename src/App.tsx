@@ -15,14 +15,14 @@ import {
   setPreferDesktop,
 } from "./v2/utils/device";
 
-function HomeRoute() {
+function RequireDesktopOrRedirect({ children }: { children: React.ReactNode }) {
   const [searchParams] = useSearchParams();
   const forceDesktop = searchParams.get("desktop") === "1";
   const forceMobile = searchParams.get("mobile") === "1";
 
   if (forceDesktop) {
     setPreferDesktop(true);
-    return <OverviewPage />;
+    return <>{children}</>;
   }
   if (forceMobile) {
     setPreferDesktop(false);
@@ -31,7 +31,7 @@ function HomeRoute() {
   if (isMobileViewport() && !prefersDesktop()) {
     return <Navigate to="/mobile" replace />;
   }
-  return <OverviewPage />;
+  return <>{children}</>;
 }
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -66,11 +66,13 @@ function App() {
           <Route
             element={
               <RequireAuth>
-                <AppShell />
+                <RequireDesktopOrRedirect>
+                  <AppShell />
+                </RequireDesktopOrRedirect>
               </RequireAuth>
             }
           >
-            <Route path="/" element={<HomeRoute />} />
+            <Route path="/" element={<OverviewPage />} />
             <Route path="/issues" element={<IssuesPage />} />
             <Route path="/resources" element={<ResourcesPage />} />
             <Route path="/users" element={<UsersPage />} />

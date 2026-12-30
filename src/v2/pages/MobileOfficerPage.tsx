@@ -5,13 +5,16 @@ import { useAuth } from "../AuthContext";
 import { BorrowResourceModal } from "../components/BorrowResourceModal";
 import { CreateIssueWizard } from "../components/CreateIssueWizard";
 import { DroughtMap } from "../components/DroughtMap";
+import { ImportResourcesModal } from "../components/ImportResourcesModal";
 import { InviteQrModal } from "../components/InviteQrModal";
+import { LocationPickerMap } from "../components/LocationPickerMap";
+import { MobileTeamTab } from "../components/MobileTeamTab";
 import { ResolveIssueModal } from "../components/ResolveIssueModal";
 import {
   IconAlert,
   IconCheck,
+  IconClipboard,
   IconDroplet,
-  IconList,
   IconLogOut,
   IconMap,
   IconMapPin,
@@ -40,8 +43,8 @@ import {
 import { formatRunOutDate, haversineKm } from "../utils/geo";
 import { setPreferDesktop } from "../utils/device";
 
-type MobileTab = "issues" | "resources" | "track";
-type IssueSubTab = "pending_verify" | "active" | "all";
+type MobileTab = "issues" | "resources" | "track" | "team";
+type IssueSubTab = "pending_verify" | "unassigned" | "helping" | "resolved" | "all";
 type ResourceSection = "equipment" | "water_source";
 type RelationFilter = "all" | "own" | "borrowed_in" | "lent_out";
 type StatusQuickFilter = "all" | "available" | "in_use" | "borrowed";
@@ -58,13 +61,13 @@ export function MobileOfficerPage() {
     user?.role === "tambon_officer";
 
   const [tab, setTab] = useState<MobileTab>("issues");
-  const [issueSubTab, setIssueSubTab] = useState<IssueSubTab>("active");
+  const [issueSubTab, setIssueSubTab] = useState<IssueSubTab>("unassigned");
   const [resSection, setResSection] = useState<ResourceSection>("equipment");
   const [relationFilter, setRelationFilter] = useState<RelationFilter>("all");
   const [statusQuickFilter, setStatusQuickFilter] =
     useState<StatusQuickFilter>("all");
   const [resSearch, setResSearch] = useState("");
-  const [trackView, setTrackView] = useState<"list" | "map">("list");
+  const [trackView, setTrackView] = useState<"list" | "map">("map");
 
   const [issues, setIssues] = useState<DroughtIssue[]>([]);
   const [resources, setResources] = useState<ResourceRecord[]>([]);
@@ -73,6 +76,19 @@ export function MobileOfficerPage() {
   >([]);
 
   const [showCreate, setShowCreate] = useState(false);
+  const [showAddResource, setShowAddResource] = useState(false);
+  const [showImportExcel, setShowImportExcel] = useState(false);
+  const [newResName, setNewResName] = useState("");
+  const [newResCategory, setNewResCategory] = useState<ResourceCategory>("pump");
+  const [newResKind, setNewResKind] = useState("เครื่องสูบน้ำ");
+  const [newResSpec, setNewResSpec] = useState("");
+  const [newResPhone, setNewResPhone] = useState("");
+  const [newResCapM3, setNewResCapM3] = useState("");
+  const [newResPct, setNewResPct] = useState("60");
+  const [newResLat, setNewResLat] = useState<number | undefined>(undefined);
+  const [newResLng, setNewResLng] = useState<number | undefined>(undefined);
+  const [addResError, setAddResError] = useState("");
+  const [addResBusy, setAddResBusy] = useState(false);
   const [resolveTarget, setResolveTarget] = useState<DroughtIssue | null>(null);
   const [borrowModal, setBorrowModal] = useState<{
     resource: ResourceRecord;
@@ -192,17 +208,27 @@ export function MobileOfficerPage() {
     [isLocal, user?.role, user?.districtCode, user?.subdistrictCode],
   );
 
-  // Issues counts & filtered list
+  // Issues counts & filtered list (5 workflow tabs matching desktop)
   const issueCounts = useMemo(() => {
     const pending = issues.filter(
       (i) =>
         (i.verification_status ?? "pending") === "pending" &&
         i.status !== "resolved",
     ).length;
-    const active = issues.filter(
-      (i) => i.status !== "resolved" && i.verification_status !== "rejected",
+    const unassigned = issues.filter(
+      (i) =>
+        (i.verification_status ?? "pending") === "verified" &&
+        i.status !== "resolved" &&
+        i.assigned_resources.length === 0,
     ).length;
-    return { pending, active, all: issues.length };
+    const helping = issues.filter(
+      (i) =>
+        (i.verification_status ?? "pending") === "verified" &&
+        i.status !== "resolved" &&
+        i.assigned_resources.length > 0,
+    ).length;
+    const resolved = issues.filter((i) => i.status === "resolved").length;
+    return { pending, unassigned, helping, resolved, all: issues.length };
   }, [issues]);
 
   const visibleIssues = useMemo(() => {
@@ -213,10 +239,24 @@ export function MobileOfficerPage() {
           i.status !== "resolved",
       );
     }
-    if (issueSubTab === "active") {
+    if (issueSubTab === "unassigned") {
       return issues.filter(
-        (i) => i.status !== "resolved" && i.verification_status !== "rejected",
+        (i) =>
+          (i.verification_status ?? "pending") === "verified" &&
+          i.status !== "resolved" &&
+          i.assigned_resources.length === 0,
       );
+    }
+    if (issueSubTab === "helping") {
+      return issues.filter(
+        (i) =>
+          (i.verification_status ?? "pending") === "verified" &&
+          i.status !== "resolved" &&
+          i.assigned_resources.length > 0,
+      );
+    }
+    if (issueSubTab === "resolved") {
+      return issues.filter((i) => i.status === "resolved");
     }
     return issues;
   }, [issues, issueSubTab]);
@@ -414,6 +454,73 @@ export function MobileOfficerPage() {
     setResolveTarget(iss);
   };
 
+  const openAddResourceModal = () => {
+    setAddResError("");
+    setNewResName("");
+    const isWs = resSection === "water_source";
+    setNewResCategory(isWs ? "water_source" : "pump");
+    setNewResKind(isWs ? "สระเก็บน้ำ" : "เครื่องสูบน้ำ");
+    setNewResSpec("");
+    setNewResPhone(user?.phone || "");
+    setNewResCapM3("");
+    setNewResPct("60");
+    setNewResLat(undefined);
+    setNewResLng(undefined);
+    setShowAddResource(true);
+  };
+
+  const handleAddResource = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setAddResError("");
+    setAddResBusy(true);
+    try {
+      const ownerLevel =
+        user.role === "tambon_officer"
+          ? "tambon"
+          : user.role === "amphoe_officer"
+            ? "amphoe"
+            : "province";
+      const cap =
+        newResCategory === "water_source" && newResCapM3.trim()
+          ? Number(newResCapM3)
+          : null;
+      const pct =
+        newResCategory === "water_source" && newResPct.trim()
+          ? Number(newResPct)
+          : null;
+      await api.createResource({
+        name: newResName.trim(),
+        category: newResCategory,
+        kind: newResKind.trim() || CATEGORY_LABELS[newResCategory],
+        spec: newResSpec.trim(),
+        owner_level: ownerLevel,
+        owner_name: user.organization || boundaryText,
+        owner_contact_name: user.fullName,
+        owner_contact_phone: newResPhone.trim(),
+        owner_district_code: user.districtCode,
+        owner_subdistrict_code: user.subdistrictCode,
+        latitude: newResLat,
+        longitude: newResLng,
+        water_capacity_m3: cap,
+        water_percent: pct,
+      });
+      setShowAddResource(false);
+      await load();
+      flash(
+        newResCategory === "water_source"
+          ? "เพิ่มแหล่งน้ำใหม่เรียบร้อยแล้ว"
+          : "เพิ่มทรัพยากรใหม่เรียบร้อยแล้ว",
+      );
+    } catch (err) {
+      setAddResError(
+        err instanceof Error ? err.message : "บันทึกทรัพยากรไม่สำเร็จ",
+      );
+    } finally {
+      setAddResBusy(false);
+    }
+  };
+
   if (!user) return null;
 
   return (
@@ -443,7 +550,7 @@ export function MobileOfficerPage() {
                         setInvError("");
                         setShowInviteSheet(true);
                       } else {
-                        navigate("/users");
+                        setTab("team");
                       }
                     }}
                     className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 ring-1 ring-emerald-400/30 hover:bg-emerald-500/30"
@@ -455,7 +562,7 @@ export function MobileOfficerPage() {
                 <Link
                   to="/?desktop=1"
                   onClick={() => setPreferDesktop(true)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
+                  className="hidden md:inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
                 >
                   <IconMap size={12} />
                   <span>หน้าเว็บหลัก</span>
@@ -502,7 +609,7 @@ export function MobileOfficerPage() {
                 </div>
               )}
 
-              {/* Issue Sub-tabs */}
+              {/* 5 Workflow Sub-tabs (matching desktop IssuesPage) */}
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
@@ -513,9 +620,21 @@ export function MobileOfficerPage() {
                       highlight: issueCounts.pending > 0,
                     },
                     {
-                      id: "active",
-                      label: "ยังไม่คลี่คลาย",
-                      count: issueCounts.active,
+                      id: "unassigned",
+                      label: "รอจัดสรรทรัพยากร",
+                      count: issueCounts.unassigned,
+                      highlight: false,
+                    },
+                    {
+                      id: "helping",
+                      label: "กำลังช่วย",
+                      count: issueCounts.helping,
+                      highlight: false,
+                    },
+                    {
+                      id: "resolved",
+                      label: "แก้ไขแล้ว",
+                      count: issueCounts.resolved,
                       highlight: false,
                     },
                     {
@@ -529,8 +648,10 @@ export function MobileOfficerPage() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setIssueSubTab(t.id)}
-                    className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-medium transition ${issueSubTab === t.id
+                    onClick={() =>
+                      setIssueSubTab(issueSubTab === t.id && t.id !== "all" ? "all" : t.id)
+                    }
+                    className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition ${issueSubTab === t.id
                         ? "bg-[#0F2942] text-white"
                         : t.highlight
                           ? "bg-amber-50 text-amber-900 ring-1 ring-amber-300"
@@ -641,12 +762,16 @@ export function MobileOfficerPage() {
                           </span>
                         </div>
 
-                        {iss.photo_data && (
+                        {iss.photo_data ? (
                           <img
                             src={iss.photo_data}
                             alt="ภาพถ่ายหน้างาน"
                             className="h-32 w-full rounded-xl border border-slate-200 object-cover"
                           />
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-3 py-1.5 text-[11px] text-slate-400">
+                            ยังไม่มีภาพถ่ายหน้างาน
+                          </div>
                         )}
 
                         {iss.assigned_resources.length > 0 && (
@@ -725,46 +850,56 @@ export function MobileOfficerPage() {
                           </div>
                         )}
 
-                        {/* Context-aware Action Buttons */}
-                        {iss.status !== "resolved" && (
-                          <div className="flex flex-wrap gap-2">
-                            {vKey === "pending" && iss.can_verify && (
-                              <button
-                                type="button"
-                                onClick={() => openVerifyModal(iss)}
-                                className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-amber-600 py-2.5 text-xs font-semibold text-white"
-                              >
-                                <IconPhone size={13} />
-                                <span>โทรตรวจ / ยืนยัน</span>
-                              </button>
-                            )}
-                            {canWrite && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setPickerCategory("all");
-                                  setPickerSearch("");
-                                  setPickerIssue(iss);
-                                }}
-                                className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#0F2942] py-2.5 text-xs font-medium text-white"
-                              >
-                                <IconTruck size={13} />
-                                <span>ส่งทรัพยากร</span>
-                              </button>
-                            )}
-                            {iss.can_manage && (
-                              <button
-                                type="button"
-                                disabled={busyId === iss.id}
-                                onClick={() => openResolveModal(iss)}
-                                className="flex w-full items-center justify-center gap-1 rounded-xl bg-emerald-600 py-2 text-xs font-medium text-white"
-                              >
-                                <IconCheck size={14} />
-                                <span>ยืนยันแก้ไขแล้ว</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
+                        {/* Verify-First Banner & Context-aware Action Buttons */}
+                        {iss.status !== "resolved" &&
+                          (vKey === "pending" ? (
+                            <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                              <div className="text-xs font-bold text-amber-950">
+                                ขั้นตอนที่ 1: ต้องโทรตรวจสอบยืนยันเหตุก่อนดำเนินการ
+                              </div>
+                              <div className="text-[11px] text-amber-800">
+                                ยืนยันเหตุจริงก่อนจึงจะจัดส่งทรัพยากรหรือปิดงานได้
+                              </div>
+                              {iss.can_verify && (
+                                <button
+                                  type="button"
+                                  onClick={() => openVerifyModal(iss)}
+                                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-amber-600 py-2.5 text-xs font-bold text-white shadow-xs"
+                                >
+                                  <IconPhone size={13} />
+                                  <span>โทรตรวจ / ยืนยันเหตุจริง</span>
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {canWrite && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPickerCategory("all");
+                                    setPickerSearch("");
+                                    setPickerIssue(iss);
+                                  }}
+                                  className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#0F2942] py-2.5 text-xs font-medium text-white"
+                                >
+                                  <IconTruck size={13} />
+                                  <span>ส่งทรัพยากร</span>
+                                </button>
+                              )}
+                              {iss.can_manage && (
+                                <button
+                                  type="button"
+                                  disabled={busyId === iss.id}
+                                  onClick={() => openResolveModal(iss)}
+                                  className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-emerald-600 py-2.5 text-xs font-medium text-white"
+                                >
+                                  <IconCheck size={14} />
+                                  <span>ยืนยันแก้ไขแล้ว</span>
+                                </button>
+                              )}
+                            </div>
+                          ))}
                       </div>
                     );
                   })}
@@ -776,6 +911,31 @@ export function MobileOfficerPage() {
           {/* TAB 2: RESOURCES (Separated Equipment vs Water Sources + Local Ownership Tabs) */}
           {tab === "resources" && (
             <div className="space-y-3">
+              {canWrite && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={openAddResourceModal}
+                    className="flex items-center justify-center gap-1.5 rounded-2xl bg-[#0F2942] px-3 py-2.5 text-xs font-semibold text-white shadow-xs"
+                  >
+                    <IconPlus size={14} />
+                    <span>
+                      {resSection === "water_source"
+                        ? "เพิ่มแหล่งน้ำ"
+                        : "เพิ่มทรัพยากร"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowImportExcel(true)}
+                    className="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-900 shadow-xs"
+                  >
+                    <IconClipboard size={14} />
+                    <span>นำเข้า Excel</span>
+                  </button>
+                </div>
+              )}
+
               {/* Equipment vs Water Source Toggle */}
               <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-xs">
                 <button
@@ -1184,10 +1344,12 @@ export function MobileOfficerPage() {
               )}
             </div>
           )}
+          {/* TAB 4: TEAM (Approvals, Scoped Invite QR, Roster, Contacts, Manual) */}
+          {tab === "team" && <MobileTeamTab onFlash={flash} />}
         </div>
 
-        {/* Bottom Tab Bar */}
-        <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-md -translate-x-1/2 grid-cols-3 border-t border-slate-200 bg-white shadow-lg">
+        {/* Bottom Tab Bar (4 tabs — full platform parity on mobile) */}
+        <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-md -translate-x-1/2 grid-cols-4 border-t border-slate-200 bg-white shadow-lg">
           {[
             {
               id: "issues",
@@ -1196,21 +1358,22 @@ export function MobileOfficerPage() {
               badge: issueCounts.pending,
             },
             { id: "resources", Icon: IconTruck, label: "ทรัพยากร", badge: 0 },
-            { id: "track", Icon: IconList, label: "ติดตาม", badge: 0 },
+            { id: "track", Icon: IconMap, label: "แผนที่", badge: 0 },
+            { id: "team", Icon: IconUsers, label: "ทีมงาน", badge: 0 },
           ].map(({ id, Icon, label, badge }) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id as MobileTab)}
-              className={`relative flex flex-col items-center justify-center gap-1 py-3 text-xs font-medium transition ${tab === id
-                  ? "border-t-2 border-[#0F2942] bg-slate-50 text-[#0F2942]"
+              className={`relative flex flex-col items-center justify-center gap-1 py-3 text-[11px] font-medium transition ${tab === id
+                  ? "border-t-2 border-[#0F2942] bg-slate-50 text-[#0F2942] font-semibold"
                   : "text-slate-500"
                 }`}
             >
-              <Icon size={19} />
+              <Icon size={18} />
               <span>{label}</span>
               {badge > 0 && (
-                <span className="absolute top-2 right-7 rounded-full bg-amber-500 px-1.5 text-[9px] font-bold text-white">
+                <span className="absolute top-2 right-4 rounded-full bg-amber-500 px-1.5 text-[9px] font-bold text-white">
                   {badge}
                 </span>
               )}
@@ -1561,6 +1724,175 @@ export function MobileOfficerPage() {
               </form>
             </div>
           </div>
+        )}
+
+        {showAddResource && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 sm:items-center sm:p-3">
+            <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-2xl">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 className="text-base font-bold text-slate-900">
+                  {newResCategory === "water_source"
+                    ? "เพิ่มแหล่งน้ำใหม่"
+                    : "เพิ่มทรัพยากรใหม่"}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowAddResource(false)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-200"
+                >
+                  <IconX size={16} />
+                </button>
+              </div>
+              <form onSubmit={handleAddResource} className="mt-3.5 space-y-3 text-xs">
+                {addResError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-red-700">
+                    {addResError}
+                  </div>
+                )}
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    หมวดหมู่ *
+                  </label>
+                  <select
+                    value={newResCategory}
+                    onChange={(e) => {
+                      const c = e.target.value as ResourceCategory;
+                      setNewResCategory(c);
+                      setNewResKind(
+                        c === "water_source"
+                          ? "สระเก็บน้ำ"
+                          : c === "vehicle"
+                            ? "รถบรรทุกน้ำ"
+                            : c === "pump"
+                              ? "เครื่องสูบน้ำ"
+                              : c === "machine"
+                                ? "เครื่องจักรกล"
+                                : "อุปกรณ์อื่นๆ",
+                      );
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="vehicle">ยานพาหนะ/รถน้ำ</option>
+                    <option value="pump">เครื่องสูบน้ำ</option>
+                    <option value="machine">เครื่องจักรกล</option>
+                    <option value="water_source">แหล่งน้ำดิบ</option>
+                    <option value="other">อุปกรณ์อื่นๆ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    ชื่อทรัพยากร / แหล่งน้ำ *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newResName}
+                    onChange={(e) => setNewResName(e.target.value)}
+                    placeholder="เช่น รถบรรทุกน้ำ อบต.ดงเค็ง #01"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      ชนิด/รุ่นย่อย
+                    </label>
+                    <input
+                      type="text"
+                      value={newResKind}
+                      onChange={(e) => setNewResKind(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">
+                      ขนาด/สเปค
+                    </label>
+                    <input
+                      type="text"
+                      value={newResSpec}
+                      onChange={(e) => setNewResSpec(e.target.value)}
+                      placeholder="เช่น 12,000 ลิตร"
+                      className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+                {newResCategory === "water_source" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">
+                        ความจุเต็ม (ลบ.ม.)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={newResCapM3}
+                        onChange={(e) => setNewResCapM3(e.target.value)}
+                        placeholder="50000"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-slate-700">
+                        ระดับน้ำคงเหลือ (%)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={newResPct}
+                        onChange={(e) => setNewResPct(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    เบอร์โทรผู้ดูแล
+                  </label>
+                  <input
+                    type="tel"
+                    value={newResPhone}
+                    onChange={(e) => setNewResPhone(e.target.value)}
+                    placeholder="089-123-4567"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">
+                    ปักหมุดพิกัด (ไม่บังคับ)
+                  </label>
+                  <LocationPickerMap
+                    lat={newResLat}
+                    lng={newResLng}
+                    onChange={(lat, lng) => {
+                      setNewResLat(lat);
+                      setNewResLng(lng);
+                    }}
+                    heightClass="h-36"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={addResBusy}
+                  className="w-full rounded-xl bg-[#0F2942] py-3 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  {addResBusy ? "กำลังบันทึก..." : "บันทึกข้อมูล"}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {showImportExcel && (
+          <ImportResourcesModal
+            onClose={() => setShowImportExcel(false)}
+            onImported={() => {
+              load();
+              flash("นำเข้าข้อมูลทรัพยากรจาก Excel เรียบร้อยแล้ว");
+            }}
+          />
         )}
 
         {qrInvite && (
