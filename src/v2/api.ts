@@ -1,4 +1,7 @@
 import type {
+  ApiAccessLogRecord,
+  ApiKeyRecord,
+  ApiKeyScope,
   DashboardSummary,
   DemoAccount,
   DistrictItem,
@@ -458,4 +461,49 @@ export const api = {
         body: JSON.stringify({ rows }),
       },
     ),
+
+  getApiKeys: () =>
+    request<{ api_keys: ApiKeyRecord[]; available_scopes: ApiKeyScope[] }>(
+      "/api/admin/api-keys",
+    ),
+
+  createApiKey: (payload: {
+    name: string;
+    organization?: string;
+    scopes: ApiKeyScope[];
+    allowed_district_code?: string | null;
+    rate_limit_per_min?: number;
+    expires_days?: number | null;
+  }) =>
+    request<{ api_key_record: ApiKeyRecord; raw_api_key: string }>(
+      "/api/admin/api-keys",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  updateApiKey: (
+    id: number,
+    payload: {
+      name?: string;
+      organization?: string;
+      scopes?: ApiKeyScope[];
+      allowed_district_code?: string | null;
+      rate_limit_per_min?: number;
+      is_active?: boolean;
+    },
+  ) =>
+    request<{ api_key_record: ApiKeyRecord }>(`/api/admin/api-keys/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+
+  deleteApiKey: (id: number) =>
+    request<{ ok: boolean }>(`/api/admin/api-keys/${id}`, {
+      method: "DELETE",
+    }),
+
+  getApiKeyLogs: (id: number) =>
+    request<{ logs: ApiAccessLogRecord[] }>(`/api/admin/api-keys/${id}/logs`),
 };

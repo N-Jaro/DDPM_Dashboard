@@ -9,6 +9,8 @@ import { issuesRouter } from "./routes/issues.js";
 import { lineWebhookRouter } from "./routes/lineWebhook.js";
 import { publicLineRouter } from "./routes/publicLine.js";
 import { usersRouter } from "./routes/users.js";
+import { apiKeysRouter } from "./routes/apiKeys.js";
+import { externalV1Router } from "./routes/externalV1.js";
 
 const app = express();
 const PORT = Number(process.env.PORT || 4001);
@@ -39,6 +41,8 @@ app.use("/api/issues", issuesRouter);
 app.use("/api/webhooks/line", lineWebhookRouter);
 app.use("/api/public", publicLineRouter);
 app.use("/api/users", usersRouter);
+app.use("/api/admin/api-keys", apiKeysRouter);
+app.use("/api/v1", externalV1Router);
 
 async function start() {
   await waitForDb();

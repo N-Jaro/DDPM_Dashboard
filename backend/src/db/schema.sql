@@ -158,6 +158,34 @@ CREATE TABLE IF NOT EXISTS line_reporters (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS api_keys (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  organization TEXT NOT NULL DEFAULT '',
+  key_prefix TEXT NOT NULL,
+  key_hash TEXT UNIQUE NOT NULL,
+  scopes TEXT[] NOT NULL DEFAULT ARRAY['summary:read','areas:read','issues:read','resources:read'],
+  allowed_district_code TEXT REFERENCES districts(code),
+  rate_limit_per_min INTEGER NOT NULL DEFAULT 60,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  expires_at TIMESTAMPTZ,
+  last_used_at TIMESTAMPTZ,
+  request_count BIGINT NOT NULL DEFAULT 0,
+  created_by INTEGER REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS api_access_logs (
+  id BIGSERIAL PRIMARY KEY,
+  api_key_id INTEGER NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+  method TEXT NOT NULL,
+  path TEXT NOT NULL,
+  status_code INTEGER NOT NULL,
+  ip_address TEXT NOT NULL DEFAULT '',
+  response_ms INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_subdistricts_district ON subdistricts(district_code);
 CREATE INDEX IF NOT EXISTS idx_resources_owner_dist ON resources(owner_district_code);
 CREATE INDEX IF NOT EXISTS idx_resources_curr_dist ON resources(current_district_code);
@@ -165,3 +193,5 @@ CREATE INDEX IF NOT EXISTS idx_resources_status ON resources(status);
 CREATE INDEX IF NOT EXISTS idx_issues_dist ON drought_issues(district_code);
 CREATE INDEX IF NOT EXISTS idx_issues_subdist ON drought_issues(subdistrict_code);
 CREATE INDEX IF NOT EXISTS idx_issues_status ON drought_issues(status);
+CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash);
+CREATE INDEX IF NOT EXISTS idx_api_logs_key_created ON api_access_logs(api_key_id, created_at DESC);

@@ -243,6 +243,40 @@ export interface ResourceHistoryItem {
   created_at: string;
 }
 
+export type ApiKeyScope =
+  | "summary:read"
+  | "areas:read"
+  | "issues:read"
+  | "resources:read"
+  | "pii:read";
+
+export interface ApiKeyRecord {
+  id: number;
+  name: string;
+  organization: string;
+  key_prefix: string;
+  scopes: ApiKeyScope[];
+  allowed_district_code: string | null;
+  allowed_district_name?: string | null;
+  rate_limit_per_min: number;
+  is_active: boolean;
+  expires_at: string | null;
+  last_used_at: string | null;
+  request_count: number;
+  created_by_name?: string | null;
+  created_at: string;
+}
+
+export interface ApiAccessLogRecord {
+  id: number;
+  method: string;
+  path: string;
+  status_code: number;
+  ip_address: string;
+  response_ms: number;
+  created_at: string;
+}
+
 export const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: "ผู้ดูแลระบบสูงสุด (Super Admin)",
   executive: "ผู้บริหารจังหวัด",

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { useAuth } from "../AuthContext";
+import { ApiKeysPanel } from "../components/ApiKeysPanel";
 import { InviteQrModal } from "../components/InviteQrModal";
 import {
   IconCheck,
@@ -37,7 +38,7 @@ const ALL_ROLES: UserRole[] = [
   "tambon_officer",
 ];
 
-type PageTab = "pending" | "users" | "invites";
+type PageTab = "pending" | "users" | "invites" | "api_keys";
 
 function parseCsvLines(text: string): string[][] {
   return text
@@ -686,6 +687,21 @@ export function UsersPage() {
             {invites.length}
           </span>
         </button>
+
+        {isSuperAdmin && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("api_keys")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition ${
+              activeTab === "api_keys"
+                ? "bg-purple-700 text-white shadow-xs"
+                : "bg-white text-purple-900 border border-purple-200 hover:bg-purple-50"
+            }`}
+          >
+            <IconShield size={13} />
+            <span>API Keys (เชื่อมต่อภายนอก)</span>
+          </button>
+        )}
       </div>
 
       {/* TAB 1: Pending Approval Queue */}
@@ -1103,6 +1119,11 @@ export function UsersPage() {
             })
           )}
         </div>
+      )}
+
+      {/* TAB 4: Super Admin API Keys */}
+      {activeTab === "api_keys" && isSuperAdmin && (
+        <ApiKeysPanel districts={districts} onFlash={flash} />
       )}
 
       {/* Create Invite Modal */}
