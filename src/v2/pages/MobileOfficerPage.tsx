@@ -1292,53 +1292,197 @@ export function MobileOfficerPage() {
                   heightClass="h-[400px]"
                 />
               ) : (
-                <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-                  {issues.map((iss) => {
+                (() => {
+                  const activeSorted = [...issues]
+                    .filter(
+                      (i) =>
+                        i.status !== "resolved" &&
+                        i.verification_status !== "rejected",
+                    )
+                    .sort(
+                      (a, b) =>
+                        a.water_days_remaining - b.water_days_remaining,
+                    );
+                  const needHelp = activeSorted.filter(
+                    (i) => i.assigned_resources.length === 0,
+                  );
+                  const helping = activeSorted.filter(
+                    (i) => i.assigned_resources.length > 0,
+                  );
+                  const resolvedList = issues.filter(
+                    (i) => i.status === "resolved",
+                  );
+
+                  const renderTrackCard = (iss: DroughtIssue) => {
+                    const isResolved = iss.status === "resolved";
+                    const isCritical = iss.water_days_remaining < 7;
+                    const isUrgent =
+                      !isCritical && iss.water_days_remaining <= 15;
                     const vKey = iss.verification_status ?? "pending";
-                    const vMeta = VERIFICATION_STATUS_META[vKey];
+                    const isPending = vKey === "pending" && !isResolved;
+                    const hasRes = iss.assigned_resources.length > 0;
+
+                    const cardTone = isResolved
+                      ? "border-slate-200 border-l-emerald-500 bg-white opacity-80"
+                      : isCritical
+                        ? "border-red-200/90 border-l-red-600 bg-red-50/35"
+                        : isUrgent
+                          ? "border-orange-200/90 border-l-orange-500 bg-orange-50/35"
+                          : "border-yellow-200/90 border-l-yellow-500 bg-yellow-50/30";
+                    const dayTone = isResolved
+                      ? "bg-emerald-600 text-white"
+                      : isCritical
+                        ? "bg-red-600 text-white"
+                        : isUrgent
+                          ? "bg-orange-600 text-white"
+                          : "bg-yellow-400 text-yellow-950";
+
+                    const badge = isResolved
+                      ? {
+                          label: "แก้ไขแล้ว",
+                          cls: "border-emerald-200 bg-emerald-50 text-emerald-800",
+                        }
+                      : isPending
+                        ? {
+                            label: "รอตรวจ",
+                            cls: "border-amber-300 bg-amber-50 text-amber-800",
+                          }
+                        : hasRes
+                          ? {
+                              label: "กำลังช่วย",
+                              cls: "border-amber-200 bg-amber-50 text-amber-900",
+                            }
+                          : {
+                              label: "ยืนยันแล้ว",
+                              cls: "border-emerald-200 bg-emerald-50 text-emerald-800",
+                            };
+
                     return (
-                      <div key={iss.id} className="space-y-1.5 p-3.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex flex-wrap gap-1">
-                            <span
-                              className={`rounded-full border px-2 py-0.2 text-[10px] font-semibold ${vMeta.bg} ${vMeta.text}`}
-                            >
-                              {vMeta.label}
-                            </span>
-                            <span
-                              className={`rounded-full border px-2 py-0.2 text-[10px] font-medium ${ISSUE_STATUS_META[iss.status].bg} ${ISSUE_STATUS_META[iss.status].text}`}
-                            >
-                              {ISSUE_STATUS_META[iss.status].label}
-                            </span>
-                          </div>
-                          <span className="text-xs font-semibold text-slate-600">
-                            เหลือ {iss.water_days_remaining} วัน
+                      <button
+                        key={iss.id}
+                        type="button"
+                        onClick={() => {
+                          setTab("issues");
+                          setIssueSubTab(
+                            isResolved
+                              ? "resolved"
+                              : isPending
+                                ? "pending_verify"
+                                : hasRes
+                                  ? "helping"
+                                  : "unassigned",
+                          );
+                        }}
+                        className={`flex w-full items-start gap-3 rounded-2xl border border-l-4 p-3 text-left shadow-xs transition active:scale-[0.99] ${cardTone}`}
+                      >
+                        {/* Left Days-Remaining Urgency Tile */}
+                        <div
+                          className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl shadow-xs ${dayTone}`}
+                        >
+                          <span className="text-lg font-bold leading-none tabular-nums">
+                            {isResolved ? "✓" : iss.water_days_remaining}
+                          </span>
+                          <span className="mt-0.5 text-[10px] font-medium">
+                            {isResolved ? "เสร็จ" : "วัน"}
                           </span>
                         </div>
-                        <div className="text-sm font-semibold text-slate-900">
-                          {iss.village_name
-                            ? `${iss.village_name} · ${iss.subdistrict_name}`
-                            : iss.title}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          อ.{iss.district_name} · {iss.affected_households} ครัวเรือน /{" "}
-                          {iss.affected_people} คน / เปราะบาง{" "}
-                          <strong className="text-red-600">
-                            {iss.fragile_population}
-                          </strong>
-                        </div>
-                        {iss.assigned_resources.length > 0 && (
-                          <div className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] text-emerald-900">
-                            ทรัพยากรช่วย:{" "}
-                            {iss.assigned_resources
-                              .map((a) => a.name)
-                              .join(", ")}
+
+                        {/* Right Scannable Summary */}
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="truncate text-xs font-bold text-slate-900">
+                              {iss.village_name
+                                ? `${iss.village_name} · ${iss.subdistrict_name}`
+                                : `${iss.subdistrict_name} อ.${iss.district_name}`}
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full border px-2 py-0.2 text-[10px] font-semibold ${badge.cls}`}
+                            >
+                              {badge.label}
+                            </span>
                           </div>
-                        )}
-                      </div>
+
+                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px]">
+                            <span className="font-bold tabular-nums text-slate-900">
+                              {iss.affected_people.toLocaleString()}{" "}
+                              <span className="font-normal text-slate-500">
+                                คน
+                              </span>
+                            </span>
+                            <span className="font-bold tabular-nums text-red-700">
+                              เปราะบาง {iss.fragile_population}
+                            </span>
+                            <span className="text-slate-500">
+                              ({iss.affected_households} คร. · ส่งภายใน{" "}
+                              {formatRunOutDate(
+                                iss.updated_at,
+                                iss.water_days_remaining,
+                              )}
+                              )
+                            </span>
+                          </div>
+
+                          {hasRes && (
+                            <div className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-900">
+                              <IconTruck size={11} className="text-sky-700" />
+                              <span>
+                                ส่งช่วยแล้ว {iss.assigned_resources.length} รายการ
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </button>
                     );
-                  })}
-                </div>
+                  };
+
+                  return (
+                    <div className="space-y-4">
+                      {needHelp.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between px-1">
+                            <span className="text-xs font-bold text-red-800">
+                              รอจัดสรรทรัพยากร / รอตรวจ ({needHelp.length})
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              เรียงจากน้ำเหลือน้อยสุด
+                            </span>
+                          </div>
+                          <div className="space-y-2">
+                            {needHelp.map(renderTrackCard)}
+                          </div>
+                        </div>
+                      )}
+
+                      {helping.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="px-1 text-xs font-bold text-sky-900">
+                            กำลังช่วยเหลือ / ติดตาม ({helping.length})
+                          </div>
+                          <div className="space-y-2">
+                            {helping.map(renderTrackCard)}
+                          </div>
+                        </div>
+                      )}
+
+                      {resolvedList.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="px-1 text-xs font-bold text-emerald-800">
+                            แก้ไขเรียบร้อยแล้ว ({resolvedList.length})
+                          </div>
+                          <div className="space-y-2">
+                            {resolvedList.map(renderTrackCard)}
+                          </div>
+                        </div>
+                      )}
+
+                      {issues.length === 0 && (
+                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center text-xs font-medium text-emerald-800">
+                          ไม่มีจุดแจ้งเหตุภัยแล้งในขณะนี้
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()
               )}
             </div>
           )}
