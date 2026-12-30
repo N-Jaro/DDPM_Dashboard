@@ -182,6 +182,11 @@ export function LineReportPage() {
       setError("กรุณาระบุชื่อผู้แจ้งเหตุ");
       return;
     }
+    const phoneDigits = reporterPhone.replace(/\D/g, "");
+    if (phoneDigits.length < 9) {
+      setError("กรุณาระบุเบอร์โทรศัพท์ติดต่อกลับให้ครบถ้วน (อย่างน้อย 9 หลัก)");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -600,10 +605,11 @@ export function LineReportPage() {
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                เบอร์โทรศัพท์
+                เบอร์โทรศัพท์ *
               </label>
               <input
                 type="tel"
+                required
                 value={reporterPhone}
                 onChange={(e) => setReporterPhone(e.target.value)}
                 placeholder="089-xxx-xxxx"

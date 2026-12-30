@@ -106,7 +106,9 @@ const publicReportSchema = z.object({
   fragile_population: z.number().int().min(0).optional().default(0),
   description: z.string().optional().default(""),
   reporter_name: z.string().min(1),
-  reporter_phone: z.string().optional().default(""),
+  reporter_phone: z
+    .string()
+    .refine((v) => v.replace(/\D/g, "").length >= 9, "invalid_phone"),
   reporter_line_id: z.string().optional().default(""),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -116,7 +118,7 @@ const publicReportSchema = z.object({
 publicLineRouter.post("/line-report", async (req, res) => {
   const parsed = publicReportSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: "กรุณากรอกข้อมูลพื้นที่ จำนวนวันน้ำเหลือ และชื่อผู้แจ้งให้ครบถ้วน" });
+    res.status(400).json({ error: "กรุณากรอกข้อมูลพื้นที่ จำนวนวันน้ำเหลือ ชื่อผู้แจ้ง และเบอร์โทรศัพท์ติดต่อกลับให้ครบถ้วน" });
     return;
   }
   const d = parsed.data;
