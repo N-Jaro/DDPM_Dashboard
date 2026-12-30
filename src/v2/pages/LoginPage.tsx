@@ -85,15 +85,11 @@ export function LoginPage() {
     setBusy(true);
     try {
       await login(u, p);
-      if (goMobile === true) {
+      if (goMobile === true || (isMobileViewport() && !prefersDesktop())) {
         setPreferDesktop(false);
-        navigate("/mobile");
-      } else if (goMobile === false) {
-        setPreferDesktop(true);
-        navigate("/");
+        navigate("/mobile", { replace: true });
       } else {
-        const shouldMobile = isMobileViewport() && !prefersDesktop();
-        navigate(shouldMobile ? "/mobile" : "/");
+        navigate("/", { replace: true });
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "เข้าสู่ระบบไม่สำเร็จ");
@@ -383,7 +379,7 @@ export function LoginPage() {
                           type="button"
                           disabled={busy}
                           onClick={() =>
-                            doLogin(account.username, "ddpm1234", false)
+                            doLogin(account.username, "ddpm1234")
                           }
                           className="rounded-lg bg-[#0F2942] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#173a5c] disabled:opacity-50"
                         >
