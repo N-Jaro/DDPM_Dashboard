@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./v2/AuthContext";
 import { AppShell } from "./v2/components/AppShell";
 import { IssuesPage } from "./v2/pages/IssuesPage";
@@ -9,6 +9,30 @@ import { OverviewPage } from "./v2/pages/OverviewPage";
 import { RegisterPage } from "./v2/pages/RegisterPage";
 import { ResourcesPage } from "./v2/pages/ResourcesPage";
 import { UsersPage } from "./v2/pages/UsersPage";
+import {
+  isMobileViewport,
+  prefersDesktop,
+  setPreferDesktop,
+} from "./v2/utils/device";
+
+function HomeRoute() {
+  const [searchParams] = useSearchParams();
+  const forceDesktop = searchParams.get("desktop") === "1";
+  const forceMobile = searchParams.get("mobile") === "1";
+
+  if (forceDesktop) {
+    setPreferDesktop(true);
+    return <OverviewPage />;
+  }
+  if (forceMobile) {
+    setPreferDesktop(false);
+    return <Navigate to="/mobile" replace />;
+  }
+  if (isMobileViewport() && !prefersDesktop()) {
+    return <Navigate to="/mobile" replace />;
+  }
+  return <OverviewPage />;
+}
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -46,7 +70,7 @@ function App() {
               </RequireAuth>
             }
           >
-            <Route path="/" element={<OverviewPage />} />
+            <Route path="/" element={<HomeRoute />} />
             <Route path="/issues" element={<IssuesPage />} />
             <Route path="/resources" element={<ResourcesPage />} />
             <Route path="/users" element={<UsersPage />} />

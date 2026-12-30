@@ -11,6 +11,11 @@ import {
   IconTruck,
 } from "../components/Icons";
 import { ROLE_LABELS, type DemoAccount, type UserRole } from "../types";
+import {
+  isMobileViewport,
+  prefersDesktop,
+  setPreferDesktop,
+} from "../utils/device";
 
 const DEMO_ROLE_CONFIG: Array<{
   role: UserRole;
@@ -75,12 +80,21 @@ export function LoginPage() {
     }).filter((item) => item.account !== null);
   }, [accounts]);
 
-  const doLogin = async (u: string, p: string, goMobile = false) => {
+  const doLogin = async (u: string, p: string, goMobile?: boolean) => {
     setError("");
     setBusy(true);
     try {
       await login(u, p);
-      navigate(goMobile ? "/mobile" : "/");
+      if (goMobile === true) {
+        setPreferDesktop(false);
+        navigate("/mobile");
+      } else if (goMobile === false) {
+        setPreferDesktop(true);
+        navigate("/");
+      } else {
+        const shouldMobile = isMobileViewport() && !prefersDesktop();
+        navigate(shouldMobile ? "/mobile" : "/");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "เข้าสู่ระบบไม่สำเร็จ");
     } finally {
@@ -248,7 +262,7 @@ export function LoginPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                doLogin(username, password, false);
+                doLogin(username, password);
               }}
               className="mt-6 space-y-4"
             >

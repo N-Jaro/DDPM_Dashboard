@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthContext";
 import { ROLE_LABELS } from "../types";
+import { setPreferDesktop } from "../utils/device";
 import { ContactDirectoryModal } from "./ContactDirectoryModal";
 import {
   IconAlert,
@@ -129,7 +130,10 @@ export function AppShell() {
         </button>
         <NavLink
           to="/mobile"
-          onClick={() => setMobileMenuOpen(false)}
+          onClick={() => {
+            setPreferDesktop(false);
+            setMobileMenuOpen(false);
+          }}
           className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-emerald-300 transition hover:bg-emerald-500/15 hover:text-emerald-200"
         >
           <IconSmartphone size={18} />

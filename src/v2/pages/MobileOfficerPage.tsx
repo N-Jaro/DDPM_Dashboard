@@ -38,6 +38,7 @@ import {
   type UserInviteRecord,
 } from "../types";
 import { formatRunOutDate, haversineKm } from "../utils/geo";
+import { setPreferDesktop } from "../utils/device";
 
 type MobileTab = "issues" | "resources" | "track";
 type IssueSubTab = "pending_verify" | "active" | "all";
@@ -452,7 +453,8 @@ export function MobileOfficerPage() {
                   </button>
                 )}
                 <Link
-                  to="/"
+                  to="/?desktop=1"
+                  onClick={() => setPreferDesktop(true)}
                   className="inline-flex items-center gap-1 rounded-lg bg-white/12 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-white/20"
                 >
                   <IconMap size={12} />
