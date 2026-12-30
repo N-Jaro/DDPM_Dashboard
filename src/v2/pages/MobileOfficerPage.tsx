@@ -1864,8 +1864,8 @@ export function MobileOfficerPage() {
                     ปักหมุดพิกัด (ไม่บังคับ)
                   </label>
                   <LocationPickerMap
-                    lat={newResLat}
-                    lng={newResLng}
+                    latitude={newResLat}
+                    longitude={newResLng}
                     onChange={(lat, lng) => {
                       setNewResLat(lat);
                       setNewResLng(lng);
