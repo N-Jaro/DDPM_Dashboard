@@ -193,15 +193,16 @@ export function OverviewPage() {
         </div>
       )}
 
-      {/* Compact Single-Row Title + Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-baseline gap-2.5">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+      {/* Modern Command Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             ภาพรวมสถานการณ์ภัยแล้ง
           </h1>
-          {loading && (
-            <span className="text-xs text-slate-400">กำลังอัปเดต...</span>
-          )}
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>{loading ? "กำลังอัปเดต..." : "ข้อมูลล่าสุด"}</span>
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 print:hidden">
@@ -262,7 +263,7 @@ export function OverviewPage() {
             <button
               type="button"
               onClick={() => setShowCreateIssue(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2942] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#173a5c]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0F2942] to-[#1a4369] px-4 py-2 text-xs font-semibold text-white shadow-md shadow-[#0F2942]/20 transition hover:brightness-110 active:scale-[0.98]"
             >
               <IconPlus size={14} />
               <span>แจ้งปัญหาภัยแล้ง</span>
@@ -271,83 +272,95 @@ export function OverviewPage() {
         </div>
       </div>
 
-      {/* Slim 1-Row Executive KPI Strip (~54px height) */}
-      <div className="grid grid-cols-2 divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white shadow-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600">
-            <IconAlert size={16} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500">
-              จุดภัยแล้ง (ยืนยันแล้ว)
-            </div>
-            <div className="flex flex-wrap items-baseline gap-1.5">
-              <span className="text-lg font-semibold tabular-nums text-slate-900">
-                {summary?.issues.verified_active_issues ?? 0}
-              </span>
-              {(summary?.issues.pending_verify_issues ?? 0) > 0 && (
-                <span className="rounded bg-amber-50 px-1.5 py-0.2 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200">
-                  รอตรวจ {summary?.issues.pending_verify_issues}
+      {/* Modern Elevated 4-Card Executive KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="ddpm-kpi px-4 py-3.5">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-red-500 to-rose-400" />
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-red-500 to-rose-600 text-white shadow-md shadow-red-500/20">
+              <IconAlert size={18} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-slate-500">
+                จุดภัยแล้ง (ยืนยันแล้ว)
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5">
+                <span className="text-2xl font-bold leading-none tabular-nums text-slate-900">
+                  {summary?.issues.verified_active_issues ?? 0}
                 </span>
-              )}
+                {(summary?.issues.pending_verify_issues ?? 0) > 0 && (
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                    รอตรวจ {summary?.issues.pending_verify_issues}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-            <IconUsers size={16} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500">
-              ผู้ได้รับผลกระทบ (ยืนยันแล้ว)
-            </div>
-            <div className="flex items-baseline gap-1.5 truncate">
-              <span className="text-lg font-semibold tabular-nums text-slate-900">
-                {(summary?.issues.verified_affected_people ?? 0).toLocaleString()}
-              </span>
-              <span className="text-[11px] text-slate-500 truncate">
-                คน ·{" "}
-                <span className="font-medium text-red-600">
-                  เปราะบาง {summary?.issues.verified_fragile_population ?? 0}
+        <div className="ddpm-kpi px-4 py-3.5">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-400" />
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/20">
+              <IconUsers size={18} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-slate-500">
+                ผู้ได้รับผลกระทบ
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1.5 truncate">
+                <span className="text-2xl font-bold leading-none tabular-nums text-slate-900">
+                  {(summary?.issues.verified_affected_people ?? 0).toLocaleString()}
                 </span>
-              </span>
+                <span className="text-[11px] text-slate-500 truncate">
+                  คน ·{" "}
+                  <span className="font-semibold text-red-600">
+                    เปราะบาง {summary?.issues.verified_fragile_population ?? 0}
+                  </span>
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-            <IconTruck size={16} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500">
-              เครื่องจักร/รถน้ำพร้อมใช้
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-lg font-semibold tabular-nums text-slate-900">
-                {summary?.resources.available_resources ?? 0}
-              </span>
-              <span className="text-[11px] text-slate-500">
-                / {summary?.resources.total_resources ?? 0} คัน·เครื่อง
-              </span>
+        <div className="ddpm-kpi px-4 py-3.5">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-400" />
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/20">
+              <IconTruck size={18} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-slate-500">
+                เครื่องจักร/รถน้ำพร้อมใช้
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold leading-none tabular-nums text-slate-900">
+                  {summary?.resources.available_resources ?? 0}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  / {summary?.resources.total_resources ?? 0} รายการ
+                </span>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-3 px-4 py-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-            <IconSwap size={16} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500">
-              ถูกยืมช่วยพื้นที่อื่น
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-lg font-semibold tabular-nums text-slate-900">
-                {summary?.resources.borrowed_resources ?? 0}
-              </span>
-              <span className="text-[11px] text-slate-500">รายการ</span>
+        <div className="ddpm-kpi px-4 py-3.5">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-500 to-indigo-500" />
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-md shadow-sky-500/20">
+              <IconSwap size={18} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-slate-500">
+                ถูกยืมช่วยพื้นที่อื่น
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="text-2xl font-bold leading-none tabular-nums text-slate-900">
+                  {summary?.resources.borrowed_resources ?? 0}
+                </span>
+                <span className="text-[11px] text-slate-500">รายการ</span>
+              </div>
             </div>
           </div>
         </div>
@@ -355,9 +368,10 @@ export function OverviewPage() {
 
       {/* Compact Daily Work List Strip ("วันนี้ต้องทำ" + Forgotten Villages) */}
       {dailyTaskCount > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/90 bg-amber-50/80 px-3.5 py-2 text-xs print:hidden">
-          <span className="font-bold text-amber-950">
-            วันนี้ต้องทำ ({dailyTaskCount} เรื่อง):
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200/90 bg-gradient-to-r from-amber-50 via-amber-50/80 to-orange-50/60 px-4 py-2.5 text-xs shadow-xs print:hidden">
+          <span className="inline-flex items-center gap-1.5 font-bold text-amber-950">
+            <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+            <span>วันนี้ต้องทำ ({dailyTaskCount} เรื่อง):</span>
           </span>
           {pendingVerifyIssues.length > 0 && (
             <Link

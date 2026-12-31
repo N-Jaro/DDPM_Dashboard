@@ -28,37 +28,50 @@ export function AppShell() {
   if (!user) return null;
 
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+    `group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-150 ${
       isActive
-        ? "bg-white/15 text-white shadow-sm ring-1 ring-white/15"
-        : "text-slate-300 hover:bg-white/8 hover:text-white"
+        ? "bg-gradient-to-r from-amber-400/20 via-white/12 to-white/5 text-white shadow-sm ring-1 ring-amber-300/30 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-r-full before:bg-amber-400"
+        : "text-slate-300 hover:bg-white/[0.07] hover:text-white"
     }`;
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0F2942] text-white">
+    <div className="relative flex h-full flex-col overflow-hidden bg-gradient-to-b from-[#081726] via-[#0F2942] to-[#0A1D30] text-white">
+      {/* Subtle atmospheric glow orbs */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-amber-400/12 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-12 -left-16 h-48 w-48 rounded-full bg-sky-400/10 blur-3xl"
+      />
+
       {/* Brand Header */}
-      <div className="flex items-center gap-3 border-b border-white/10 px-5 py-5">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 shadow-sm">
+      <div className="relative z-10 flex items-center gap-3 border-b border-white/10 px-5 py-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-slate-950 shadow-lg shadow-amber-500/25">
           <IconShield size={20} />
         </div>
         <div className="min-w-0">
-          <div className="text-sm font-semibold tracking-wide text-white leading-tight">
-            ปภ. จังหวัดขอนแก่น
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-bold tracking-wide text-white leading-tight">
+              ปภ. จังหวัดขอนแก่น
+            </span>
           </div>
-          <div className="text-[11px] text-slate-300 truncate">
-            ศูนย์บริหารจัดการภัยแล้ง
+          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-300 truncate">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+            <span className="truncate">ศูนย์บริหารจัดการภัยแล้ง</span>
           </div>
         </div>
       </div>
 
       {/* Administrative Boundary Pill */}
-      <div className="px-4 pt-4">
-        <div className="rounded-xl bg-white/8 px-3.5 py-2.5 ring-1 ring-white/10">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-300">
+      <div className="relative z-10 px-4 pt-4">
+        <div className="rounded-2xl bg-white/[0.07] px-3.5 py-2.5 ring-1 ring-white/12 backdrop-blur-sm">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
             <IconMapPin size={13} />
             <span>เขตพื้นที่รับผิดชอบ</span>
           </div>
-          <div className="mt-0.5 text-xs font-medium text-white leading-snug">
+          <div className="mt-0.5 text-xs font-semibold text-white leading-snug">
             {boundaryText}
           </div>
         </div>
@@ -152,12 +165,12 @@ export function AppShell() {
       </nav>
 
       {/* Logged-in User Footer */}
-      <div className="border-t border-white/10 p-4">
-        <div className="rounded-xl bg-white/5 p-3">
-          <div className="text-xs font-medium text-white truncate">
+      <div className="relative z-10 border-t border-white/10 p-4">
+        <div className="rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/10 backdrop-blur-sm">
+          <div className="text-xs font-semibold text-white truncate">
             {user.fullName}
           </div>
-          <div className="mt-0.5 text-[11px] text-amber-300">
+          <div className="mt-0.5 text-[11px] font-medium text-amber-300">
             {ROLE_LABELS[user.role]}
           </div>
           <button
@@ -166,7 +179,7 @@ export function AppShell() {
               logout();
               navigate("/login");
             }}
-            className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-white/10 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/20 hover:text-white"
+            className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/10 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/20 hover:text-white"
           >
             <IconLogOut size={14} />
             <span>สลับบัญชี / ออกจากระบบ</span>
@@ -177,9 +190,9 @@ export function AppShell() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] flex">
+    <div className="min-h-screen flex">
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 print:hidden">
+      <aside className="hidden lg:block lg:w-64 lg:shrink-0 shadow-xl shadow-slate-900/10 print:hidden">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
       </aside>
 
@@ -206,7 +219,7 @@ export function AppShell() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile-only Compact Header */}
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden print:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-md lg:hidden print:hidden">
           <div className="flex items-center gap-2.5">
             <button
               type="button"

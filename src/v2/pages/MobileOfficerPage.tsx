@@ -524,11 +524,15 @@ export function MobileOfficerPage() {
   if (!user) return null;
 
   return (
-    <div className="flex min-h-screen justify-center bg-slate-200/70">
-      <div className="relative flex min-h-screen w-full max-w-md flex-col bg-[#F4F6F9] pb-24 shadow-2xl">
-        {/* Mobile Navy Header */}
-        <header className="sticky top-0 z-20 bg-[#0F2942] px-4 py-3.5 text-white shadow-md">
-          <div className="flex items-start justify-between gap-2">
+    <div className="flex min-h-screen justify-center bg-slate-200/60">
+      <div className="relative flex min-h-screen w-full max-w-md flex-col bg-[#EEF2F6] pb-24 shadow-2xl">
+        {/* Modern Gradient Mobile Navy Header */}
+        <header className="sticky top-0 z-20 overflow-hidden rounded-b-3xl bg-gradient-to-br from-[#081726] via-[#0F2942] to-[#15395b] px-4 py-4 text-white shadow-lg shadow-[#0F2942]/20">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-10 -right-10 h-32 w-32 rounded-full bg-amber-400/15 blur-2xl"
+          />
+          <div className="relative z-10 flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-amber-300">
                 ปภ. ขอนแก่น · แอปเจ้าหน้าที่พื้นที่
@@ -598,7 +602,7 @@ export function MobileOfficerPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(true)}
-                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0F2942] px-5 py-3.5 text-sm font-semibold text-white shadow-md transition active:scale-[0.99]"
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0F2942] to-[#1b466e] px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#0F2942]/20 transition hover:brightness-110 active:scale-[0.99]"
                 >
                   <IconPlus size={18} />
                   <span>แจ้งปัญหาภัยแล้งใหม่</span>
@@ -1490,8 +1494,8 @@ export function MobileOfficerPage() {
           {tab === "team" && <MobileTeamTab onFlash={flash} />}
         </div>
 
-        {/* Bottom Tab Bar (4 tabs — full platform parity on mobile) */}
-        <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-md -translate-x-1/2 grid-cols-4 border-t border-slate-200 bg-white shadow-lg">
+        {/* Frosted Floating Bottom Tab Bar (4 tabs — full platform parity on mobile) */}
+        <nav className="fixed bottom-0 left-1/2 z-30 grid w-full max-w-md -translate-x-1/2 grid-cols-4 border-t border-slate-200/80 bg-white/92 px-2 py-1.5 backdrop-blur-md shadow-[0_-6px_24px_rgba(15,41,66,0.08)]">
           {[
             {
               id: "issues",
@@ -1507,15 +1511,15 @@ export function MobileOfficerPage() {
               key={id}
               type="button"
               onClick={() => setTab(id as MobileTab)}
-              className={`relative flex flex-col items-center justify-center gap-1 py-3 text-[11px] font-medium transition ${tab === id
-                  ? "border-t-2 border-[#0F2942] bg-slate-50 text-[#0F2942] font-semibold"
-                  : "text-slate-500"
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-medium transition ${tab === id
+                  ? "bg-[#0F2942] text-white font-semibold shadow-sm"
+                  : "text-slate-500 hover:bg-slate-100/70"
                 }`}
             >
               <Icon size={18} />
               <span>{label}</span>
               {badge > 0 && (
-                <span className="absolute top-2 right-4 rounded-full bg-amber-500 px-1.5 text-[9px] font-bold text-white">
+                <span className="absolute top-1 right-3 rounded-full bg-amber-500 px-1.5 text-[9px] font-bold text-white ring-2 ring-white">
                   {badge}
                 </span>
               )}
